@@ -1,0 +1,3 @@
+[submodule "upstream/Prince-of-Persia-Apple-II"]
+	path = upstream/Prince-of-Persia-Apple-II
+	url = https://github.com/jmechner/Prince-of-Persia-Apple-II.git

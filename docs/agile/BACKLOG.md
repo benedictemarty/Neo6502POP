@@ -1,0 +1,39 @@
+# Backlog produit
+
+Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points (1, 2, 3, 5, 8, 13).
+
+## Épopée E0 : Fondations
+| ID | Story | Prio | Pts | Statut |
+|---|---|---|---|---|
+| US-001 | En tant que développeur, je veux un dépôt initialisé avec le source d'origine en sous-module, afin de travailler sur une base traçable. | P1 | 1 | Terminé (sprint 1) |
+| US-002 | En tant que développeur, je veux une analyse technique du source Apple II, afin de planifier le portage. | P1 | 3 | Terminé (sprint 1) |
+| US-003 | En tant que développeur, je veux choisir une chaîne d'assemblage (Merlin → ca65/64tass) et la documenter dans un ADR. | P1 | 3 | À faire |
+| US-004 | En tant que développeur, je veux un Makefile qui assemble le source d'origine sans modification (ou avec des adaptations syntaxiques automatiques), afin de vérifier que la traduction syntaxique est fidèle. | P1 | 8 | À faire |
+| US-005 | En tant que développeur, je veux un émulateur Neo6502 lancé depuis les tests, afin de valider automatiquement les binaires. | P2 | 5 | À faire |
+
+## Épopée E1 : Données
+| ID | Story | Prio | Pts | Statut |
+|---|---|---|---|---|
+| US-010 | Décoder les fichiers LEVEL en une structure lisible (JSON), avec tests. | P1 | 3 | À faire |
+| US-011 | Convertir les tables d'images (IMG.CHTAB*, IMG.BGTAB*) en PNG, afin de les visualiser. | P1 | 5 | À faire |
+| US-012 | Convertir les images vers le format graphique/sprites du Neo6502. | P1 | 8 | À faire |
+| US-013 | Convertir les sons. | P3 | 3 | À faire |
+
+## Épopée E2 : Couche matérielle (HAL) Neo6502
+| ID | Story | Prio | Pts | Statut |
+|---|---|---|---|---|
+| US-020 | Remplacer l'affichage hires (double page) par un rendu Neo6502. | P1 | 13 | À faire |
+| US-021 | Remplacer la lecture clavier et manette. | P1 | 3 | À faire |
+| US-022 | Remplacer le haut-parleur par l'API son du Neo6502. | P2 | 3 | À faire |
+| US-023 | Remplacer les chargements disque par des lectures de fichiers. | P1 | 5 | À faire |
+| US-024 | Remplacer la gestion mémoire Apple (RAM auxiliaire, language card) par une carte mémoire à plat. | P1 | 8 | À faire |
+
+## Épopée E3 : Jeu
+| ID | Story | Prio | Pts | Statut |
+|---|---|---|---|---|
+| US-030 | Afficher une salle statique du niveau 1. | P1 | 5 | À faire |
+| US-031 | Faire courir, sauter et grimper le prince dans le niveau 1. | P1 | 8 | À faire |
+| US-032 | Faire fonctionner gardes et combats. | P1 | 8 | À faire |
+| US-033 | Rendre jouables les niveaux 1 à 14, avec le chronomètre. | P1 | 8 | À faire |
+| US-034 | Intégrer les écrans d'introduction et les cinématiques. | P3 | 5 | À faire |
+| US-035 | Sauvegarder et charger une partie. | P3 | 3 | À faire |
