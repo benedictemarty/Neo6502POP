@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Exécute le rendu d'une salle sur Neo6502 (émulateur Trinity) et le compare au rendu de référence.
+
+Usage : tools/roomtest_run.py [-o DOSSIER] [--neo CHEMIN] NIVEAU SALLE
+
+Compare :
+  1. les listes bg/mid/fore construites par le code d'origine (FRAMEADV.sure, 6502)
+     à celles du rendu de référence Python ;
+  2. l'écran relu (280x192) à l'écran attendu avec la sémantique Neo6502 (ADR-003) ;
+  3. et indique l'écart avec l'écran Apple d'origine (pixels allumés).
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+import roomtest_build  # noqa: E402
+import run_neo  # noqa: E402
+
+IMLISTS = 0xAC00
+PACKED = 0x8000
+
+
+def read_lists(mem, sym):
+    def lst(names):
+        n = mem[sym[names[0]]]
+        return [[mem[sym[k] + i] for k in names] for i in range(1, n + 1)]
+    return {"back": lst(["bgX", "bgY", "bgIMG", "bgOP"]),
+            "mid": lst(["midX", "midOFF", "midY", "midIMG", "midOP"]),
+            "fore": lst(["fgX", "fgY", "fgIMG", "fgOP"])}
+
+
+def read_screen(mem):
+    rows = []
+    for y in range(192):
+        line = mem[PACKED + y * 35: PACKED + (y + 1) * 35]
+        bits = "".join(f"{b:08b}" for b in line)[:280]
+        rows.append(bits)
+    return rows
+
+
+def run(level_no, scrn, out, neo, timeout=None):
+    out = Path(out)
+    blocks = roomtest_build.build(out, level_no, scrn)
+    src = (ROOT / "src/room/roomtest.asm").read_text(encoding="utf-8").replace("NEO = 0", "NEO = 1", 1)
+    (out / "roomtest.asm").write_text(src, encoding="utf-8")
+    raw = out / "roomtest.bin"
+    r = subprocess.run(["64tass", "--mw65c02", "--nostart", "-q", "-o", str(raw),
+                        "-L", str(out / "roomtest.lst"), str(out / "roomtest.asm")],
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit(r.stderr)
+    neo_file = out / "ROOMTEST.NEO"
+    args = [f"{org:x}:{path}" for org, path in blocks] + [f"6000:{raw}"]
+    subprocess.run([sys.executable, str(HERE / "mkneo.py"), str(neo_file), *args,
+                    "--exec", "6000"], check=True)
+    dump = out / "memory.dump"
+    if dump.exists():
+        dump.unlink()
+    timeout = timeout or int(os.environ.get("NEO_TIMEOUT", "600"))
+    env = dict(os.environ, NEO_NO_HOST_INPUT="1")
+    try:
+        subprocess.run([str(neo), neo_file.name], cwd=out, env=env, timeout=timeout,
+                       stdout=open(out / "neo.log", "w"), stderr=subprocess.STDOUT)
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"émulateur arrêté après {timeout} s")
+    if not dump.exists():
+        raise SystemExit("pas de memory.dump : le programme ne s'est pas terminé")
+    mem = dump.read_bytes()
+    end = mem[0x1FFE] | mem[0x1FFF] << 8
+    journal = mem[0x2000:end].decode("latin-1").replace("\r", "\n")
+    sym = {}
+    for name in roomtest_build.MODULES:
+        from popdata import asmbin
+        sym.update(asmbin.load(name).symbols)
+    exp = json.loads((out / "expected.json").read_text())
+    got_lists = read_lists(mem, sym)
+    got_screen = read_screen(mem)
+    diff_neo = sum(a != b for ra, rb in zip(got_screen, exp["screen"]) for a, b in zip(ra, rb))
+    diff_apple = sum(a != b for ra, rb in zip(got_screen, exp["apple"]) for a, b in zip(ra, rb))
+    result = {
+        "journal": journal,
+        "lists_equal": {k: got_lists[k] == exp[k] for k in ("back", "mid", "fore")},
+        "counts": {k: (len(got_lists[k]), len(exp[k])) for k in ("back", "mid", "fore")},
+        "pixels_diff_neo": diff_neo,
+        "pixels_diff_apple": diff_apple,
+        "lists": got_lists, "expected": exp, "screen": got_screen,
+    }
+    return result
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("level", type=int)
+    ap.add_argument("scrn", type=int)
+    ap.add_argument("-o", "--out", type=Path, default=ROOT / "build/roomtest")
+    ap.add_argument("--neo")
+    args = ap.parse_args(argv)
+    neo = run_neo.neo_binary(args.neo)
+    if neo is None:
+        print("émulateur neo introuvable", file=sys.stderr)
+        return 2
+    res = run(args.level, args.scrn, args.out, neo)
+    print(res["journal"], end="")
+    print("listes identiques :", res["lists_equal"], "comptes (6502, réf.) :", res["counts"])
+    print("pixels différents : Neo attendu", res["pixels_diff_neo"],
+          "/ Apple d'origine", res["pixels_diff_apple"])
+    ok = all(res["lists_equal"].values()) and res["pixels_diff_neo"] == 0
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

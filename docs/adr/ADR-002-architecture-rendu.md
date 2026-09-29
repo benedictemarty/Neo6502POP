@@ -96,3 +96,20 @@ Programme : `src/spike/blitbench.asm`, lancé par `tools/run_neo.py` ; paquet po
 - `US` : durée du blit le plus long, en µs ;
 - `BULK` : 250 blits, en centièmes de seconde ;
 - `Mm` : pour chaque mode, la durée de la copie de 8 Ko et les mesures du cœur 1.
+
+## Rendu d'une salle avec le code d'origine (US-030, 2026-09-29)
+
+Programme : `src/room/roomtest.asm` ; lancement : `tools/roomtest_run.py NIVEAU SALLE`.
+
+Les modules d'origine traduits (GRAFIX, TABLES, FRAMEADV, GAMEBG, CTRLSUBS) sont chargés **à leurs adresses Apple**, et le niveau en `$B700`. Le code d'origine `GETSCRNS`, `ZEROLSTS` et `SURE` construit les listes. Une couche HAL remplace `DRAWALL` : elle dessine les listes avec le blitter selon l'ADR-003.
+
+**Résultats dans l'émulateur** (salles 1, 5 et 7 du niveau 1, salles 1 et 2 du niveau 4, salle 1 du niveau 12, salle 3 du niveau 6) :
+- les listes bg, mid et fore construites par le 6502 sont **identiques** à celles du rendu de référence Python ;
+- l'écran relu est **identique au pixel près** à l'écran attendu avec la sémantique Neo6502 ;
+- il diffère de l'écran Apple d'origine de 0 à 19 pixels, qui correspondent aux écarts assumés de l'ADR-003.
+
+**Défaut du firmware Trinity trouvé** : `blitter.cpp:622-624` (`_BLTLineFits`, contrôle T-61) compare `source->width`, exprimée en *valeurs* (pixels pour une source 1 bit), à la place restante *en octets*. Le blit d'une image 1 bit placée près de la fin d'une banque est alors refusé à tort (erreur 1, image à moitié dessinée).
+
+**Contournement** (`neogfx.BankSet.footprint`) : chaque image garantit `début de la dernière ligne + largeur en pixels ≤ 8192`. Tout le jeu tient toujours dans 28 banques. Le défaut est signalé à la session Trinity.
+
+**Correction du mode STA** : le rectangle noir doit avoir la largeur **réelle** de l'image (7 × largeur Apple), sans l'arrondi à 8 pixels. Il est dessiné avec une source 1 octet par pixel (format 0), qui n'est pas arrondie. L'index des images passe à 8 octets par entrée pour stocker cette largeur réelle.

@@ -6,7 +6,7 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ## État
 
-Version `0.5.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502 (banques de flash du firmware Trinity). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity. Les modes de dessin d'origine (AND, OR, STA, XOR, masque) sont traduits en suites d'appels au blitter (ADR-003).
+Version `0.6.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502 (banques de flash du firmware Trinity). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity. Les modes de dessin d'origine (AND, OR, STA, XOR, masque) sont traduits en suites d'appels au blitter (ADR-003). **Le code 6502 d'origine dessine une salle complète sur Neo6502**, identique au pixel près au rendu attendu (émulateur ; monochrome pour l'instant).
 
 ## Organisation du dépôt
 
@@ -19,6 +19,7 @@ Version `0.5.0` : le source d'origine est traduit automatiquement en 64tass (les
 | `docs/adr/` | Décisions d'architecture (ADR) |
 | `docs/agile/` | Documents agiles : vision, backlog, sprints, définition de « terminé » |
 | `src/spike/` | Prototype de rendu `blitbench.asm` (US-006) |
+| `src/room/` | Rendu d'une salle avec le code d'origine, `roomtest.asm` (US-030) |
 | `tools/` | Outils : `room2png.py` (rendu de référence des salles), `run_neo.py` (exécution dans l'émulateur), `build_carte.py` (paquet pour la clé USB), `merlin2tass.py` (Merlin → 64tass), `imgtab2neo.py` (images → banques Neo6502), `level2json.py` (niveaux → JSON), `imgtab2png.py` (images → PNG), paquet `popdata` |
 | `tests/` | Tests automatisés (`pytest`) |
 
@@ -46,6 +47,7 @@ Dépendances : Python 3.10+, `pytest`, `Pillow`, `64tass` (≥ 1.59) ; pour exé
 ```bash
 python3 tools/spike_build.py && python3 tools/run_neo.py -o build/spike src/spike/blitbench.asm
 python3 tools/build_carte.py     # build/carte : BLITBENCH.NEO + BANKnn.BIN à copier sur la clé USB
+python3 tools/roomtest_run.py 1 5 # salle 5 du niveau 1 : code d'origine sur Neo6502, comparé à la référence
 ```
 
 Cible matérielle visée : Neo6502 avec le firmware **Trinity** (banques de flash lisibles par le blitter). Voir `docs/adr/ADR-002-architecture-rendu.md`.

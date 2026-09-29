@@ -8,7 +8,7 @@ Le moteur hires d'origine dessine chaque image selon `OPACITY` (`HIRES.S:164-170
 
 | Mode | Opération Apple | Usages relevés |
 |---|---|---|
-| 0 AND | écran ← écran ET image | masques de décor `maska`=3 et `maskb`=4 (BGTAB1), `blank`=$8C de la jauge (BGTAB2 n° 12), masques de la princesse `pmaski` 44 et 34 (CHTAB6) |
+| 0 AND | écran ← écran ET image | masques de décor `maska`=3 et `maskb`=4 (BGTAB1), `gatecmask`=13 et `doormask`=109 (BGTAB1, portes et sorties), `blank`=$8C de la jauge (BGTAB2 n° 12), masques de la princesse `pmaski` 44 et 34 (CHTAB6) |
 | 1 ORA | écran ← écran OU image | décor, objets, messages |
 | 2 STA | écran ← image | pièces de décor, écrans |
 | 3 XOR spécial | écran ← (écran OU image) XOR (image décalée d'1 pixel à droite) | ombre du prince (`DrawEored`), étoiles |
@@ -30,7 +30,7 @@ Chaque mode devient une suite d'appels `solidmasked` (écrire une valeur là où
 | XOR | 2 | image → noir, puis variante **contour** (`image XOR décalage`) → couleur | exacte sur fond noir, voir ci-dessous |
 
 Variantes précalculées dans les banques de flash :
-- **inversée** : seulement pour les 10 images tracées en AND, en versions normale et retournée ;
+- **inversée** : seulement pour les 14 images tracées en AND, en versions normale et retournée. `gatecmask` et `doormask` ont été ajoutées le 2026-09-29, après leur découverte par le test de rendu sur Neo6502. Un test vérifie désormais que toutes les images tracées en AND dans les 360 salles ont leur version inversée ;
 - **contour** : pour toutes les images du prince (CHTAB1, 2, 3, 5), en versions normale et retournée. Pour une image retournée, le contour est calculé **après** le retournement, car `MLayXOR` décale lui aussi vers la droite de l'écran.
 
 Bilan : tout le jeu tient dans **28 banques sur 32** (98 % de remplissage).

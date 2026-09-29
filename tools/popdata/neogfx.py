@@ -78,13 +78,28 @@ class BankSet:
     banks: list = field(default_factory=list)        # bytearray par banque
     placements: list = field(default_factory=list)
 
+    @staticmethod
+    def footprint(image):
+        """Place à réserver dans la banque.
+
+        Contournement du firmware Trinity (blitter.cpp:622, T-61) : la vérification
+        de fin de zone compare la largeur en PIXELS au reste de la banque, alors
+        qu'une ligne 1 bit n'occupe que stride octets. On garantit donc que
+        début de la dernière ligne + largeur en pixels <= fin de banque.
+        """
+        size = len(image.data)
+        if image.height == 0:
+            return size
+        return max(size, (image.height - 1) * image.stride + image.stride * 8)
+
     def add(self, image):
         size = len(image.data)
-        if size > BANK_SIZE:
+        need = self.footprint(image)
+        if need > BANK_SIZE:
             raise ValueError(f"image {image.key} trop grande ({size} o)")
         # premier ajustement : première banque ayant la place
         for n, bank in enumerate(self.banks):
-            if len(bank) + size <= BANK_SIZE:
+            if len(bank) + need <= BANK_SIZE:
                 break
         else:
             if len(self.banks) >= MAX_BANKS:

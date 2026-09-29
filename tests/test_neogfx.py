@@ -101,3 +101,13 @@ def test_cli_outputs(tmp_path):
         assert bank.stat().st_size == neogfx.BANK_SIZE
     inc = (tmp_path / "gfxindex.inc").read_text()
     assert "CHTAB7_COUNT = 8" in inc and "CHTAB7_M_COUNT = 8" in inc
+
+
+def test_trinity_t61_line_check_satisfied(all_tables):
+    """Contournement blitter.cpp:622 : dernière ligne + largeur en pixels dans la banque."""
+    bs = neogfx.build(all_tables)
+    for p in bs.placements:
+        im = p.image
+        if im.height:
+            last = p.offset + (im.height - 1) * im.stride
+            assert last + im.stride * 8 <= neogfx.BANK_SIZE, im.key

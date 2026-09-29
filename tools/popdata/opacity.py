@@ -20,6 +20,8 @@ AND_IMAGES = {
     ("IMG.BGTAB1.DUN", 3), ("IMG.BGTAB1.DUN", 4),
     ("IMG.BGTAB1.PAL", 3), ("IMG.BGTAB1.PAL", 4),     # maska = 3, maskb = 4 (BGDATA.S)
     ("IMG.BGTAB2.DUN", 12), ("IMG.BGTAB2.PAL", 12),   # blank = $8C (GAMEBG.S:100)
+    ("IMG.BGTAB1.DUN", 13), ("IMG.BGTAB1.PAL", 13),   # gatecmask (drawgatec, FRAMEADV.S)
+    ("IMG.BGTAB1.DUN", 109), ("IMG.BGTAB1.PAL", 109), # doormask $6D (drawexitb, FRAMEADV.S)
     ("IMG.CHTAB6.A", 44), ("IMG.CHTAB6.A", 34),       # pmaski = $2C, $22 (GAMEBG.S:134)
     ("IMG.CHTAB6.B", 44), ("IMG.CHTAB6.B", 34),
 }

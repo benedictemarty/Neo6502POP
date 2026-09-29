@@ -60,3 +60,17 @@ def test_cli(tmp_path):
     import room2png
     assert room2png.main(["-o", str(tmp_path), "1", "1", "5"]) == 0
     assert (tmp_path / "L01_S01.png").is_file() and (tmp_path / "L01_S05.png").is_file()
+
+
+def test_every_and_image_has_inverted_variant(data):
+    """Toute image tracée en AND dans les 360 salles doit être dans opacity.AND_IMAGES."""
+    from popdata import opacity
+    found = set()
+    for level_no in range(15):
+        kind = "PAL" if data.bgset1[level_no] == 1 else "DUN"
+        for s in range(1, 25):
+            lists = room.render(level_no, s, data)[1]
+            for e in lists.back + lists.fore + lists.mid:
+                if e.op == room.AND:
+                    found.add((f"IMG.BGTAB{1 + (e.image >> 7)}.{kind}", e.image & 0x7F))
+    assert found <= opacity.AND_IMAGES, found - opacity.AND_IMAGES

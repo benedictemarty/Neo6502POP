@@ -23,6 +23,9 @@ Toutes les tables (BGDATA, TABLES, GAMEBG, MISC) et les constantes sont lues dan
 - L'examen visuel des planches du niveau 1 (donjon) et du niveau 4 (palais) est conforme à l'aspect du jeu : briques, torches, portes, arches, frises, fenêtres, fioles et sorties. **Aucune capture de référence** du jeu Apple II n'a été comparée automatiquement.
 - Des empreintes de l'écran simulé servent de non-régression (`tests/test_room.py`).
 
+## Sur Neo6502 (étape 2)
+Le code 6502 d'origine traduit (`FRAMEADV.sure`) tourne dans l'émulateur Trinity et produit **les mêmes listes** que cette référence. L'écran dessiné par le blitter est identique au pixel près au rendu attendu. Voir l'ADR-002, section « Rendu d'une salle avec le code d'origine », et `tests/test_roomtest.py`.
+
 ## Cas non traités ou incertains
 - `DrawGateBF?`, le devant d'une porte, dépend de la position du prince : il est ignoré.
 - Des valeurs périmées sont reproduites telles quelles : `state` quand il n'y a pas de salle au-dessus, `spreced` en colonne 0 de la rangée du dessus, et `SBELOW` sans salle en dessous.

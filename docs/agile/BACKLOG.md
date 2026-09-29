@@ -14,6 +14,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-005 | En tant que développeur, je veux un émulateur Neo6502 lancé depuis les tests, afin de valider automatiquement les binaires. | P2 | 5 | À faire |
 | US-008 | En tant que développeur, je veux traduire les modes d'opacité d'origine (AND/ORA/STA/EOR/masque) en actions du blitter. | P1 | 3 | Terminé (sprint 5, ADR-003) |
 | US-009 | En tant que joueur, je veux retrouver les couleurs du décor (artefacts NTSC convertis en palette). | P2 | 5 | À faire |
+| US-040 | En tant que développeur, je veux une vraie HAL `drawall` (remplace GRAFIX.DRAWALL dans le binaire du jeu) et la boucle SURE/FAST. | P1 | 8 | À faire |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |
@@ -35,7 +36,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 ## Épopée E3 : Jeu
 | ID | Story | Prio | Pts | Statut |
 |---|---|---|---|---|
-| US-030 | Afficher une salle statique du niveau 1. | P1 | 5 | En cours : rendu de référence Python terminé (sprint 5) ; rendu 6502 sur Neo6502 à faire |
+| US-030 | Afficher une salle statique du niveau 1. | P1 | 5 | Terminé (sprint 5) : code d'origine sur Neo6502, écran exact au pixel près dans l'émulateur ; couleurs → US-009 |
 | US-031 | Faire courir, sauter et grimper le prince dans le niveau 1. | P1 | 8 | À faire |
 | US-032 | Faire fonctionner gardes et combats. | P1 | 8 | À faire |
 | US-033 | Rendre jouables les niveaux 1 à 14, avec le chronomètre. | P1 | 8 | À faire |
