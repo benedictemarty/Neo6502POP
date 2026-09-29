@@ -12,7 +12,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-007 | En tant que développeur, je veux un traducteur Merlin → 64tass testé (`tools/merlin2tass.py`). | P1 | 8 | Terminé (sprint 3) |
 | US-004 | En tant que développeur, je veux un Makefile qui assemble le source d'origine sans modification (ou avec des adaptations syntaxiques automatiques), afin de vérifier que la traduction syntaxique est fidèle. | P1 | 8 | À faire |
 | US-005 | En tant que développeur, je veux un émulateur Neo6502 lancé depuis les tests, afin de valider automatiquement les binaires. | P2 | 5 | À faire |
-| US-008 | En tant que développeur, je veux traduire les modes d'opacité d'origine (AND/ORA/STA/EOR/masque) en actions du blitter. | P1 | 3 | À faire |
+| US-008 | En tant que développeur, je veux traduire les modes d'opacité d'origine (AND/ORA/STA/EOR/masque) en actions du blitter. | P1 | 3 | Terminé (sprint 5, ADR-003) |
 | US-009 | En tant que joueur, je veux retrouver les couleurs du décor (artefacts NTSC convertis en palette). | P2 | 5 | À faire |
 
 ## Épopée E1 : Données

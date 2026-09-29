@@ -6,7 +6,7 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ## État
 
-Version `0.4.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502 (banques de flash du firmware Trinity). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity.
+Version `0.5.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502 (banques de flash du firmware Trinity). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity. Les modes de dessin d'origine (AND, OR, STA, XOR, masque) sont traduits en suites d'appels au blitter (ADR-003).
 
 ## Organisation du dépôt
 

@@ -57,11 +57,19 @@ def all_tables():
 
 
 def test_whole_game_fits_flash_banks(all_tables):
+    from popdata import opacity
     bs = neogfx.build(all_tables)
     assert len(bs.banks) <= neogfx.MAX_BANKS
     n_images = sum(len(v) for v in all_tables.values())
     n_mirror = sum(len(v) for k, v in all_tables.items() if neogfx.mirror_needed(k))
-    assert len(bs.placements) == n_images + n_mirror
+    n_eor = 2 * sum(len(v) for k, v in all_tables.items() if k in opacity.EOR_TABLES)
+    n_inv = 2 * len(opacity.AND_IMAGES)
+    assert len(bs.placements) == n_images + n_mirror + n_eor + n_inv
+
+
+def test_build_without_variants(all_tables):
+    bs = neogfx.build({"IMG.CHTAB1": all_tables["IMG.CHTAB1"]}, variants=False)
+    assert {p.image.variant for p in bs.placements} == {"normal"}
 
 
 def test_placements_match_bank_content(all_tables):
@@ -86,7 +94,9 @@ def test_cli_outputs(tmp_path):
     import imgtab2neo
     assert imgtab2neo.main(["-o", str(tmp_path), "IMG.CHTAB7", "IMG.BGTAB2.DUN"]) == 0
     index = json.loads((tmp_path / "index.json").read_text())
-    assert len(index) == 8 * 2 + 51
+    # CHTAB7 : 8 + 8 miroirs ; BGTAB2.DUN : 51 + « blank » (12) inversé, normal et miroir
+    assert len(index) == 8 * 2 + 51 + 2
+    assert sum(1 for e in index if e["variant"] == "inverted") == 2
     for bank in tmp_path.glob("bank*.bin"):
         assert bank.stat().st_size == neogfx.BANK_SIZE
     inc = (tmp_path / "gfxindex.inc").read_text()

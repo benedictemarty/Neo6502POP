@@ -53,7 +53,7 @@ def expected_readback(image):
 
 
 def build(out):
-    bs = neogfx.build({t: imgtab.load(t) for t in TABLES})
+    bs = neogfx.build({t: imgtab.load(t) for t in TABLES}, variants=False)
     storage = out / "storage"
     storage.mkdir(parents=True, exist_ok=True)
     banks = bs.padded()
@@ -78,7 +78,7 @@ def build(out):
     lines.append("tests")
     expected = []
     for table, index, mirrored, x, y in TESTS:
-        p = where[(table, index, mirrored)]
+        p = where[(table, index, mirrored, "normal")]
         im = p.image
         tgt = y * SCREEN_W + x
         lines.append(f"        .byte ${BANK_PAGE + p.bank:02x}\n        .word ${p.offset:04x}\n"

@@ -30,6 +30,7 @@ def write_outputs(bs, out):
     entries = sorted(bs.placements, key=lambda p: p.image.key)
     index = [{
         "table": p.image.table, "image": p.image.index, "mirrored": p.image.mirrored,
+        "variant": p.image.variant,
         "bank": p.bank, "offset": p.offset, "width": p.image.width_px,
         "height": p.image.height, "stride": p.image.stride,
     } for p in entries]
@@ -38,10 +39,12 @@ def write_outputs(bs, out):
              "; Par entrée : banque, offset (16 bits), largeur px, hauteur, stride"]
     by_table = {}
     for p in entries:
-        by_table.setdefault((p.image.table, p.image.mirrored), []).append(p)
-    for (table, mirrored), items in sorted(by_table.items()):
-        lines.append(f"{symbol(table)}{'_M' if mirrored else ''}_COUNT = {len(items)}")
-        lines.append(f"{symbol(table)}{'_M' if mirrored else ''}_INDEX")
+        by_table.setdefault((p.image.table, p.image.mirrored, p.image.variant), []).append(p)
+    suffix = {"normal": "", "inverted": "_INV", "eor": "_EOR"}
+    for (table, mirrored, variant), items in sorted(by_table.items()):
+        name = f"{symbol(table)}{suffix[variant]}{'_M' if mirrored else ''}"
+        lines.append(f"{name}_COUNT = {len(items)}")
+        lines.append(f"{name}_INDEX")
         for p in items:
             im = p.image
             lines.append(f"        .byte {p.bank}\n        .word ${p.offset:04x}\n"

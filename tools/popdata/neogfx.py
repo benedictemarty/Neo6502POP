@@ -22,6 +22,7 @@ class NeoImage:
     width_px: int
     height: int
     data: bytes                # height * stride octets
+    variant: str = "normal"    # normal, inverted (mode AND), eor (mode XOR)
 
     @property
     def stride(self):
@@ -29,7 +30,7 @@ class NeoImage:
 
     @property
     def key(self):
-        return (self.table, self.index, self.mirrored)
+        return (self.table, self.index, self.mirrored, self.variant)
 
 
 def pack_row(bits):
@@ -45,15 +46,24 @@ def unpack_row(data, width_px):
     return [(data[x >> 3] >> (7 - (x & 7))) & 1 for x in range(width_px)]
 
 
-def convert(table_name, img, mirrored=False):
-    """HiresImage (popdata.imgtab) -> NeoImage."""
+def pixel_rows(img, mirrored=False):
+    """Lignes de pixels 0/1 d'une HiresImage, éventuellement retournées."""
     rows = []
     for y in range(img.height):
         bits = [on for on, _ in img.bits(y)]
         if mirrored:
             bits.reverse()
-        rows.append(pack_row(bits))
-    return NeoImage(table_name, img.index, mirrored, img.width * 7, img.height, b"".join(rows))
+        rows.append(bits)
+    return rows
+
+
+def convert(table_name, img, mirrored=False, variant="normal"):
+    """HiresImage (popdata.imgtab) -> NeoImage (variante : voir popdata.opacity)."""
+    from .opacity import variant_bitmap
+    rows = variant_bitmap(pixel_rows(img, mirrored), variant)
+    width = len(rows[0]) if rows else img.width * 7
+    return NeoImage(table_name, img.index, mirrored, width, img.height,
+                    b"".join(pack_row(r) for r in rows), variant)
 
 
 @dataclass
@@ -95,7 +105,18 @@ def mirror_needed(table_name):
     return "CHTAB" in table_name
 
 
-def build(tables, first_bank=0):
+def variants_needed(table_name, index):
+    """Variantes à précalculer en plus de « normal » (ADR-003)."""
+    from .opacity import AND_IMAGES, EOR_TABLES
+    out = []
+    if (table_name, index) in AND_IMAGES:
+        out.append("inverted")
+    if table_name in EOR_TABLES:
+        out.append("eor")
+    return out
+
+
+def build(tables, first_bank=0, variants=True):
     """tables : dict nom -> liste de HiresImage. Renvoie un BankSet.
 
     Les images sont triées par taille décroissante pour limiter les pertes.
@@ -103,9 +124,11 @@ def build(tables, first_bank=0):
     images = []
     for name, imgs in tables.items():
         for img in imgs:          # images vides gardées (taille 0) : index = numéro
-            images.append(convert(name, img))
-            if mirror_needed(name):
-                images.append(convert(name, img, mirrored=True))
+            extra = variants_needed(name, img.index) if variants else []
+            for variant in ["normal"] + extra:
+                images.append(convert(name, img, variant=variant))
+                if mirror_needed(name) or variant == "inverted":
+                    images.append(convert(name, img, mirrored=True, variant=variant))
     images.sort(key=lambda i: (-len(i.data), i.key))
     bs = BankSet()
     for im in images:
