@@ -79,3 +79,20 @@ Ces fonctions n'existent pas dans le firmware amont `dc70908` :
 | Risque | scintillement si la copie dépasse le retour de trame | perte des couleurs |
 
 4. **Si T-90 est réalisé**, le mode 16 couleurs à deux pages devient la cible préférée. Besoins transmis : écriture du blitter vers le 16 couleurs, abscisse impaire, pas négatif, bascule de page, lecture des banques, palette, effacement rapide.
+
+## Résultats du spike US-006 (émulateur Trinity, 2026-09-29)
+
+Programme : `src/spike/blitbench.asm`, lancé par `tools/run_neo.py` ; paquet pour la carte : `tools/build_carte.py`.
+
+**Validé dans l'émulateur `neo`** (Trinity, HEAD `89eeab3`) :
+- Installation des images du prince en flash (1,22). Au lancement suivant, les banques identiques ne sont pas réécrites : leur somme Fletcher (1,26) est comparée d'abord.
+- Blit 12,3 en `solidmasked`, d'une source 1 bit en flash (`$A0`+n) vers la mémoire vidéo du mode 0. Pour les 6 images de test, dont 2 retournées, la relecture par 5,33 (nombre de pixels, somme des x, somme des y) est **identique** à la valeur calculée en Python.
+- Copie brute 12,2 de 8 Ko, de la flash vers la mémoire vidéo, dans les modes 0, 1 et 2 : sans erreur.
+- Le paquet `.NEO` se charge et s'exécute.
+
+**Contrainte découverte** : avec une source 1 bit, le blitter traite la largeur par groupes de 8 pixels (`n = n / 8`, `blitter.cpp`). Il faut donc passer **largeur = stride × 8**. Les bits de remplissage valent 0 et restent transparents en `solidmasked`.
+
+**Non mesuré** : les durées valent 0 dans l'émulateur (5,42), et le timer ne voit pas le coût du blitter, qui est exécuté en C sur le PC. **Les mesures doivent être faites sur la carte** avec `BLITBENCH.NEO`, qui affiche :
+- `US` : durée du blit le plus long, en µs ;
+- `BULK` : 250 blits, en centièmes de seconde ;
+- `Mm` : pour chaque mode, la durée de la copie de 8 Ko et les mesures du cœur 1.

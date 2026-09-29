@@ -30,6 +30,9 @@ Résultats mesurés :
 - `index.json` : pour chaque couple (table, image, miroir), donne `bank`, `offset`, `width`, `height` et `stride`.
 - `gfxindex.inc` : le même index en source 64tass. Pour chaque table, un symbole `<TABLE>[_M]_INDEX` pointe sur des entrées de 6 octets : banque, offset sur 16 bits, largeur, hauteur, stride. L'entrée *n* correspond à l'image *n* + 1.
 
+### Utilisation avec le blitter
+Le blitter traite une source 1 bit par groupes de 8 pixels : il faut passer la **largeur = stride × 8** (validé dans l'émulateur, ADR-002).
+
 ### Limites connues
 - Pas de couleur : les couleurs d'artefact du décor seront traitées séparément (ADR-002, question ouverte).
 - Les modes d'opacité d'origine (`AND`, `ORA`, `STA`, `EOR`, masque) ne sont pas encore traduits. La conversion ne fournit que la forme de l'image.

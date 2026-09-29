@@ -6,7 +6,7 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ## État
 
-Version `0.3.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502 (banques de flash du firmware Trinity). Aucun code exécutable sur Neo6502 pour l'instant.
+Version `0.4.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502 (banques de flash du firmware Trinity). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity.
 
 ## Organisation du dépôt
 
@@ -17,8 +17,8 @@ Version `0.3.0` : le source d'origine est traduit automatiquement en 64tass (les
 | `docs/FORMATS.md` | Formats des données produites (images, code traduit) |
 | `docs/adr/` | Décisions d'architecture (ADR) |
 | `docs/agile/` | Documents agiles : vision, backlog, sprints, définition de « terminé » |
-| `src/` | Code du portage Neo6502 (à venir) |
-| `tools/` | Outils : `merlin2tass.py` (Merlin → 64tass), `imgtab2neo.py` (images → banques Neo6502), `level2json.py` (niveaux → JSON), `imgtab2png.py` (images → PNG), paquet `popdata` |
+| `src/spike/` | Prototype de rendu `blitbench.asm` (US-006) |
+| `tools/` | Outils : `run_neo.py` (exécution dans l'émulateur), `build_carte.py` (paquet pour la clé USB), `merlin2tass.py` (Merlin → 64tass), `imgtab2neo.py` (images → banques Neo6502), `level2json.py` (niveaux → JSON), `imgtab2png.py` (images → PNG), paquet `popdata` |
 | `tests/` | Tests automatisés (`pytest`) |
 
 ## Démarrage
@@ -37,7 +37,14 @@ python3 tools/imgtab2neo.py          # build/gfx/bankNN.bin, index.json, gfxinde
 python3 tools/merlin2tass.py --assemble TOPCTRL.S   # build/asm/TOPCTRL.{asm,bin,lst,sym}
 ```
 
-Dépendances : Python 3.10+, `pytest`, `Pillow`, `64tass` (≥ 1.59).
+Dépendances : Python 3.10+, `pytest`, `Pillow`, `64tass` (≥ 1.59) ; pour exécuter : l'émulateur `neo` de Trinity (`~/Neo6502Trinity/bin/neo`, ou la variable `NEO_BIN`). Les tests qui en ont besoin sont ignorés s'il est absent.
+
+### Prototype de rendu
+
+```bash
+python3 tools/spike_build.py && python3 tools/run_neo.py -o build/spike src/spike/blitbench.asm
+python3 tools/build_carte.py     # build/carte : BLITBENCH.NEO + BANKnn.BIN à copier sur la clé USB
+```
 
 Cible matérielle visée : Neo6502 avec le firmware **Trinity** (banques de flash lisibles par le blitter). Voir `docs/adr/ADR-002-architecture-rendu.md`.
 
