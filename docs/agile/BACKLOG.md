@@ -14,6 +14,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-005 | En tant que développeur, je veux un émulateur Neo6502 lancé depuis les tests, afin de valider automatiquement les binaires. | P2 | 5 | À faire |
 | US-008 | En tant que développeur, je veux traduire les modes d'opacité d'origine (AND/ORA/STA/EOR/masque) en actions du blitter. | P1 | 3 | Terminé (sprint 5, ADR-003) |
 | US-009 | En tant que joueur, je veux retrouver les couleurs du décor (artefacts NTSC convertis en palette). | P2 | 5 | À faire |
+| US-050 | En tant que développeur, je veux lancer mes programmes sur la carte et en relire les résultats par sonde SWD (chargeur + `tools/carte.py`). | P1 | 5 | Terminé (sprint 5) ; essai sur carte à faire |
 | US-040 | En tant que développeur, je veux une vraie HAL `drawall` (remplace GRAFIX.DRAWALL dans le binaire du jeu) et la boucle SURE/FAST. | P1 | 8 | À faire |
 
 ## Épopée E1 : Données

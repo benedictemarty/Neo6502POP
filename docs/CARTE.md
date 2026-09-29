@@ -1,0 +1,49 @@
+# Utilisation de la carte Neo6502
+
+La carte et la sonde SWD sont **partagées** entre plusieurs projets. bmarty décide qui les a (guide commun : `~/Neo6502TeleStrat/docs/SONDE_SWD.md`). Il faut annoncer quand on prend la carte et quand on la rend, avec le firmware qu'on y laisse. Ce projet ne flashe **jamais** la carte : il suppose le firmware **Trinity** déjà installé.
+
+## 1. Préparer la clé USB
+```bash
+python3 tools/build_carte.py          # build/carte/
+```
+Copier **tout** le contenu de `build/carte/` à la racine de la clé :
+
+| Fichier | Rôle |
+|---|---|
+| `BLITBENCH.NEO`, `BANK00-02.BIN` | prototype de rendu et mesures du blitter (lancement manuel) |
+| `CHARGEUR.NEO` | chargeur résident piloté par la sonde SWD |
+| `RDUN*.BIN`, `RPAL*.BIN` | images du décor du donjon et du palais, pour le rendu de salle |
+
+Au premier lancement d'un programme, ses banques sont écrites en flash, ce qui fige l'affichage environ 150 ms par banque. Aux lancements suivants, une banque identique n'est pas réécrite (somme 1,26), pour ménager la flash.
+
+## 2. Lancement manuel (sans sonde)
+Depuis NeoDOS, lancer `BLITBENCH.NEO`, puis relever à l'écran les lignes `US`, `BULK` et `M00` à `M02`.
+
+## 3. Pilotage par sonde SWD
+1. Depuis NeoDOS, lancer **une fois** `CHARGEUR.NEO`. L'écran ne change pas : le chargeur attend en boucle.
+2. Depuis le PC, une fois la carte attribuée par bmarty :
+```bash
+python3 tools/carte.py --carte-attribuee verifier          # signature POPL + battement
+python3 tools/carte.py --carte-attribuee blitbench         # journal de BLITBENCH
+python3 tools/carte.py --carte-attribuee salle 1 5         # salle 5 du niveau 1 + comparaison au pixel près
+python3 tools/carte.py --carte-attribuee ecran capture.png # copie de la mémoire vidéo
+```
+
+### Fonctionnement
+- Le chargeur (`src/carte/chargeur.asm`) réside en `$F000`, sous le noyau, avec une boîte aux lettres en `$EFF0` :
+  - la signature `POPL` ;
+  - la commande : 1 = lancer, 2 = en cours, 3 = terminé ;
+  - l'adresse de lancement ;
+  - un battement, qui prouve que le chargeur tourne.
+- `tools/carte.py` écrit les blocs dans `cpuMemory` (adresse lue dans l'ELF de Trinity par `arm-none-eabi-nm`) avec `load_image`. Il déclenche ensuite la commande, attend la valeur 3, puis relit le journal (`$2000`, longueur en `$1FFE`) et la mémoire vidéo (`graphicsMemory`).
+- **Sécurité** :
+  - aucune commande `halt`, `reset`, `program` ni `flash` n'est acceptée ;
+  - un bloc qui écraserait `$EFF0-$FBFF` est refusé ;
+  - toute commande exige `--carte-attribuee`.
+- La signature `POPL` relue à `cpuMemory + $EFF0` prouve que l'ELF correspond bien au firmware flashé. Sinon, `verifier` échoue sans rien écrire.
+- OpenOCD : `~/.local/openocd-dev/bin/openocd`, ou la variable `OPENOCD`. ELF : `~/Neo6502Trinity/firmware/firmware.elf`, ou la variable `TRINITY_ELF`.
+
+### Validé sans la carte
+- Dans l'émulateur, le chargeur lance BLITBENCH puis le rendu de salle et reprend la main (`tests/test_carte.py`).
+- `carte.py` est testé face à un OpenOCD simulé en mémoire : déroulement complet, refus des commandes interdites, zone protégée, mauvaise signature.
+- **Pas encore essayé sur la carte.**

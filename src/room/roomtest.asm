@@ -33,9 +33,7 @@ pptr    = $F6
 
 start:
         sei
-        cld
-        ldx #$FF
-        txs
+        cld                   ; pile conservée : retour à l'appelant (chargeur SWD, NeoDOS)
         stz logLen
         lda #$20
         sta logLen+1

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Prépare les fichiers du spike de rendu pour la carte (clé USB).
+"""Prépare les fichiers de la clé USB de la carte.
 
 Usage : tools/build_carte.py [-o DOSSIER]     (défaut build/carte)
 
-Produit BLITBENCH.NEO (chargé et lancé en $800) et les BANKnn.BIN qu'il installe
-en flash. Copier le contenu du dossier à la racine de la clé USB, puis lancer
-BLITBENCH.NEO depuis NeoDOS. Le journal s'affiche à l'écran.
+Produit :
+  BLITBENCH.NEO + BANKnn.BIN     prototype de rendu (lancé en $800), banques qu'il installe
+  CHARGEUR.NEO                   chargeur résident piloté par sonde SWD (tools/carte.py)
+  RDUNnn.BIN, RPALnn.BIN         banques du rendu de salle (donjon, palais)
+Copier le contenu du dossier à la racine de la clé USB (voir docs/CARTE.md).
 """
 import argparse
 import shutil
@@ -36,6 +38,22 @@ def build(out, neo_flag=0):
                     "--exec", "800"], check=True)
     for bank in sorted((work / "storage").glob("BANK*.BIN")):
         shutil.copy(bank, out / bank.name)
+    # chargeur SWD
+    lsrc = (ROOT / "src/carte/chargeur.asm")
+    lraw = work / "chargeur.bin"
+    r = subprocess.run(["64tass", "--mw65c02", "--nostart", "-q", "-o", str(lraw), str(lsrc)],
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit(r.stderr)
+    subprocess.run([sys.executable, str(HERE / "mkneo.py"), str(out / "CHARGEUR.NEO"),
+                    f"f000:{lraw}", "--exec", "f000"], check=True)
+    # banques du rendu de salle : niveau 1 (donjon) et niveau 4 (palais)
+    import roomtest_build
+    for level_no in (1, 4):
+        rdir = work / f"room{level_no}"
+        roomtest_build.build(rdir, level_no, 1)
+        for bank in sorted((rdir / "storage").glob("R*.BIN")):
+            shutil.copy(bank, out / bank.name)
     return neo
 
 
@@ -44,7 +62,7 @@ def main(argv=None):
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "build/carte")
     args = ap.parse_args(argv)
     neo = build(args.out)
-    print(f"{neo} ({neo.stat().st_size} octets) + {len(list(args.out.glob('BANK*.BIN')))} banques")
+    print(f"{args.out} : " + ", ".join(sorted(p.name for p in args.out.iterdir())))
     return 0
 
 

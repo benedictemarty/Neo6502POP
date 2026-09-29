@@ -9,6 +9,7 @@
 |---|---|---|
 | US-008 : modes d'opacité | 3 | ✅ ADR-003, `tools/popdata/opacity.py`, variantes en flash (v0.5.0) |
 | US-006 : mesures sur carte | — | ⏳ `BLITBENCH.NEO` à lancer sur la carte |
+| US-050 : pilotage par sonde SWD | 5 | ✅ Chargeur + `tools/carte.py`, validés dans l'émulateur et avec un OpenOCD simulé (v0.7.0) |
 | US-030 : salle statique du niveau 1 | 5 | ✅ Référence Python (360 salles), puis code d'origine sur Neo6502 : listes identiques, écran exact au pixel près (v0.6.0) |
 
 ## Notes
@@ -22,3 +23,8 @@
   2. le rectangle du mode STA était arrondi à 8 pixels ; corrigé avec une source 1 octet par pixel ;
   3. un **défaut du blitter Trinity** (contrôle T-61 en pixels au lieu d'octets) ; contourné au placement en banques, et signalé à Trinity.
 - Rétrospective : la comparaison « listes + pixels » contre une référence indépendante a trouvé trois défauts qu'aucun test unitaire n'aurait vus. On la garde pour toute la suite du portage.
+
+## Revue (US-050)
+- Les sessions bbc et telestrat ont expliqué leur usage de la sonde (Debugprobe, OpenOCD de développement, lectures et écritures mémoire sans arrêt de cœur). Aucune ne lance de programme 6502 par SWD : d'où le **chargeur résident** à boîte aux lettres.
+- La signature `POPL` vérifie en même temps que le chargeur tourne et que l'ELF de Trinity correspond au firmware flashé.
+- Rien n'a été fait sur la carte (partagée) : le premier essai attend son attribution par bmarty.

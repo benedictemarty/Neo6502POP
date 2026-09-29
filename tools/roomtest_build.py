@@ -36,6 +36,11 @@ SYMBOLS = ["VisScrn", "SCRNUM", "level", "BGset1", "KidScrn", "genCLS",
 ROUTINES = {"GETSCRNS": "CTRLSUBS", "ZEROLSTS": "GRAFIX", "SURE": "FRAMEADV"}
 
 
+def bank_prefix(level_no):
+    """RDUN (donjon) ou RPAL (palais) : noms distincts de ceux de BLITBENCH sur la clé."""
+    return "RPAL" if room.Data().bgset1[level_no] == 1 else "RDUN"
+
+
 def initialised_level(level_no):
     """Niveau avec BLUESPEC après SETINITIALS (même règle que popdata.room)."""
     data = room.Data()
@@ -94,8 +99,9 @@ def build(out, level_no, scrn):
     storage = out / "storage"
     storage.mkdir(exist_ok=True)
     banks = bs.padded()
+    prefix = bank_prefix(level_no)
     for n, blob in enumerate(banks):
-        (storage / f"BANK{n:02d}.BIN").write_bytes(blob)
+        (storage / f"{prefix}{n:02d}.BIN").write_bytes(blob)
     where = {p.image.key: p for p in bs.placements}
 
     sym = {}
@@ -114,7 +120,7 @@ def build(out, level_no, scrn):
         lines.append(f"        .word ${s1:04x}, ${s2:04x}")
     lines.append("bank_names")
     for n in range(len(banks)):
-        nm = f"BANK{n:02d}.BIN"
+        nm = f"{prefix}{n:02d}.BIN"         # 10 caractères (entrées de 11 octets)
         lines.append(f"        .byte {len(nm)}\n        .text \"{nm}\"")
     # index : [table][variante][image 0..127] -> banque, offset, largeur blit (px), hauteur,
     #         stride, largeur réelle (px), 2 octets libres
