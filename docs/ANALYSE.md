@@ -157,6 +157,8 @@ Outils : `tools/level2json.py` (niveaux vers JSON) et `tools/imgtab2png.py` (tab
 - `FinalDisk = 0` dans `SPECIALK.S:3`, alors qu'il vaut 1 ailleurs : les touches de triche sont probablement assemblées ❓.
 - `peelbuf2` vaut $D800 dans `EQ.S` mais $D600 dans `HIRES.S` ❓.
 - `rdch4` charge $9600-$ADFF, ce qui chevauche les listes d'images en $AC00 ❓.
+- MISC, une fois assemblé, s'étend jusqu'à `$FE2B` ✔ (traduction 64tass). Il chevauche donc `$FC00`, l'adresse prévue pour DEBUGS, un module présent seulement dans `04 Support`. Probablement sans effet sur la version finale ❓.
+- `SPECIALK.S:248` contient un `fin` sans `do` correspondant ✔. Avec les options d'origine (`FinalDisk = 0`, `DebugKeys = 0`), les deux lectures possibles produisent le même code.
 - Le RW18 5,25" natif n'est pas présent dans `02 POP Disk Routines` (seule la version 3,5" y est).
 - Des fichiers images dépassent l'espace chargé (`CHTAB4.GD` = 8999 octets), probablement du remplissage ❓.
 

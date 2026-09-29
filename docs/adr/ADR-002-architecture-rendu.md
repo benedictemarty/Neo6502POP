@@ -1,7 +1,7 @@
 # ADR-002 : Architecture du rendu et des images
 
 - **Statut** : Proposé. À valider par le spike US-006.
-- **Date** : 2026-09-29
+- **Date** : 2026-09-29 (révisé le même jour : cible Trinity)
 
 ## Faits établis
 Sources : firmware `neo6502-firmware` (commit `dc70908`) et doc neo6502.com.
@@ -51,3 +51,31 @@ Sources : firmware `neo6502-firmware` (commit `dc70908`) et doc neo6502.com.
 ## Alternatives écartées pour l'instant
 - **Sprites matériels** (fichier `.gfx`, 16×16 ou 32×32 en 4 bits) : les images des personnages dépassent le format 32×32 (jusqu’à 8 octets = 56 px de large et 57 lignes de haut, mesuré), et le format 4 bits multiplie la taille par 4.
 - **Émulation d'un écran hires 8 Ko en RAM 6502, converti à chaque image** : il faudrait deux pages de 8 Ko, et la conversion complète à chaque image serait coûteuse.
+
+## Révision : cible firmware Trinity
+
+Source : réponses de la session Trinity (dépôt `~/Neo6502Trinity`, branche `trinity`, version 0.16.55 ; commits `a9ff0cd` et `a0009ce`).
+
+### Faits propres à Trinity
+Ces fonctions n'existent pas dans le firmware amont `dc70908` :
+- **Banques de flash** : 32 × 8 Ko = 256 Ko, lisibles **directement par le blitter** (pages `$A0`-`$BF`, en 12,2 et 12,3), en lecture seule.
+- **Pages** : 5,11 choisit la page de dessin, 5,12 la page affichée. La bascule a lieu à la trame suivante. Nombre de pages = 76 800 / taille d'une page, au plus 2 :
+  - mode 0 (320×240, 8 bits) : **une seule page** ;
+  - mode 1 (720×350, 1 bit) : **deux pages**.
+- **Trame** : interruption de trame 1,16 (60 Hz) et compteur 5,37.
+- **Fichiers** : lecture de fichier vers la mémoire vidéo ou graphique avec 3,27, et en arrière-plan avec 3,28.
+- **Mode 320×240 en 16 couleurs à deux pages** (ticket T-90) : **à l'étude seulement**, pas de réalisation prévue (décision de bmarty, 2026-09-29).
+
+### Conséquences sur la proposition
+1. **Images en flash** : tout le jeu, versions retournées comprises, tient dans **21 banques** (mesuré, voir `docs/FORMATS.md`). Les problèmes de mémoire des personnages et du décor disparaissent.
+2. **Miroir** : précalculé dans les banques. Le 6502 n'a plus à retourner les images (le point 3 de la proposition initiale devient caduc).
+3. **Deux cibles d'affichage restent candidates**. Le spike US-006 départagera, en mesurant le débit du blitter depuis la flash dans chaque mode :
+
+| | Trinity mode 0 | Trinity mode 1 |
+|---|---|---|
+| Couleurs | 256 (palette) | monochrome |
+| Double tampon | non : trame composée puis copiée au retour de trame | oui (5,11 / 5,12) |
+| Résolution | 320×240, zone de jeu 280×192 centrée | 720×350, zone de jeu 560×192 (pixels doublés) ou 280×192 |
+| Risque | scintillement si la copie dépasse le retour de trame | perte des couleurs |
+
+4. **Si T-90 est réalisé**, le mode 16 couleurs à deux pages devient la cible préférée. Besoins transmis : écriture du blitter vers le 16 couleurs, abscisse impaire, pas négatif, bascule de page, lecture des banques, palette, effacement rapide.

@@ -8,17 +8,19 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-001 | En tant que développeur, je veux un dépôt initialisé avec le source d'origine en sous-module, afin de travailler sur une base traçable. | P1 | 1 | Terminé (sprint 1) |
 | US-002 | En tant que développeur, je veux une analyse technique du source Apple II, afin de planifier le portage. | P1 | 3 | Terminé (sprint 1) |
 | US-003 | En tant que développeur, je veux choisir une chaîne d'assemblage (Merlin → ca65/64tass) et la documenter dans un ADR. | P1 | 3 | Terminé (sprint 2, ADR-001) |
-| US-006 | En tant que développeur, je veux un spike de rendu sur l'émulateur Neo6502 (blitter 1 bit, deux couches, miroir), afin de valider l'ADR-002. | P1 | 5 | À faire |
-| US-007 | En tant que développeur, je veux un traducteur Merlin → 64tass testé (`tools/merlin2tass.py`). | P1 | 8 | À faire |
+| US-006 | En tant que développeur, je veux un spike de rendu sur Trinity (blitter 1 bit depuis les banques de flash, modes 0 et 1) mesurant le débit, afin de valider l'ADR-002 et d'alimenter l'étude T-90. | P1 | 5 | À faire (reporté du sprint 3) |
+| US-007 | En tant que développeur, je veux un traducteur Merlin → 64tass testé (`tools/merlin2tass.py`). | P1 | 8 | Terminé (sprint 3) |
 | US-004 | En tant que développeur, je veux un Makefile qui assemble le source d'origine sans modification (ou avec des adaptations syntaxiques automatiques), afin de vérifier que la traduction syntaxique est fidèle. | P1 | 8 | À faire |
 | US-005 | En tant que développeur, je veux un émulateur Neo6502 lancé depuis les tests, afin de valider automatiquement les binaires. | P2 | 5 | À faire |
+| US-008 | En tant que développeur, je veux traduire les modes d'opacité d'origine (AND/ORA/STA/EOR/masque) en actions du blitter. | P1 | 3 | À faire |
+| US-009 | En tant que joueur, je veux retrouver les couleurs du décor (artefacts NTSC convertis en palette). | P2 | 5 | À faire |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |
 |---|---|---|---|---|
 | US-010 | Décoder les fichiers LEVEL en une structure lisible (JSON), avec tests. | P1 | 3 | Terminé (sprint 2) |
 | US-011 | Convertir les tables d'images (IMG.CHTAB*, IMG.BGTAB*) en PNG, afin de les visualiser. | P1 | 5 | Terminé (sprint 2) |
-| US-012 | Convertir les images au format 1 bit par pixel du blitter Neo6502 (ADR-002). | P1 | 5 | À faire |
+| US-012 | Convertir les images au format 1 bit par pixel du blitter Neo6502 (ADR-002). | P1 | 5 | Terminé (sprint 3) |
 | US-013 | Convertir les sons. | P3 | 3 | À faire |
 
 ## Épopée E2 : Couche matérielle (HAL) Neo6502

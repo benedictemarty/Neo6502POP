@@ -6,7 +6,7 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ## État
 
-Version `0.2.0` : analyse du source, décisions techniques (ADR) et outils de décodage des niveaux et des images. Aucun code exécutable sur Neo6502 pour l'instant.
+Version `0.3.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502 (banques de flash du firmware Trinity). Aucun code exécutable sur Neo6502 pour l'instant.
 
 ## Organisation du dépôt
 
@@ -14,10 +14,11 @@ Version `0.2.0` : analyse du source, décisions techniques (ADR) et outils de d�
 |---|---|
 | `upstream/Prince-of-Persia-Apple-II/` | Source d'origine (sous-module git, commit figé `2524355`) |
 | `docs/ANALYSE.md` | Analyse technique du source Apple II en vue du portage |
+| `docs/FORMATS.md` | Formats des données produites (images, code traduit) |
 | `docs/adr/` | Décisions d'architecture (ADR) |
 | `docs/agile/` | Documents agiles : vision, backlog, sprints, définition de « terminé » |
 | `src/` | Code du portage Neo6502 (à venir) |
-| `tools/` | Outils de données : `level2json.py` (niveaux → JSON), `imgtab2png.py` (images → PNG), paquet `popdata` |
+| `tools/` | Outils : `merlin2tass.py` (Merlin → 64tass), `imgtab2neo.py` (images → banques Neo6502), `level2json.py` (niveaux → JSON), `imgtab2png.py` (images → PNG), paquet `popdata` |
 | `tests/` | Tests automatisés (`pytest`) |
 
 ## Démarrage
@@ -32,9 +33,13 @@ python3 -m pytest tests/
 # Extraire les données d'origine dans build/
 python3 tools/level2json.py          # build/levels/levelNN.json
 python3 tools/imgtab2png.py          # build/images/IMG.*.{mono,color}.png
+python3 tools/imgtab2neo.py          # build/gfx/bankNN.bin, index.json, gfxindex.inc
+python3 tools/merlin2tass.py --assemble TOPCTRL.S   # build/asm/TOPCTRL.{asm,bin,lst,sym}
 ```
 
-Dépendances : Python 3.10+, `pytest`, `Pillow`.
+Dépendances : Python 3.10+, `pytest`, `Pillow`, `64tass` (≥ 1.59).
+
+Cible matérielle visée : Neo6502 avec le firmware **Trinity** (banques de flash lisibles par le blitter). Voir `docs/adr/ADR-002-architecture-rendu.md`.
 
 ## Droits
 

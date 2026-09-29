@@ -1,0 +1,40 @@
+# Formats de données produits pour le Neo6502
+
+## Images : `tools/imgtab2neo.py`
+
+Entrée : les tables hires d'origine `IMG.*` (format décrit dans `docs/ANALYSE.md`).
+
+### Une image convertie
+| Propriété | Valeur |
+|---|---|
+| Profondeur | 1 bit par pixel, correspond au format source 2 du blitter (API 12,3) |
+| Ordre des bits | bit 7 = pixel de gauche, comme dans le firmware (`copy_BitsTo*`, `blitter.cpp`) |
+| Largeur | 7 × largeur Apple en pixels. Le bit de palette (bit 7 Apple) est ignoré |
+| Stride | ⌈largeur / 8⌉ octets par ligne |
+| Ordre des lignes | de haut en bas (l'ordre d'origine, de bas en haut, est inversé) |
+| Miroir | version retournée horizontalement, précalculée pour les tables `CHTAB*` (personnages) |
+
+### Banques
+- Banques de **8192 octets** (`bankNN.bin`), destinées aux banques de flash Trinity `$A0`-`$BF`, soit 32 au maximum.
+- Une image ne chevauche **jamais** deux banques.
+- Placement : tri par taille décroissante, puis première banque qui a la place.
+
+Résultats mesurés :
+
+| Ensemble | Images | Banques | Remplissage |
+|---|---|---|---|
+| Tout le jeu (16 tables, avec miroirs) | 1559 | 21 | 96 % |
+| Niveau 1 (kid, garde, donjon) | 758 | 10 | 97 % |
+
+### Index
+- `index.json` : pour chaque couple (table, image, miroir), donne `bank`, `offset`, `width`, `height` et `stride`.
+- `gfxindex.inc` : le même index en source 64tass. Pour chaque table, un symbole `<TABLE>[_M]_INDEX` pointe sur des entrées de 6 octets : banque, offset sur 16 bits, largeur, hauteur, stride. L'entrée *n* correspond à l'image *n* + 1.
+
+### Limites connues
+- Pas de couleur : les couleurs d'artefact du décor seront traitées séparément (ADR-002, question ouverte).
+- Les modes d'opacité d'origine (`AND`, `ORA`, `STA`, `EOR`, masque) ne sont pas encore traduits. La conversion ne fournit que la forme de l'image.
+
+## Code : `tools/merlin2tass.py`
+Traduit un module Merlin en source 64tass (`build/asm/MODULE.asm`). Avec `--assemble`, il produit aussi `MODULE.bin`, `MODULE.lst` et `MODULE.sym`.
+- Les symboles `MODULE_START` et `MODULE_END` bornent le module.
+- Les écarts de syntaxe traités sont documentés dans l'en-tête du script et dans ADR-001.
