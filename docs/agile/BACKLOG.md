@@ -35,7 +35,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 ## Épopée E3 : Jeu
 | ID | Story | Prio | Pts | Statut |
 |---|---|---|---|---|
-| US-030 | Afficher une salle statique du niveau 1. | P1 | 5 | À faire |
+| US-030 | Afficher une salle statique du niveau 1. | P1 | 5 | En cours : rendu de référence Python terminé (sprint 5) ; rendu 6502 sur Neo6502 à faire |
 | US-031 | Faire courir, sauter et grimper le prince dans le niveau 1. | P1 | 8 | À faire |
 | US-032 | Faire fonctionner gardes et combats. | P1 | 8 | À faire |
 | US-033 | Rendre jouables les niveaux 1 à 14, avec le chronomètre. | P1 | 8 | À faire |

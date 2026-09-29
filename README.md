@@ -14,11 +14,12 @@ Version `0.5.0` : le source d'origine est traduit automatiquement en 64tass (les
 |---|---|
 | `upstream/Prince-of-Persia-Apple-II/` | Source d'origine (sous-module git, commit figé `2524355`) |
 | `docs/ANALYSE.md` | Analyse technique du source Apple II en vue du portage |
+| `docs/RENDU-SALLE.md` | Algorithme de rendu d'une salle (SURE) et sa validation |
 | `docs/FORMATS.md` | Formats des données produites (images, code traduit) |
 | `docs/adr/` | Décisions d'architecture (ADR) |
 | `docs/agile/` | Documents agiles : vision, backlog, sprints, définition de « terminé » |
 | `src/spike/` | Prototype de rendu `blitbench.asm` (US-006) |
-| `tools/` | Outils : `run_neo.py` (exécution dans l'émulateur), `build_carte.py` (paquet pour la clé USB), `merlin2tass.py` (Merlin → 64tass), `imgtab2neo.py` (images → banques Neo6502), `level2json.py` (niveaux → JSON), `imgtab2png.py` (images → PNG), paquet `popdata` |
+| `tools/` | Outils : `room2png.py` (rendu de référence des salles), `run_neo.py` (exécution dans l'émulateur), `build_carte.py` (paquet pour la clé USB), `merlin2tass.py` (Merlin → 64tass), `imgtab2neo.py` (images → banques Neo6502), `level2json.py` (niveaux → JSON), `imgtab2png.py` (images → PNG), paquet `popdata` |
 | `tests/` | Tests automatisés (`pytest`) |
 
 ## Démarrage
@@ -34,6 +35,7 @@ python3 -m pytest tests/
 python3 tools/level2json.py          # build/levels/levelNN.json
 python3 tools/imgtab2png.py          # build/images/IMG.*.{mono,color}.png
 python3 tools/imgtab2neo.py          # build/gfx/bankNN.bin, index.json, gfxindex.inc
+python3 tools/room2png.py 1          # build/rooms/L01_Snn.png + planche L01.png
 python3 tools/merlin2tass.py --assemble TOPCTRL.S   # build/asm/TOPCTRL.{asm,bin,lst,sym}
 ```
 
