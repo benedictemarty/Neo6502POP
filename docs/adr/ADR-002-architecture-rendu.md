@@ -112,4 +112,6 @@ Les modules d'origine traduits (GRAFIX, TABLES, FRAMEADV, GAMEBG, CTRLSUBS) sont
 
 **Contournement** (`neogfx.BankSet.footprint`) : chaque image garantit `début de la dernière ligne + largeur en pixels ≤ 8192`. Tout le jeu tient toujours dans 28 banques. Le défaut est signalé à la session Trinity.
 
+**Corrigé dans Trinity 0.16.61** (ticket T-97, commit `36360de`) : le contrôle compte désormais les octets réellement lus et écrits, arrondis au-dessous (`largeur / 8` en 1 bit). Le contournement est **conservé** tant que la carte peut tourner avec un firmware antérieur à 0.16.61. Il ne coûte que quelques octets par banque, et on pourra le retirer quand la version minimale exigée sera 0.16.61.
+
 **Correction du mode STA** : le rectangle noir doit avoir la largeur **réelle** de l'image (7 × largeur Apple), sans l'arrondi à 8 pixels. Il est dessiné avec une source 1 octet par pixel (format 0), qui n'est pas arrondie. L'index des images passe à 8 octets par entrée pour stocker cette largeur réelle.
