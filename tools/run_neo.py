@@ -25,7 +25,9 @@ def neo_binary(explicit=None):
     return path if path.is_file() and os.access(path, os.X_OK) else None
 
 
-def run(asm, out, neo, timeout=120):
+def run(asm, out, neo, timeout=None):
+    # la vitesse de l'émulateur varie beaucoup avec la charge de la machine (5 à 70 s mesurés)
+    timeout = timeout or int(os.environ.get("NEO_TIMEOUT", "600"))
     out.mkdir(parents=True, exist_ok=True)
     (out / "storage").mkdir(exist_ok=True)
     src = asm.read_text(encoding="utf-8")
@@ -47,8 +49,11 @@ def run(asm, out, neo, timeout=120):
     if dump.exists():
         dump.unlink()
     env = dict(os.environ, NEO_NO_HOST_INPUT="1")
-    subprocess.run([str(neo), f"{binary.name}@800", "run@800"], cwd=out, env=env,
-                   stdout=open(out / "neo.log", "w"), stderr=subprocess.STDOUT, timeout=timeout)
+    try:
+        subprocess.run([str(neo), f"{binary.name}@800", "run@800"], cwd=out, env=env,
+                       stdout=open(out / "neo.log", "w"), stderr=subprocess.STDOUT, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"émulateur arrêté après {timeout} s (NEO_TIMEOUT pour allonger)")
     if not dump.exists():
         raise SystemExit("l'émulateur n'a pas produit memory.dump (programme non terminé ?)")
     mem = dump.read_bytes()
