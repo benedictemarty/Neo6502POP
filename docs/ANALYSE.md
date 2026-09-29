@@ -110,7 +110,11 @@ Softswitches utilisés : `$C000-$C009`, `$C00C-$C00E`, `$C010`, `$C013/4`, `$C01
 | $7A0 | 96 | MAP | 24 × (gauche, droite, haut, bas) ; 0 = aucune salle |
 | $800 | 256 | INFO | Données de l'éditeur, départ du kid ($840-$842), épée ($844-$845), gardes ($847…) |
 
-Vérifié ✔ sur LEVEL1 : le kid part salle 1, bloc 0, face à gauche ($FF) ; `MAP[1]` = (5, 0, 0, 2).
+Vérifié ✔ sur LEVEL1 : le kid part salle 1, bloc 0, face à gauche ($FF) ; `MAP[1]` = (5, 0, 0, 2). Gardes : index = salle − 1 ; un bloc ≥ 30 signifie « pas de garde » (`AUTO.S:1271`).
+
+Anomalie ✔ : certaines cartes contiennent des liens non réciproques (A a B à droite, mais B n'a pas A à gauche). Il y en a de 0 à 10 selon le niveau, et 3 au niveau 1. Cause inconnue ❓ : salles inutilisées ou passages volontairement à sens unique.
+
+Outils : `tools/level2json.py` (niveaux vers JSON) et `tools/imgtab2png.py` (tables d'images vers planches PNG).
 
 ### Tables d'images : `Images/IMG.*`
 
@@ -164,4 +168,4 @@ Vérifié ✔ sur LEVEL1 : le kid part salle 1, bloc 0, face à gauche ($FF) ; `
 4. **Affichage** : écran 320×240, zone de jeu de 280 px centrée (marges de 20 px), hauteur 192 plus 48 lignes libres pour l'interface. Couleurs : palette corrigée à la main à partir du rendu d'artefact.
 5. **Cadence fixe** d'environ 12 images/s, calée sur le timer du Neo6502.
 
-Les caractéristiques exactes de l'API Neo6502 (graphismes, sprites, son, fichiers, mémoire réservée) sont à documenter dans un ADR avant l'implémentation ❓.
+Les contraintes de l'API Neo6502 et les choix qui en découlent sont dans `docs/adr/` : ADR-001 (64tass) et ADR-002 (rendu, proposé).

@@ -6,7 +6,7 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ## État
 
-Version `0.1.0` : initialisation du projet et analyse du code source d'origine. Aucun code exécutable sur Neo6502 pour l'instant.
+Version `0.2.0` : analyse du source, décisions techniques (ADR) et outils de décodage des niveaux et des images. Aucun code exécutable sur Neo6502 pour l'instant.
 
 ## Organisation du dépôt
 
@@ -14,9 +14,10 @@ Version `0.1.0` : initialisation du projet et analyse du code source d'origine. 
 |---|---|
 | `upstream/Prince-of-Persia-Apple-II/` | Source d'origine (sous-module git, commit figé `2524355`) |
 | `docs/ANALYSE.md` | Analyse technique du source Apple II en vue du portage |
+| `docs/adr/` | Décisions d'architecture (ADR) |
 | `docs/agile/` | Documents agiles : vision, backlog, sprints, définition de « terminé » |
 | `src/` | Code du portage Neo6502 (à venir) |
-| `tools/` | Scripts de conversion des données (à venir) |
+| `tools/` | Outils de données : `level2json.py` (niveaux → JSON), `imgtab2png.py` (images → PNG), paquet `popdata` |
 | `tests/` | Tests automatisés (`pytest`) |
 
 ## Démarrage
@@ -27,7 +28,13 @@ git clone --recurse-submodules <url-du-dépôt>
 git submodule update --init
 
 python3 -m pytest tests/
+
+# Extraire les données d'origine dans build/
+python3 tools/level2json.py          # build/levels/levelNN.json
+python3 tools/imgtab2png.py          # build/images/IMG.*.{mono,color}.png
 ```
+
+Dépendances : Python 3.10+, `pytest`, `Pillow`.
 
 ## Droits
 

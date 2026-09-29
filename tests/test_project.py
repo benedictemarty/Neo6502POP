@@ -91,5 +91,10 @@ def test_upstream_main_sources_present():
 
 def test_agile_docs_present():
     for name in ("VISION.md", "BACKLOG.md", "DEFINITION_OF_DONE.md",
-                 "SPRINT-01.md"):
+                 "SPRINT-01.md", "SPRINT-02.md"):
         assert (ROOT / "docs/agile" / name).is_file(), name
+
+
+def test_adr_present():
+    for name in ("ADR-001-chaine-assemblage.md", "ADR-002-architecture-rendu.md"):
+        assert (ROOT / "docs/adr" / name).is_file(), name
