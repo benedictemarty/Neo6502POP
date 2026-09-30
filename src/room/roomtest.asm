@@ -8,7 +8,8 @@
 ;   2. VisScrn/SCRNUM/level/BGset1, puis GETSCRNS, ZEROLSTS et SURE d'origine ;
 ;   3. ajoute une entrée retournée synthétique à la liste mid (test du miroir) ;
 ;   4. « jsr drawall » par la table de sauts de GRAFIX -> HAL ;
-;   5. relit la zone de jeu (280x192) et la compacte en 1 bit/pixel en $8000.
+;   5. relit la zone de jeu (280x192) et la compacte en 1 bit/pixel en $9000.
+; Mode KID=1 : startkid, décor (DoSure), puis prince (addchars, fast, drawall).
 ; Journal en $2000 (longueur en $1FFE). Données générées : roomdata.inc.
 
 NEO = 0
@@ -19,8 +20,8 @@ API_ERROR      = $FF02
 P              = $FF04
 
 logLen  = $1FFE
-PACKED  = $8000               ; 192 lignes x 35 octets
-LINEBUF = $9C00               ; une ligne relue (280 octets)
+PACKED  = $9000               ; 192 lignes x 35 octets
+LINEBUF = $8E00               ; une ligne relue (280 octets)
 
 ptr     = $F0
 ptr2    = $F2
@@ -50,6 +51,56 @@ start:
         jsr hex8
         jsr cr
 
+.if KID
+        ; ---- prince : sous-ensemble de RESTART (TOPCTRL.S:256) sans matériel Apple
+        lda #LEVELNO
+        sta POP_level
+        lda #BGSET
+        sta POP_BGset1
+        stz POP_timebomb      ; decodeim fait « ora timebomb »
+        lda #86               ; pas d'adversaire
+        sta POP_ShadFace
+        stz POP_nummob
+        stz POP_createshad
+        stz POP_mergetimer
+        stz POP_backtolife
+        stz POP_ChgKidStr
+        stz POP_gotsword
+        lda #3                ; initmaxstr
+        sta POP_origstrength
+        jsr POP_startkid
+        lda POP_KidScrn       ; FirstFrame : cutscrn <- KidScrn
+        sta POP_VisScrn
+        sta POP_SCRNUM
+        jsr POP_GETSCRNS
+        ; DoSure : décor
+        jsr POP_ZEROLSTS
+        jsr POP_SURE
+        jsr POP_zeropeels
+        jsr POP_zerored
+        jsr POP_drawall
+        lda #'S'
+        jsr wchar
+        lda POP_KidScrn
+        jsr hex8
+        jsr cr
+        ; DoFast : personnages
+        jsr POP_ZEROLSTS
+        lda POP_VisScrn
+        sta POP_SCRNUM
+        jsr POP_addchars
+        jsr POP_fast
+        lda #'L'
+        jsr wchar
+        lda POP_bgX
+        jsr hex8sp
+        lda POP_midX
+        jsr hex8sp
+        lda POP_fgX
+        jsr hex8
+        jsr cr
+        jsr POP_drawall
+.else
         lda #SCRN
         sta POP_VisScrn
         sta POP_SCRNUM
@@ -76,6 +127,15 @@ start:
         sta POP_midIMG,x
         lda #MIR_OP
         sta POP_midOP,x
+        lda #1                ; type 1 = lay (décalage), comme addmidezo d'origine
+        sta POP_midTYP,x
+        stz POP_midTAB,x
+        stz POP_midCU,x       ; fenêtre plein écran
+        stz POP_midCL,x
+        lda #192
+        sta POP_midCD,x
+        lda #40
+        sta POP_midCR,x
 
         lda #'L'
         jsr wchar
@@ -88,6 +148,7 @@ start:
         jsr cr
 
         jsr POP_drawall       ; table de sauts d'origine de GRAFIX -> HAL
+.endif
 
         lda #'E'
         jsr wchar

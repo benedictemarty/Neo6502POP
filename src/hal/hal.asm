@@ -12,7 +12,8 @@
 ; Variables publiques : hal_errors (compteur), hal_unsup (listes non gérées non vides),
 ; hal_lasterr (motif, liste, entrée, image, opération de la dernière erreur).
 ;
-; Ne dessine pas encore : wipe, peel, obj (personnages), msg -> comptés dans hal_unsup.
+; Ne dessine pas encore : wipe, peel, msg -> comptés dans hal_unsup. La liste obj
+; (personnages) est transférée dans mid par FAST d'origine.
 ; Page zéro : $F0-$F7, uniquement pendant les appels (le code d'origine ne l'utilise
 ; pas entre deux appels de drawall pour ses propres données).
 
@@ -57,8 +58,7 @@ hal_init:
 ; ------------------------------------------------------------------
 hal_drawall:
         stz hal_unsup
-        lda POP_wipeX                 ; listes pas encore gérées
-        ora POP_objX
+        lda POP_wipeX                 ; listes pas encore gérées (obj passe par mid via fast)
         ora POP_msgX
         beq +
         inc hal_unsup
@@ -102,7 +102,8 @@ dl_loop:
         beq dl_mid
         cpx POP_fgX
         beq +
-        bcs dl_done
+        bcc +
+        jmp dl_done
 +       lda POP_fgX,x
         sta ex
         lda POP_fgY,x
@@ -111,12 +112,13 @@ dl_loop:
         sta eimg
         lda POP_fgOP,x
         sta eop
-        stz eoff
+        jsr full_window
         bra dl_draw
 dl_mid:
         cpx POP_midX
         beq +
-        bcs dl_done
+        bcc +
+        jmp dl_done
 +       lda POP_midX,x
         sta ex
         lda POP_midOFF,x
@@ -127,11 +129,13 @@ dl_mid:
         sta eimg
         lda POP_midOP,x
         sta eop
+        jsr load_mid
         bra dl_draw
 dl_bg:
         cpx POP_bgX
         beq +
-        bcs dl_done
+        bcc +
+        jmp dl_done
 +       lda POP_bgX,x
         sta ex
         lda POP_bgY,x
@@ -140,7 +144,7 @@ dl_bg:
         sta eimg
         lda POP_bgOP,x
         sta eop
-        stz eoff
+        jsr full_window
 dl_draw:
         jsr draw_entry
         ldx entry
@@ -150,7 +154,44 @@ dl_draw:
 dl_done:
         rts
 
-; draw_entry : ex, ey, eimg, eop (bit 7 = miroir), eoff -> blits
+; load_mid : type, table et fenêtre de l'entrée mid X
+load_mid:
+        lda POP_midTYP,x
+        sta etyp
+        lda POP_midTAB,x
+        sta etab
+        lda POP_midCU,x
+        sta ecu
+        lda POP_midCD,x
+        sta ecd
+        lda POP_midCL,x
+        sta ecl
+        lda POP_midCR,x
+        sta ecr
+        lda etyp                      ; type 0 = fastlay : ni décalage ni découpe
+        and #$7F
+        bne +
+        lda etyp
+        pha
+        jsr full_window
+        pla
+        sta etyp
++       rts
+
+; full_window : pas de table perso, pas de décalage, fenêtre plein écran (FASTLAY)
+full_window:
+        stz etyp
+        stz etab
+        stz eoff
+        stz ecu
+        stz ecl
+        lda #192
+        sta ecd
+        lda #40
+        sta ecr
+        rts
+
+; draw_entry : ex, ey, eimg, eop (bit 7 = miroir), eoff, etyp, etab, fenêtre -> blits
 draw_entry:
         lda eimg
         and #$7F
@@ -162,67 +203,141 @@ draw_entry:
         lda eop
         and #$7F
         sta eop
-        ldx #0                        ; variante inversée pour AND
+        ; répertoire : 0-3 décor (table 1/2 x normal/inversé), 4-10 tables perso 0-6
+        lda etyp
+        bpl dt_bg
         lda eop
         bne +
-        ldx #1
-+       stx variant
+        lda #'V'                      ; AND sur une table perso : variante absente
+        jmp report
++       lda etab
+        clc
+        adc #4
+        bra dt_go
+dt_bg:  lda eimg                      ; bit 7 de l'image : table 2
+        rol a
+        lda #0
+        rol a
+        asl a
+        ldx eop
+        bne dt_go
+        ora #1                        ; AND -> variante inversée
+dt_go:  sta slot
         jsr lookup
         bcc +
         lda #'I'
         jmp report
-+       ; x écran = SX0 + xb*7 + eoff, xb = ex (ou ex - largeur si miroir : MLAY)
++       ; x relatif (signé 16 bits) = xb*7 + eoff, xb = ex (ou ex - largeur si miroir : MLAY)
         lda ex
-        ldx mirror
+        sta xrel
+        stz xrel+1
+        lda mirror
         beq +
         sec
+        lda xrel
         sbc rbytes
-+       sta xb
-        sta px
-        stz px+1
+        sta xrel
+        lda #0
+        sbc #0
+        sta xrel+1
++       lda xrel                      ; *7 = *8 - *1
+        sta tmp
+        lda xrel+1
+        sta tmp+1
         ldx #3
--       asl px
-        rol px+1
+-       asl xrel
+        rol xrel+1
         dex
         bne -
         sec
-        lda px
-        sbc xb
-        sta px
-        lda px+1
-        sbc #0
-        sta px+1
+        lda xrel
+        sbc tmp
+        sta xrel
+        lda xrel+1
+        sbc tmp+1
+        sta xrel+1
         clc
-        lda px
+        lda xrel
         adc eoff
-        sta px
+        sta xrel
         bcc +
-        inc px+1
-+       clc
-        lda px
-        adc #SX0
-        sta px
-        bcc +
-        inc px+1
+        inc xrel+1
 +       ; retournement : l'image est préparée dans le tampon en RAM
+        stz inbuf
         lda mirror
         beq +
-        jsr make_mirror
-+       ; lignes : du haut = ey-rh+1, coupe en haut (FASTLAY)
-        lda rh
-        sta rows
+        jsr copy_to_buf
+        jsr mirror_buf
++       ; découpe horizontale (fenêtre ecl..ecr en octets)
+        jsr hcrop
+        bcc +
+        rts                           ; rien de visible
++       ; px = SX0 + xrel ; octets entièrement à gauche de l'écran : sautés
+        clc
+        lda xrel
+        adc #SX0
+        sta px
+        lda xrel+1
+        adc #0
+        sta px+1
+-       lda px+1
+        bpl +
+        inc roff                      ; source : octet suivant (déjà effacé)
+        bne ++
+        inc roff+1
++
++       bit px+1
+        bpl vcrop
+        clc
+        lda px
+        adc #8
+        sta px
+        bcc +
+        inc px+1
++       sec
+        lda rw
+        sbc #8
+        sta rw
+        bra -
+vcrop:  ; découpe verticale : haut = ey-rh+1 (signé), fenêtre ecu..ecd-1, ligne >= 0
         sec
         lda ey
         sbc rh
-        bcs clip_ok
-        lda rh
-        clc
-        sbc ey
-        tax
+        sta top
+        lda #0
+        sbc #0
+        sta top+1
+        inc top
+        bne +
+        inc top+1
++       lda top+1                     ; vis_top = max(top, ecu)
+        bmi vt_cu
+        lda top
+        cmp ecu
+        bcs vt_top
+vt_cu:  lda ecu
+        bra +
+vt_top: lda top
++       sta vtop
+        lda ecd                       ; vis_bot = min(ey, ecd-1)
+        sec
+        sbc #1
+        cmp ey
+        bcc +
         lda ey
++       sta vbot
+        cmp vtop
+        bcs +
+        rts                           ; rien de visible
++       sec
+        lda vbot
+        sbc vtop
         ina
         sta rows
-        cpx #0
+        sec                           ; lignes sautées = vis_top - top
+        lda vtop
+        sbc top
+        tax
         beq skip_done
 skip_loop:
         clc
@@ -234,12 +349,8 @@ skip_loop:
 +       dex
         bne skip_loop
 skip_done:
-        lda #0
-        bra set_top
-clip_ok:
-        ina
-set_top:
         clc
+        lda vtop
         adc #SY0
         sta py
         lda eop
@@ -260,7 +371,11 @@ op_and:
         lda #0
         jmp blit_img
 op_sta:
-        lda rwreal0
+        lda cropped
+        beq +
+        lda #'C'                      ; STA découpé horizontalement : pas encore géré
+        jmp report
++       lda rwreal0
         sta rwreal
         stz rwreal+1
         lda #0
@@ -287,43 +402,45 @@ op_mask:
         dec px+1
 +       dec px
         lda #0
+        jsr blit_img
+        ; liste mid : LayMask (HIRES.S:833) dessine aussi l'image (OR) ; liste fore :
+        ; FASTMASK ne fait que le masque (l'image suit dans une entrée ORA, maddfore)
+        lda list
+        cmp #1
+        beq +
+        rts
++       lda #COLOR
         jmp blit_img
 
 ; ------------------------------------------------------------------
-; lookup : eimg, variant -> roff, rw, rh, rstride, rwreal0, rbytes ; C=1 si absente
+; lookup : slot, eimg -> roff, rw, rh, rstride, rwreal0, rbytes ; C=1 si absente
 lookup:
-        lda eimg
-        and #$7F
+        lda slot
+        asl a
+        tax
+        lda idx_ptr,x
         sta ptr
-        stz ptr+1
+        lda idx_ptr+1,x
+        sta ptr+1
+        ora ptr
+        bne +
+        sec                           ; table non chargée
+        rts
++       lda eimg
+        and #$7F
+        sta tmp                       ; + idx*8
+        stz tmp+1
         ldx #3
--       asl ptr
-        rol ptr+1
+-       asl tmp
+        rol tmp+1
         dex
         bne -
-        lda eimg
-        rol a
-        lda #0
-        rol a
-        asl a
-        ora variant
-        tax
-        lda #0
--       cpx #0
-        beq +
-        clc
-        adc #4
-        dex
-        bra -
-+       clc
-        adc ptr+1
-        sta ptr+1
         clc
         lda ptr
-        adc #<img_index
+        adc tmp
         sta ptr
         lda ptr+1
-        adc #>img_index
+        adc tmp+1
         sta ptr+1
         ldy #0
         lda (ptr),y
@@ -359,9 +476,8 @@ lk_none:
         rts
 
 ; ------------------------------------------------------------------
-; make_mirror : copie l'image ($90:roff) dans mbuf, retourne chaque ligne de rwreal0
-; pixels, puis bascule la source sur mbuf (page $00)
-make_mirror:
+; copy_to_buf : copie l'image ($90:roff) dans mbuf et bascule la source sur mbuf
+copy_to_buf:
         ; taille = rstride * rh (<= 8 * 64)
         stz tmp
         stz tmp+1
@@ -392,6 +508,17 @@ make_mirror:
         lda #2
         ldx #12
         jsr api
+        lda #<mbuf
+        sta roff
+        lda #>mbuf
+        sta roff+1
+        stz rpage
+        lda #1
+        sta inbuf
+        rts
+
+; mirror_buf : retourne chaque ligne de rwreal0 pixels dans mbuf
+mirror_buf:
         ; pad = rstride*8 - rwreal0
         lda rstride
         asl a
@@ -452,11 +579,145 @@ mm_copy:
 +       plx
         dex
         bne mm_row
-        lda #<mbuf                    ; la source devient le tampon
-        sta roff
+        rts
+
+; hcrop : efface dans le tampon les colonnes hors de la fenêtre [ecl*7, ecr*7) ;
+; C=1 si l'image est entièrement hors fenêtre. cropped = 1 si une découpe a eu lieu.
+hcrop:
+        stz cropped
+        lda ecl                       ; left = ecl*7
+        sta left
+        stz left+1
+        jsr times7
+        lda ecr                       ; right = ecr*7
+        sta right
+        stz right+1
+        ldx #right-left
+        jsr times7x
+        ; besoin de découpe si xrel < left ou xrel + rwreal0 > right (signé)
+        sec
+        lda xrel
+        sbc left
+        lda xrel+1
+        sbc left+1
+        bvc +
+        eor #$80
++       bmi hc_need
+        clc
+        lda xrel
+        adc rwreal0
+        sta tmp
+        lda xrel+1
+        adc #0
+        sta tmp+1
+        sec
+        lda right
+        sbc tmp
+        lda right+1
+        sbc tmp+1
+        bvc +
+        eor #$80
++       bmi hc_need
+        clc
+        rts
+hc_need:
+        lda #1
+        sta cropped
+        lda inbuf
+        bne +
+        jsr copy_to_buf
++       lda #<mbuf
+        sta sptr
         lda #>mbuf
-        sta roff+1
-        stz rpage
+        sta sptr+1
+        stz visible
+        ldx rh
+hc_row:
+        phx
+        stz col
+hc_col:
+        ; x = xrel + col (signé) ; hors fenêtre si x < left ou x >= right
+        clc
+        lda xrel
+        adc col
+        sta tmp
+        lda xrel+1
+        adc #0
+        sta tmp+1
+        sec
+        lda tmp
+        sbc left
+        lda tmp+1
+        sbc left+1
+        bvc +
+        eor #$80
++       bmi hc_clear
+        sec
+        lda tmp
+        sbc right
+        lda tmp+1
+        sbc right+1
+        bvc +
+        eor #$80
++       bpl hc_clear
+        lda #1
+        sta visible
+        bra hc_next
+hc_clear:
+        lda col                       ; efface le bit col de la ligne
+        lsr a
+        lsr a
+        lsr a
+        tay
+        lda col
+        and #7
+        tax
+        lda bitmask,x
+        eor #$FF
+        and (sptr),y
+        sta (sptr),y
+hc_next:
+        inc col
+        lda col
+        cmp rwreal0
+        bne hc_col
+        clc
+        lda sptr
+        adc rstride
+        sta sptr
+        bcc +
+        inc sptr+1
++       plx
+        dex
+        bne hc_row
+        lda visible
+        bne +
+        sec
+        rts
++       clc
+        rts
+
+; times7 : left (16 bits) *= 7 ; times7x : même chose sur left+X
+times7:
+        ldx #0
+times7x:
+        lda left,x
+        sta tmp
+        lda left+1,x
+        sta tmp+1
+        asl left,x
+        rol left+1,x
+        asl left,x
+        rol left+1,x
+        asl left,x
+        rol left+1,x
+        sec
+        lda left,x
+        sbc tmp
+        sta left,x
+        lda left+1,x
+        sbc tmp+1
+        sta left+1,x
         rts
 
 ; ------------------------------------------------------------------
@@ -583,7 +844,24 @@ eimg     .byte 0
 eop      .byte 0
 eoff     .byte 0
 mirror   .byte 0
-variant  .byte 0
+slot     .byte 0
+etyp     .byte 0
+etab     .byte 0
+ecu      .byte 0
+ecd      .byte 0
+ecl      .byte 0
+ecr      .byte 0
+xrel     .word 0
+left     .word 0
+right    .word 0
+top      .word 0
+vtop     .byte 0
+vbot     .byte 0
+col      .byte 0
+inbuf    .byte 0
+cropped  .byte 0
+visible  .byte 0
+bitmask  .byte $80, $40, $20, $10, $08, $04, $02, $01
 rpage    .byte 0
 roff     .word 0
 rw       .byte 0
@@ -596,7 +874,6 @@ rows     .byte 0
 px       .word 0
 py       .byte 0
 pad      .byte 0
-xb       .byte 0
 tmp      .word 0
 rowbuf   .fill 8, 0
 
@@ -610,4 +887,5 @@ revbits                           ; inversion des 8 bits d'un octet
         .endfor
 mbuf     .fill 512, 0             ; image retournée (8 octets x 64 lignes au plus)
 
-        .include "haldata.inc"        ; nom du fichier d'images, img_index (générés)
+        .include "haldata.inc"        ; nom du fichier d'images, index des images (générés)
+hal_end

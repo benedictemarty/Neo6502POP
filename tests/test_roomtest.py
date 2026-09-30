@@ -86,3 +86,44 @@ def test_patch_refuses_non_jump():
     from popdata import asmbin, patches
     with pytest.raises(ValueError):
         patches.redirect_jump(asmbin.load("TABLES"), "ByteTable", 0x1234)
+
+
+
+# ---------------------------------------------------------------------------
+# Prince : startkid, addchars, fast d'origine, dessin par la HAL (tables perso)
+# ---------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def kid(tmp_path_factory):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    return roomtest_run.run(1, 1, tmp_path_factory.mktemp("kid"), NEO, kid=True)
+
+
+@needs_neo
+def test_kid_start_screen_and_no_error(kid):
+    j = kid["journal"]
+    assert "\nS01\n" in j and "\nE00 00\n" in j and j.rstrip().endswith("FIN")
+
+
+@needs_neo
+def test_kid_entry_is_frame_102(kid):
+    """Niveau 1 : le prince arrive en tombant (stepfall, trame 102 = table 1, image 50)."""
+    from popdata import asmbin
+    fd = asmbin.load("FRAMEDEF")
+    fimage, fsword = fd.bytes_at(fd.addr("Fdef") + (102 - 1) * 5, 2)
+    table, image = ((fimage >> 7) << 2) | (fsword >> 6), fimage & 0x7F
+    chars = [e for e in kid["fast_lists"]["mid"] if e[5] & 0x80]
+    assert len(chars) == 1
+    x, off, y, img, op, typ, tab, cu, cd, cl, cr = chars[0]
+    assert (tab, img) == (table, image) == (1, 50)
+    assert op & 0x7F == 4 and typ == 0x82                  # masque, layrsave + lay
+
+
+@needs_neo
+def test_kid_screen_exact_and_visible(kid):
+    assert kid["pixels_diff_neo"] == 0
+    added = sum(a == "1" and b == "0" for ra, rb in zip(kid["screen"], kid["expected"]["screen"])
+                for a, b in zip(ra, rb))
+    assert added == 0                                      # identique à l'attendu
+    assert kid["pixels_diff_apple"] > 50                   # le prince s'ajoute au décor d'origine

@@ -19,6 +19,19 @@ Variables : `hal_errors` (nombre d'erreurs), `hal_unsup` (non nul si une liste n
 
 ## Dessin
 - **Modes d'opacité** : suites de blits `solidmasked`, selon l'ADR-003.
+- **Masque selon la liste** :
+  - liste **fore** : `FASTMASK` n'applique que le halo noir, et l'image suit dans une entrée ORA séparée (`maddfore`) ;
+  - liste **mid** : `LayMask` applique le halo **puis** l'image, dans le même appel.
+
+  Cette différence a été trouvée à l'affichage du prince.
+- **Tables** : un répertoire `idx_ptr` de 11 emplacements.
+  - Emplacements 0 à 3 : le décor, tables 1 et 2 en versions normale et inversée. La table est choisie par le bit 7 de l'image, la version inversée par le mode AND.
+  - Emplacements 4 à 10 : les tables des personnages, chtable1 à chtable7, choisies par `midTAB` quand le bit 7 de `midTYP` est à 1.
+- **Liste mid** :
+  - type 0 (`fastlay`) : ni décalage ni découpe ;
+  - types 1 et 2 (`lay`, `layrsave`) : décalage `OFFSET`, fenêtre `CU`, `CD`, `CL`, `CR` (lignes, octets).
+- **Découpe horizontale** : l'image passe par le tampon en RAM, et les colonnes hors fenêtre y sont effacées (`hcrop`). Les octets entièrement à gauche de l'écran sont sautés. Un mode STA découpé horizontalement n'est pas géré (motif `C`).
+- **Découpe verticale** : en arithmétique signée sur 16 bits, `haut = YCO − hauteur + 1`, fenêtre `CU..CD−1` et ligne ≥ 0.
 - **Retournement à la volée** (bit 7 d'`OPACITY`, listes mid) :
   1. l'image est copiée de la mémoire graphique vers un tampon en RAM (12,2) ;
   2. le 6502 inverse chaque ligne : ordre des octets, table `revbits` de 256 octets, puis décalage du remplissage ;
@@ -28,13 +41,23 @@ Variables : `hal_errors` (nombre d'erreurs), `hal_unsup` (non nul si une liste n
 - **Coupe** : en haut seulement, comme FASTLAY.
 - **Zone de jeu** : 280×192, en (20, 24) dans l'écran 320×240. Rendu monochrome (couleur 15) pour l'instant.
 
+## Personnages
+La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère dans la liste mid, dans l'ordre (`drawobjs`, tri par Y). La HAL dessine ensuite les entrées mid de type `$82` : table de personnage, masque, retournement selon le sens, découpe.
+
 ## Pas encore géré
-- Listes `wipe`, `peel`, `obj` (personnages) et `msg` : leur présence est signalée par `hal_unsup`.
+- Listes `wipe`, `peel` et `msg` : leur présence est signalée par `hal_unsup`.
 - Contours de l'ombre (XOR) calculés à la volée.
 - Couleurs : US-009.
 - Carte mémoire définitive du jeu complet : US-024. Aujourd'hui, la HAL occupe `$6400-$7Fxx`, zone libre dans le banc de test.
 
-## Validation
+## Validation (prince)
+`tools/roomtest_run.py --prince 1 1` exécute `startkid`, puis `sure` et `drawall` pour le décor, puis `zerolsts`, `addchars`, `fast` et `drawall` pour le prince.
+- `fast` produit une entrée mid : table 1, image 50, soit la **trame 102** (`stepfall`) décodée depuis FRAMEDEF. C'est la façon d'entrer du prince au niveau 1.
+- L'écran est exact au pixel près par rapport au décor de référence superposé aux listes produites par le 6502.
+- Le prince est visible à l'œil sur la capture.
+- MISC n'est pas chargé, car il chevauche le noyau ; sa table de sauts est remplacée par des `rts` (US-024).
+
+## Validation (décor)
 `tools/roomtest_run.py` et `tests/test_roomtest.py`, dans l'émulateur :
 - `sure` d'origine suivi de `drawall` **par la table de sauts d'origine**, redirigée vers la HAL ;
 - une entrée retournée synthétique est ajoutée à la liste mid ;

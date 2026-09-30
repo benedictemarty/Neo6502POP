@@ -44,3 +44,9 @@ Bilan : tout le jeu tient dans **28 banques sur 32** (98 % de remplissage).
 ## Conséquences
 - Coût : au plus 3 blits par personnage et par trame, à confronter aux mesures de `BLITBENCH` sur la carte.
 - Le modèle de référence et sa traduction sont dans `tools/popdata/opacity.py`, et comparés sur des images et des fonds aléatoires (`tests/test_opacity.py`).
+
+## Précision (2026-09-30) : le masque dépend de la liste
+- Liste **fore** : `FASTMASK` (GRAFIX `DRAWFORE`) applique **seulement** le halo noir. L'image est une entrée ORA séparée (`maddfore`).
+- Liste **mid** : `LayMask` (`HIRES.S:833`) applique le halo **puis** l'image, dans le même appel.
+
+La traduction « halo à x−1, x+1, x » vaut pour les deux. Dans la liste mid, un blit de l'image en couleur s'y ajoute. La HAL et la référence Python appliquaient d'abord la règle de fore partout : le défaut a été vu à l'œil lors du premier affichage du prince, qui n'apparaissait que par son liseré.

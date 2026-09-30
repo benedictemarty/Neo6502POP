@@ -27,6 +27,17 @@ import hal_build  # noqa: E402
 
 MODULES = {"GRAFIX": 0x0400, "TABLES": 0x0E00, "FRAMEADV": 0x1290, "GAMEBG": 0x4C00,
            "CTRLSUBS": 0xD000}
+# modules supplémentaires pour afficher le prince (startkid, addchars, fast)
+KID_MODULES = {"TOPCTRL": 0x2000, "FRAMEDEF": 0x2800, "SEQTABLE": 0x3000, "CTRL": 0x3A00,
+               "COLL": 0x4500, "AUTO": 0x5400, "SPECIALK": 0xD900, "SUBS": 0xE000,
+               "MOVER": 0xEE00}
+# MISC ($F900-$FE2B) chevauche le noyau Neo6502 ($FC00) : non chargé, sa table de sauts
+# (19 entrées, GAMEEQ « dum misc ») est remplacée par des rts (US-024 : le déplacer)
+MISC_ADDR, MISC_ENTRIES = 0xF900, 19
+KID_TABLES = ["IMG.CHTAB1", "IMG.CHTAB2"]     # tables perso 0 et 1 (chtable1, chtable2)
+KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "backtolife",
+               "ChgKidStr", "origstrength", "gotsword", "zerored", "zeropeels",
+               "startkid", "fast"]
 LEVEL_ADDR = 0xB700
 HARNESS = 0x6000
 SCREEN_X0, SCREEN_Y0 = hal_build.SCREEN_X0, hal_build.SCREEN_Y0   # zone de jeu centrée
@@ -35,7 +46,8 @@ SCREEN_X0, SCREEN_Y0 = hal_build.SCREEN_X0, hal_build.SCREEN_Y0   # zone de jeu 
 MIRROR_TEST = {"x": 30, "offset": 3, "y": 150, "image": 26, "op": 0x82}
 # symboles d'origine utilisés par le banc de test
 SYMBOLS = ["VisScrn", "SCRNUM", "level", "BGset1", "KidScrn", "bgX", "fgX",
-           "midX", "midOFF", "midY", "midIMG", "midOP", "drawall"]
+           "midX", "midOFF", "midY", "midIMG", "midOP", "midTYP", "midTAB",
+           "midCU", "midCD", "midCL", "midCR", "drawall"]
 ROUTINES = {"GETSCRNS": "CTRLSUBS", "ZEROLSTS": "GRAFIX", "SURE": "FRAMEADV"}
 
 
@@ -54,9 +66,13 @@ def initialised_level(level_no):
     return bytes(raw)
 
 
-def expected_screen(lists, tables):
-    """Écran 280x192 (0/1) attendu avec la sémantique Neo6502 de l'ADR-003."""
-    scr = [[0] * 280 for _ in range(192)]
+def expected_screen(lists, tables, char_tables=None, scr=None):
+    """Écran 280x192 (0/1) attendu avec la sémantique Neo6502 de l'ADR-003 et de la HAL.
+
+    Entrées mid : attributs facultatifs typ, tab, window=(cu, cd, cl, cr) ; type 0 = fastlay
+    (ni décalage ni découpe) ; bit 7 de typ = table perso (char_tables[tab]).
+    Découpe horizontale : pixels hors [cl*7, cr*7) effacés avant les blits (HAL hcrop)."""
+    scr = scr if scr is not None else [[0] * 280 for _ in range(192)]
 
     def blit(bitmap, x, top, value):
         for r, row in enumerate(bitmap):
@@ -70,30 +86,44 @@ def expected_screen(lists, tables):
 
     for group, entries in (("back", lists.back), ("mid", lists.mid), ("fore", lists.fore)):
         for e in entries:
-            img = tables[e.image >> 7][(e.image & 0x7F) - 1]
+            typ = getattr(e, "typ", 1 if group == "mid" else 0)
+            if typ & 0x80:
+                img = char_tables[e.tab][(e.image & 0x7F) - 1]
+            else:
+                img = tables[e.image >> 7][(e.image & 0x7F) - 1]
             mirrored = bool(e.op & 0x80)
             rows = neogfx.pixel_rows(img, mirrored=mirrored)
             top = e.y - img.height + 1
             xb = e.x - img.width if mirrored else e.x          # MLAY : XCO <- XCO - WIDTH
-            x = xb * 7 + (e.offset if group == "mid" else 0)
+            fast = group != "mid" or (typ & 0x7F) == 0
+            x = xb * 7 + (0 if fast else e.offset)
+            cu, cd, cl, cr = (0, 192, 0, 40) if fast else getattr(e, "window", (0, 192, 0, 40))
+            rows = [[b if cl * 7 <= x + i < cr * 7 else 0 for i, b in enumerate(r)] for r in rows]
+            rows = [r if cu <= top + k <= cd - 1 else [0] * len(r) for k, r in enumerate(rows)]
             op = e.op & 0x7F
             if op == room.ORA:
                 blit(rows, x, top, 1)
+            elif op == room.STA and fast is False and (cl > 0 or cr < 40):
+                raise ValueError("STA découpé : non géré par la HAL")
             elif op == room.STA:
-                blit([[1] * len(r) for r in rows], x, top, 0)
+                blit([[1] * len(r) if cu <= top + k <= cd - 1 else [0] * len(r)
+                      for k, r in enumerate(rows)], x, top, 0)
                 blit(rows, x, top, 1)
             elif op == room.AND:
                 blit(opacity.variant_bitmap(rows, "inverted"), x, top, 0)
             elif op == room.MASK:
                 for dx in (-1, 1, 0):
                     blit(rows, x + dx, top, 0)
+                if group == "mid":        # LayMask : masque puis image ; FASTMASK (fore) : masque seul
+                    blit(rows, x, top, 1)
     return scr
 
 
-def build(out, level_no, scrn):
+def build(out, level_no, scrn, kid=False):
     out.mkdir(parents=True, exist_ok=True)
-    mods = {name: asmbin.load(name) for name in MODULES}
-    for name, org in MODULES.items():
+    modules = dict(MODULES, **(KID_MODULES if kid else {}))
+    mods = {name: asmbin.load(name) for name in modules}
+    for name, org in modules.items():
         assert mods[name].start == org, name
 
     data = room.Data()
@@ -101,17 +131,24 @@ def build(out, level_no, scrn):
     kind = "PAL" if palace else "DUN"
     names = [f"IMG.BGTAB1.{kind}", f"IMG.BGTAB2.{kind}"]
     tables = [imgtab.load(n) for n in names]
-    bs = neogfx.build(dict(zip(names, tables)), bank_size=neogfx.GFX_SIZE, max_banks=1)
+    gfx_tables = dict(zip(names, tables))
+    if kid:
+        gfx_tables.update({n: imgtab.load(n) for n in KID_TABLES})
+    bs = neogfx.build(gfx_tables, bank_size=neogfx.GFX_SIZE, max_banks=1,
+                      mirrors=False, eor=False)          # ADR-004 : à la volée
     storage = out / "storage"
     storage.mkdir(exist_ok=True)
-    gfx_name = gfx_file(level_no)
+    gfx_name = "KIDGFX.BIN" if kid else gfx_file(level_no)
     (storage / gfx_name).write_bytes(bytes(bs.banks[0]))
     where = {p.image.key: p for p in bs.placements}
 
     sym = {}
     for m in mods.values():
         sym.update(m.symbols)
-    hal_bin, hal_sym = hal_build.build(out / "hal", sym, where, names, gfx_name)
+    slots = hal_build.bg_slots(names)
+    if kid:
+        slots.update({4 + i: (n, "normal") for i, n in enumerate(KID_TABLES)})
+    hal_bin, hal_sym = hal_build.build(out / "hal", sym, where, slots, gfx_name)
     lines = ["; Généré par tools/roomtest_build.py — ne pas modifier.",
              f"LEVELNO = {level_no}", f"SCRN = {scrn}", f"BGSET = {data.bgset1[level_no]}",
              f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}",
@@ -119,7 +156,10 @@ def build(out, level_no, scrn):
              f"HAL_ERRORS = ${hal_sym['hal_errors']:04x}", f"HAL_UNSUP = ${hal_sym['hal_unsup']:04x}",
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
-             f"MIR_OP = ${MIRROR_TEST['op']:02x}"]
+             f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}",
+             f"POP_addchars = ${mods['TOPCTRL'].symbols['addchars']:04x}" if kid else "POP_addchars = 0"]
+    if kid:
+        lines += [f"POP_{k} = ${sym[k]:04x}" for k in KID_SYMBOLS]
     for s_ in SYMBOLS:
         lines.append(f"POP_{s_} = ${sym[s_]:04x}")
     for r, mod in ROUTINES.items():
@@ -129,7 +169,7 @@ def build(out, level_no, scrn):
     mdir = out / "modules"
     mdir.mkdir(exist_ok=True)
     blocks = []
-    for name, org in MODULES.items():
+    for name, org in modules.items():
         path = mdir / f"{name}.bin"
         blob = mods[name].data
         if name == "GRAFIX":                  # « drawall » -> HAL
@@ -137,13 +177,18 @@ def build(out, level_no, scrn):
         path.write_bytes(blob)
         blocks.append((org, path))
     blocks.append((hal_build.HAL_ADDR, hal_bin))
+    if kid:
+        stub = mdir / "MISC_STUB.bin"
+        stub.write_bytes(bytes([0x60, 0xEA, 0xEA]) * MISC_ENTRIES)
+        blocks.append((MISC_ADDR, stub))
     lpath = mdir / f"LEVEL{level_no}.bin"
     lpath.write_bytes(initialised_level(level_no))
     blocks.append((LEVEL_ADDR, lpath))
 
     lists = room.build_lists(level_no, scrn, data)
-    lists.mid.append(room.Entry(MIRROR_TEST["image"], MIRROR_TEST["x"], MIRROR_TEST["y"],
-                                MIRROR_TEST["op"], MIRROR_TEST["offset"]))
+    if not kid:
+        lists.mid.append(room.Entry(MIRROR_TEST["image"], MIRROR_TEST["x"], MIRROR_TEST["y"],
+                                    MIRROR_TEST["op"], MIRROR_TEST["offset"]))
     ref_screen = room.draw(lists, {0: tables[0], 1: tables[1]}, data.masks)
     ignored = sum(1 for n in lists.notes if n.startswith("DrawGateBF"))
     exp = {

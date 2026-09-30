@@ -23,16 +23,32 @@ import roomtest_build  # noqa: E402
 import run_neo  # noqa: E402
 
 IMLISTS = 0xAC00
-PACKED = 0x8000
+PACKED = 0x9000
 
 
-def read_lists(mem, sym):
+MID_EXTRA = ["midTYP", "midTAB", "midCU", "midCD", "midCL", "midCR"]
+
+
+def read_lists(mem, sym, extra=False):
     def lst(names):
         n = mem[sym[names[0]]]
         return [[mem[sym[k] + i] for k in names] for i in range(1, n + 1)]
-    return {"back": lst(["bgX", "bgY", "bgIMG", "bgOP"]),
-            "mid": lst(["midX", "midOFF", "midY", "midIMG", "midOP"]),
+    mid = ["midX", "midOFF", "midY", "midIMG", "midOP"] + (MID_EXTRA if extra else [])
+    return {"back": lst(["bgX", "bgY", "bgIMG", "bgOP"]), "mid": lst(mid),
             "fore": lst(["fgX", "fgY", "fgIMG", "fgOP"])}
+
+
+def lists_from_mem(got):
+    """Listes lues dans la mémoire du 6502 -> objets room.Lists (champs mid complets)."""
+    from popdata import room
+    lists = room.Lists()
+    lists.back = [room.Entry(img, x, y, op) for x, y, img, op in got["back"]]
+    lists.fore = [room.Entry(img, x, y, op) for x, y, img, op in got["fore"]]
+    for x, off, y, img, op, typ, tab, cu, cd, cl, cr in got["mid"]:
+        e = room.Entry(img, x, y, op, off)
+        e.typ, e.tab, e.window = typ, tab, (cu, cd, cl, cr)
+        lists.mid.append(e)
+    return lists
 
 
 def read_screen(mem):
@@ -44,9 +60,9 @@ def read_screen(mem):
     return rows
 
 
-def run(level_no, scrn, out, neo, timeout=None):
+def run(level_no, scrn, out, neo, timeout=None, kid=False):
     out = Path(out)
-    blocks = roomtest_build.build(out, level_no, scrn)
+    blocks = roomtest_build.build(out, level_no, scrn, kid=kid)
     src = (ROOT / "src/room/roomtest.asm").read_text(encoding="utf-8").replace("NEO = 0", "NEO = 1", 1)
     (out / "roomtest.asm").write_text(src, encoding="utf-8")
     raw = out / "roomtest.bin"
@@ -79,13 +95,26 @@ def run(level_no, scrn, out, neo, timeout=None):
         from popdata import asmbin
         sym.update(asmbin.load(name).symbols)
     exp = json.loads((out / "expected.json").read_text())
-    got_lists = read_lists(mem, sym)
+    got_lists = read_lists(mem, sym, extra=kid)
     got_screen = read_screen(mem)
+    if kid:
+        # décor attendu (référence Python), puis listes de FAST produites par le 6502
+        from popdata import imgtab
+        base = [[int(c) for c in row] for row in exp["screen"]]
+        kind = "PAL" if roomtest_build.room.Data().bgset1[level_no] == 1 else "DUN"
+        tables = [imgtab.load(f"IMG.BGTAB1.{kind}"), imgtab.load(f"IMG.BGTAB2.{kind}")]
+        chars = [imgtab.load(n) for n in roomtest_build.KID_TABLES]
+        fast = lists_from_mem(got_lists)
+        scr = roomtest_build.expected_screen(fast, tables, chars, scr=base)
+        exp = dict(exp, screen=["".join(map(str, r)) for r in scr])
+        result_kid = {"fast_lists": got_lists}
+    else:
+        result_kid = {}
     diff_neo = sum(a != b for ra, rb in zip(got_screen, exp["screen"]) for a, b in zip(ra, rb))
     diff_apple = sum(a != b for ra, rb in zip(got_screen, exp["apple"]) for a, b in zip(ra, rb))
     result = {
-        "journal": journal,
-        "lists_equal": {k: got_lists[k] == exp[k] for k in ("back", "mid", "fore")},
+        "journal": journal, **result_kid,
+        "lists_equal": ({} if kid else {k: got_lists[k] == exp[k] for k in ("back", "mid", "fore")}),
         "counts": {k: (len(got_lists[k]), len(exp[k])) for k in ("back", "mid", "fore")},
         "pixels_diff_neo": diff_neo,
         "pixels_diff_apple": diff_apple,
@@ -100,16 +129,21 @@ def main(argv=None):
     ap.add_argument("scrn", type=int)
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "build/roomtest")
     ap.add_argument("--neo")
+    ap.add_argument("--prince", action="store_true", help="affiche aussi le prince (startkid, fast)")
     args = ap.parse_args(argv)
     neo = run_neo.neo_binary(args.neo)
     if neo is None:
         print("émulateur neo introuvable", file=sys.stderr)
         return 2
-    res = run(args.level, args.scrn, args.out, neo)
+    res = run(args.level, args.scrn, args.out, neo, kid=args.prince)
     print(res["journal"], end="")
     print("listes identiques :", res["lists_equal"], "comptes (6502, réf.) :", res["counts"])
     print("pixels différents : Neo attendu", res["pixels_diff_neo"],
           "/ Apple d'origine", res["pixels_diff_apple"])
+    if args.prince:
+        print("entrées mid de FAST (X, OFF, Y, IMG, OP, TYP, TAB, CU, CD, CL, CR) :")
+        for e in res["fast_lists"]["mid"]:
+            print("   ", e)
     ok = all(res["lists_equal"].values()) and res["pixels_diff_neo"] == 0
     return 0 if ok else 1
 

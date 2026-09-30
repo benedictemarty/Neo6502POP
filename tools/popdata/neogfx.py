@@ -122,18 +122,21 @@ def mirror_needed(table_name):
     return "CHTAB" in table_name
 
 
-def variants_needed(table_name, index):
+def variants_needed(table_name, index, eor=True):
     """Variantes à précalculer en plus de « normal » (ADR-003)."""
     from .opacity import AND_IMAGES, EOR_TABLES
     out = []
     if (table_name, index) in AND_IMAGES:
         out.append("inverted")
-    if table_name in EOR_TABLES:
+    if eor and table_name in EOR_TABLES:
         out.append("eor")
     return out
 
 
-def build(tables, first_bank=0, variants=True, bank_size=BANK_SIZE, max_banks=MAX_BANKS):
+def build(tables, first_bank=0, variants=True, bank_size=BANK_SIZE, max_banks=MAX_BANKS,
+          mirrors=True, eor=True):
+    """mirrors / eor : précalculer les retournements des personnages et les contours XOR.
+    ADR-004 : False (calculés à la volée par le 6502)."""
     """tables : dict nom -> liste de HiresImage. Renvoie un BankSet.
 
     Les images sont triées par taille décroissante pour limiter les pertes.
@@ -141,10 +144,10 @@ def build(tables, first_bank=0, variants=True, bank_size=BANK_SIZE, max_banks=MA
     images = []
     for name, imgs in tables.items():
         for img in imgs:          # images vides gardées (taille 0) : index = numéro
-            extra = variants_needed(name, img.index) if variants else []
+            extra = variants_needed(name, img.index, eor) if variants else []
             for variant in ["normal"] + extra:
                 images.append(convert(name, img, variant=variant))
-                if mirror_needed(name) or variant == "inverted":
+                if (mirrors and mirror_needed(name)) or variant == "inverted":
                     images.append(convert(name, img, mirrored=True, variant=variant))
     images.sort(key=lambda i: (-len(i.data), i.key))
     bs = BankSet(bank_size=bank_size, max_banks=max_banks)

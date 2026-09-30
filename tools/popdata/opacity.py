@@ -113,6 +113,8 @@ def neo_ops(mode):
     if mode == AND:
         return [("inverted", 0, 0)]                   # noir là où l'image vaut 0
     if mode == MASK:
+        # LayMask (liste mid) : halo noir puis image. FASTMASK (liste fore) s'arrête au
+        # halo : l'image y est une entrée ORA séparée (maddfore). Voir docs/HAL.md.
         return [("normal", -1, 0), ("normal", 1, 0), ("normal", 0, 1)]
     if mode == EOR:
         return [("normal", 0, 0), ("eor", 0, 1)]

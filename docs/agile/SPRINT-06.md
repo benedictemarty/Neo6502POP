@@ -13,3 +13,9 @@
 - Correction binaire vérifiée (`patches.py`) : on n'écrit que sur un `jmp` d'origine.
 - Retournement fidèle à `MLAY`. Une entrée synthétique est retournée par le 6502 et comparée au pixel près à la référence, qui gère désormais `MLAY`.
 - La carte était prise par NeoShock : tout est validé dans l'émulateur uniquement.
+
+## Revue (prince affiché, v0.11.0)
+- Le code d'origine (`startkid`, `addchars`, `fast`) positionne le prince et le transfère dans la liste mid. La HAL le dessine depuis CHTAB2, en mémoire graphique : trame 102, retournée, masquée, écran exact au pixel près.
+- Chargés à leurs adresses d'origine : TOPCTRL, FRAMEDEF, SEQTABLE, CTRL, COLL, AUTO, SPECIALK, SUBS, MOVER. MISC est remplacé par des `rts` : il chevauche le noyau.
+- Défaut trouvé à l'œil : le sens du mode masque diffère entre la liste mid (`LayMask`) et la liste fore (`FASTMASK`). Corrigé dans la HAL et dans la référence, et documenté dans l'ADR-003.
+- Rétrospective : une référence écrite par moi-même peut partager mes erreurs d'interprétation. Le contrôle visuel reste indispensable, et la référence doit s'appuyer sur le code d'origine commenté.
