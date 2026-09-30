@@ -6,7 +6,7 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ## État
 
-Version `0.8.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502 (banques de flash du firmware Trinity). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity. Les modes de dessin d'origine (AND, OR, STA, XOR, masque) sont traduits en suites d'appels au blitter (ADR-003). **Le code 6502 d'origine dessine une salle complète sur Neo6502**, identique au pixel près au rendu attendu, **dans l'émulateur et sur la carte réelle** (monochrome pour l'instant).
+Version `0.9.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502, puis chargées depuis la clé USB en mémoire graphique, **sans jamais écrire dans la flash** (ADR-004). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity. Les modes de dessin d'origine (AND, OR, STA, XOR, masque) sont traduits en suites d'appels au blitter (ADR-003). **Le code 6502 d'origine dessine une salle complète sur Neo6502**, identique au pixel près au rendu attendu, **dans l'émulateur et sur la carte réelle** (monochrome pour l'instant).
 
 ## Organisation du dépôt
 
@@ -48,11 +48,11 @@ Dépendances : Python 3.10+, `pytest`, `Pillow`, `64tass` (≥ 1.59) ; pour exé
 
 ```bash
 python3 tools/spike_build.py && python3 tools/run_neo.py -o build/spike src/spike/blitbench.asm
-python3 tools/build_carte.py     # build/carte : BLITBNCH.NEO, S0105.NEO, S0402.NEO + BANKnn.BIN à copier sur la clé USB
+python3 tools/build_carte.py     # build/carte : BLITBNCH.NEO, S0105.NEO, S0402.NEO + images, pour la clé USB
 python3 tools/roomtest_run.py 1 5 # salle 5 du niveau 1 : code d'origine sur Neo6502, comparé à la référence
 ```
 
-Cible matérielle visée : Neo6502 avec le firmware **Trinity** (banques de flash lisibles par le blitter). Voir `docs/adr/ADR-002-architecture-rendu.md`.
+Cible matérielle visée : Neo6502 avec le firmware **Trinity**. Voir `docs/adr/ADR-002-architecture-rendu.md`.
 
 ## Droits
 

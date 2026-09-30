@@ -39,3 +39,8 @@
 - **Rendu de salle avec le code d'origine** (niveau 1 salle 5, niveau 4 salle 2) : listes identiques, 0 pixel d'écart.
 - L'écriture sur la clé partagée a d'abord été bloquée par le contrôle de permissions, puis explicitement autorisée par bmarty.
 - Le chargeur résident (`CHARGEUR.NEO`) devient une méthode de réserve : la méthode NeoDOS suffit.
+
+## Revue (US-060, ADR-004)
+- Consigne de bmarty : ne plus utiliser la flash. Les prototypes chargent leurs images depuis la clé dans la mémoire graphique (3,2 vers `$FFFF`) et blittent depuis la page `$90`.
+- Validé dans l'émulateur, avec des résultats identiques à ceux de la flash. Pas réessayé sur la carte : elle est prise par une autre session (NeoShock).
+- Paquet de la clé : 7 fichiers, sans banque. Le dossier de travail est désormais vidé à chaque construction, ce qui a corrigé des fichiers périmés dans le paquet.

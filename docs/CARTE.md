@@ -10,12 +10,12 @@ Copier **tout** le contenu de `build/carte/` à la racine de la clé :
 
 | Fichier | Rôle |
 |---|---|
-| `BLITBNCH.NEO`, `BANK00-02.BIN` | prototype de rendu et mesures du blitter |
+| `BLITBNCH.NEO`, `CHTAB1.BIN` | prototype de rendu et mesures du blitter |
 | `S0105.NEO`, `S0402.NEO` | rendu de salle (niveau 1 salle 5, niveau 4 salle 2) avec le code d'origine |
 | `CHARGEUR.NEO` | chargeur résident piloté par la sonde SWD |
-| `RDUN*.BIN`, `RPAL*.BIN` | images du décor du donjon et du palais, pour le rendu de salle |
+| `BGDUN.BIN`, `BGPAL.BIN` | images du décor du donjon et du palais, pour le rendu de salle |
 
-Au premier lancement d'un programme, ses banques sont écrites en flash, ce qui fige l'affichage environ 150 ms par banque. Aux lancements suivants, une banque identique n'est pas réécrite (somme 1,26), pour ménager la flash.
+**Aucun programme n'écrit dans la mémoire flash** (ADR-004). Chaque programme charge ses images depuis la clé dans la mémoire graphique (3,2 vers `$FFFF`).
 
 ## 2. Lancement manuel (sans sonde)
 Depuis NeoDOS (`CD \POP`), lancer `BLITBNCH`, puis relever à l'écran les lignes `US`, `BULK` et `M00` à `M02`.

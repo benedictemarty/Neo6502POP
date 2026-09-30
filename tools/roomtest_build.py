@@ -8,7 +8,8 @@ sure, puis dessine les listes avec le blitter (ADR-003) et relit l'écran.
 Usage : tools/roomtest_build.py [-o DOSSIER] NIVEAU SALLE
 
 Produit dans DOSSIER :
-  storage/BANKnn.BIN      images du décor (normal + inversées) en banques de 8 Ko
+  storage/BGDUN.BIN ou BGPAL.BIN   images du décor (normal + inversées), chargées en mémoire
+                          graphique ($90) par 3,2 : aucune écriture en flash (ADR-004)
   roomdata.inc            symboles d'origine, index des images, paramètres (64tass)
   modules/*.bin           modules et niveau, pour mkneo
   expected.json           listes et écran attendus (rendu de référence Python)
@@ -22,7 +23,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 from popdata import asmbin, imgtab, level as lvlmod, neogfx, opacity, room  # noqa: E402
-import spike_build  # noqa: E402
 
 MODULES = {"GRAFIX": 0x0400, "TABLES": 0x0E00, "FRAMEADV": 0x1290, "GAMEBG": 0x4C00,
            "CTRLSUBS": 0xD000}
@@ -36,9 +36,9 @@ SYMBOLS = ["VisScrn", "SCRNUM", "level", "BGset1", "KidScrn", "genCLS",
 ROUTINES = {"GETSCRNS": "CTRLSUBS", "ZEROLSTS": "GRAFIX", "SURE": "FRAMEADV"}
 
 
-def bank_prefix(level_no):
-    """RDUN (donjon) ou RPAL (palais) : noms distincts de ceux de BLITBENCH sur la clé."""
-    return "RPAL" if room.Data().bgset1[level_no] == 1 else "RDUN"
+def gfx_file(level_no):
+    """Fichier des images du décor sur la clé : BGDUN.BIN (donjon) ou BGPAL.BIN (palais)."""
+    return "BGPAL.BIN" if room.Data().bgset1[level_no] == 1 else "BGDUN.BIN"
 
 
 def initialised_level(level_no):
@@ -95,13 +95,11 @@ def build(out, level_no, scrn):
     kind = "PAL" if palace else "DUN"
     names = [f"IMG.BGTAB1.{kind}", f"IMG.BGTAB2.{kind}"]
     tables = [imgtab.load(n) for n in names]
-    bs = neogfx.build(dict(zip(names, tables)))
+    bs = neogfx.build(dict(zip(names, tables)), bank_size=neogfx.GFX_SIZE, max_banks=1)
     storage = out / "storage"
     storage.mkdir(exist_ok=True)
-    banks = bs.padded()
-    prefix = bank_prefix(level_no)
-    for n, blob in enumerate(banks):
-        (storage / f"{prefix}{n:02d}.BIN").write_bytes(blob)
+    gfx_name = gfx_file(level_no)
+    (storage / gfx_name).write_bytes(bytes(bs.banks[0]))
     where = {p.image.key: p for p in bs.placements}
 
     sym = {}
@@ -109,21 +107,15 @@ def build(out, level_no, scrn):
         sym.update(m.symbols)
     lines = ["; Généré par tools/roomtest_build.py — ne pas modifier.",
              f"LEVELNO = {level_no}", f"SCRN = {scrn}", f"BGSET = {data.bgset1[level_no]}",
-             f"NBANKS = {len(banks)}", f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}"]
+             f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}"]
     for s in SYMBOLS:
         lines.append(f"POP_{s} = ${sym[s]:04x}")
     for r, mod in ROUTINES.items():
         lines.append(f"POP_{r} = ${mods[mod].symbols[r]:04x}")
-    lines.append("bank_sums")
-    for blob in banks:
-        s1, s2 = spike_build.fletcher(blob)
-        lines.append(f"        .word ${s1:04x}, ${s2:04x}")
-    lines.append("bank_names")
-    for n in range(len(banks)):
-        nm = f"{prefix}{n:02d}.BIN"         # 10 caractères (entrées de 11 octets)
-        lines.append(f"        .byte {len(nm)}\n        .text \"{nm}\"")
-    # index : [table][variante][image 0..127] -> banque, offset, largeur blit (px), hauteur,
-    #         stride, largeur réelle (px), 2 octets libres
+    lines.append("gfx_name")
+    lines.append(f"        .byte {len(gfx_name)}\n        .text \"{gfx_name}\"")
+    # index : [table][variante][image 0..127] -> présence (0) ou $FF, offset dans la mémoire
+    #         graphique, largeur blit (px), hauteur, stride, largeur réelle (px), 1 octet libre
     lines.append("; index : 4 blocs de 128 x 8 octets (table 1 normal, 1 inversé, 2 normal, 2 inversé)")
     lines.append("img_index")
     for t, name in enumerate(names):

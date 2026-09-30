@@ -1,12 +1,12 @@
 ; blitbench.asm — spike de rendu US-006 (Neo6502, firmware Trinity)
 ;
-; 1. Installe les images du prince (1 bit/pixel, miroirs) dans les banques de flash,
-;    en n'écrivant que les banques dont la somme 1,26 diffère (la flash s'use).
-; 2. Mode 0 : dessine chaque image de test depuis la flash avec le blitter 12,3
+; 1. Charge les images du prince (1 bit/pixel, miroirs) depuis la clé dans la mémoire
+;    graphique (3,2 vers $FFFF) : aucune écriture en flash (ADR-004).
+; 2. Mode 0 : dessine chaque image de test depuis la mémoire graphique avec le blitter 12,3
 ;    (source 1 bit, action solidmasked, couleur 15), puis relit les pixels (5,33)
 ;    et journalise : T n compte somme_x somme_y.
 ; 3. Mesures : durée d'un blit (5,42 P0=1, µs, carte seulement), série de blits
-;    (timer 1,1, 1/100 s), copie brute de 8 Ko flash -> VRAM (12,2) en modes 0, 1, 2
+;    (timer 1,1, 1/100 s), copie brute de 8 Ko mémoire graphique -> VRAM (12,2) en modes 0, 1, 2
 ;    avec les mesures d'affichage du cœur 1 (5,42 P0=2,3,4).
 ;
 ; Journal : RAM $2000.., longueur en $1FFE (compatible tests/toolbox/run_neo.sh
@@ -26,7 +26,6 @@ ptr2    = $F2                 ; journal
 tptr    = $F4                 ; entrée de test courante
 pptr    = $F6                 ; chaîne à afficher
 logLen  = $1FFE
-WIN     = $6000               ; fenêtre de 8 Ko pour écrire les banques
 SCREENW = 320
 
         * = $800
@@ -41,7 +40,7 @@ start:
         ldy #>s_title
         jsr println
 
-        jsr install_banks
+        jsr load_gfx
 
         lda #0                ; mode 0 : 320x240, 256 couleurs
         jsr setmode
@@ -113,15 +112,15 @@ b_loop:
         jsr hex16
         jsr cr
 
-        ; ---- 3c. copie brute 8 Ko flash -> VRAM dans les modes 0, 1, 2
+        ; ---- 3c. copie brute 8 Ko mémoire graphique -> VRAM dans les modes 0, 1, 2
         stz mode
 m_loop:
         lda mode
         jsr setmode
         pha                   ; erreur de 5,9
         jsr resetstats
-        stz P                 ; 12,2 : banque 0 ($A0:0000) -> $80:0000, 8192 octets
-        lda #$A0
+        stz P                 ; 12,2 : mémoire graphique ($90:0000) -> $80:0000, 8192 octets
+        lda #$90
         sta P
         stz P+1
         stz P+2
@@ -177,90 +176,23 @@ halt:
         rts
 
 ; ------------------------------------------------------------------
-; Banques : compare 1,26 à la somme attendue ; sinon charge BANKnn.BIN
-; dans WIN (3,2) et programme la banque (1,22). Journal : B n = | B n W e
-install_banks:
-        stz bank
-        lda #<bank_sums
-        sta ptr
-        lda #>bank_sums
-        sta ptr+1
-        lda #<bank_names
-        sta tptr
-        lda #>bank_names
-        sta tptr+1
-ib_loop:
-        lda bank
-        cmp #NBANKS
-        bne +
-        rts
-+       lda #'B'
+; load_gfx : fichier des images -> mémoire graphique (3,2, adresse $FFFF). Journal : G err
+load_gfx:
+        lda #'G'
         jsr wchar
-        lda bank
-        jsr hex8sp
-        lda bank
+        lda #<gfx_name
         sta P
-        lda #26
-        ldx #1
-        jsr api
-        ldy #0                ; s1, s2 attendus
--       lda (ptr),y
-        cmp P,y
-        bne ib_write
-        iny
-        cpy #4
-        bne -
-        lda #'='
-        jsr wchar
-        bra ib_next
-ib_write:
-        lda tptr              ; 3,2 : nom (longueur en tête) -> WIN
-        sta P
-        lda tptr+1
+        lda #>gfx_name
         sta P+1
-        lda #<WIN
+        lda #$FF
         sta P+2
-        lda #>WIN
         sta P+3
         lda #2
         ldx #3
         jsr api
         lda API_ERROR
-        bne ib_err
-        lda bank              ; 1,22 : WIN -> banque
-        sta P
-        lda #<WIN
-        sta P+1
-        lda #>WIN
-        sta P+2
-        lda #22
-        ldx #1
-        jsr api
-        lda API_ERROR
-ib_err:
-        pha
-        lda #'W'
-        jsr wchar
-        lda #' '
-        jsr wchar
-        pla
         jsr hex8
-ib_next:
-        jsr cr
-        clc                   ; entrée suivante : sommes +4, noms +11
-        lda ptr
-        adc #4
-        sta ptr
-        bcc +
-        inc ptr+1
-+       clc
-        lda tptr
-        adc #11
-        sta tptr
-        bcc +
-        inc tptr+1
-+       inc bank
-        jmp ib_loop
+        jmp cr
 
 ; ------------------------------------------------------------------
 ; select_test : entrée testnum de la table -> rectangles du blitter
@@ -520,7 +452,6 @@ s_bulk  .null "BULK "
 s_end   .null "FIN"
 
 testnum  .byte 0
-bank     .byte 0
 mode     .byte 0
 bulk     .byte 0
 blit_err .byte 0

@@ -50,7 +50,7 @@ def journal(mem):
 def test_loader_runs_blitbench(tmp_path):
     blocks = carte.blitbench_blocks(tmp_path / "bb")
     mem = run_with_loader(tmp_path, blocks, 0x0800,
-                          sorted((tmp_path / "bb/storage").glob("BANK*.BIN")))
+                          sorted((tmp_path / "bb/storage").glob("*.BIN")))
     assert mem[0xEFF0:0xEFF4] == b"POPL"
     assert mem[0xEFF4] == carte.CMD_DONE
     assert journal(mem).rstrip().endswith("FIN")
@@ -60,7 +60,7 @@ def test_loader_runs_blitbench(tmp_path):
 def test_loader_runs_room_and_returns(tmp_path):
     blocks = carte.room_blocks(tmp_path / "rt", 1, 7)
     mem = run_with_loader(tmp_path, blocks, 0x6000,
-                          sorted((tmp_path / "rt/storage").glob("RDUN*.BIN")))
+                          sorted((tmp_path / "rt/storage").glob("*.BIN")))
     assert mem[0xEFF4] == carte.CMD_DONE
     j = journal(mem)
     assert "\nE00\n" in j and j.rstrip().endswith("FIN")

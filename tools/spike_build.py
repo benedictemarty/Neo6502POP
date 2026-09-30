@@ -2,8 +2,9 @@
 """Prépare les données du spike de rendu US-006 (src/spike/blitbench.asm).
 
 Produit dans DOSSIER (défaut build/spike) :
-  storage/BANKnn.BIN   banques de 8 Ko (images du prince, avec miroirs)
-  spike_data.inc       table des banques (sommes Fletcher) et des images de test (64tass)
+  storage/CHTAB1.BIN   images du prince (avec miroirs), chargées en mémoire graphique
+                       ($90) par 3,2 : aucune écriture en flash (ADR-004)
+  spike_data.inc       nom du fichier et table des images de test (64tass)
   expected.json        résultat attendu de la relecture des pixels
 """
 import argparse
@@ -15,7 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from popdata import imgtab, neogfx  # noqa: E402
 
 TABLES = ["IMG.CHTAB1"]
-BANK_PAGE = 0xA0
+GFX_PAGE = 0x90             # mémoire graphique (page blitter)
+GFX_FILE = "CHTAB1.BIN"
 SCREEN_W = 320
 # (table, image, miroir, x, y) : prince debout, course, saut ; normal et miroir
 TESTS = [
@@ -28,15 +30,6 @@ TESTS = [
 ]
 BULK_TEST = 3            # image utilisée pour la mesure en série
 BULK_COUNT = 250
-
-
-def fletcher(data):
-    """Somme de la fonction 1,26 de Trinity (s1, s2 modulo 65536)."""
-    s1 = s2 = 0
-    for b in data:
-        s1 = (s1 + b) & 0xFFFF
-        s2 = (s2 + s1) & 0xFFFF
-    return s1, s2
 
 
 def expected_readback(image):
@@ -53,26 +46,16 @@ def expected_readback(image):
 
 
 def build(out):
-    bs = neogfx.build({t: imgtab.load(t) for t in TABLES}, variants=False)
+    bs = neogfx.build({t: imgtab.load(t) for t in TABLES}, variants=False,
+                      bank_size=neogfx.GFX_SIZE, max_banks=1)
     storage = out / "storage"
     storage.mkdir(parents=True, exist_ok=True)
-    banks = bs.padded()
-    for n, data in enumerate(banks):
-        (storage / f"BANK{n:02d}.BIN").write_bytes(data)
+    (storage / GFX_FILE).write_bytes(bytes(bs.banks[0]))
     where = {p.image.key: p for p in bs.placements}
 
     lines = ["; Généré par tools/spike_build.py — ne pas modifier.",
-             f"NBANKS = {len(banks)}", f"NTESTS = {len(TESTS)}",
-             f"BULKTEST = {BULK_TEST}", f"BULKCOUNT = {BULK_COUNT}",
-             "; somme Fletcher attendue par banque : s1 (16 bits), s2 (16 bits)",
-             "bank_sums"]
-    for data in banks:
-        s1, s2 = fletcher(data)
-        lines.append(f"        .word ${s1:04x}, ${s2:04x}")
-    lines.append("bank_names")
-    for n in range(len(banks)):
-        name = f"BANK{n:02d}.BIN"
-        lines.append(f"        .byte {len(name)}\n        .text \"{name}\"")
+             f"NTESTS = {len(TESTS)}", f"BULKTEST = {BULK_TEST}", f"BULKCOUNT = {BULK_COUNT}",
+             "gfx_name", f"        .byte {len(GFX_FILE)}\n        .text \"{GFX_FILE}\""]
     lines.append("; test : page, adresse source (16), stride, hauteur, largeur (16),")
     lines.append(";        adresse cible (16), page cible, x (16), y")
     lines.append("tests")
@@ -81,7 +64,7 @@ def build(out):
         p = where[(table, index, mirrored, "normal")]
         im = p.image
         tgt = y * SCREEN_W + x
-        lines.append(f"        .byte ${BANK_PAGE + p.bank:02x}\n        .word ${p.offset:04x}\n"
+        lines.append(f"        .byte ${GFX_PAGE:02x}\n        .word ${p.offset:04x}\n"
                      f"        .byte {im.stride}, {im.height}\n        .word {im.stride * 8}\n"
                      f"        .word ${tgt & 0xFFFF:04x}\n        .byte ${0x80 + (tgt >> 16):02x}\n"
                      f"        .word {x}\n        .byte {y}"

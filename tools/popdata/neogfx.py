@@ -11,7 +11,8 @@ Les images sont réparties dans des banques de 8 Ko sans chevauchement.
 from dataclasses import dataclass, field
 
 BANK_SIZE = 8192
-MAX_BANKS = 32                 # banques de flash Trinity $A0-$BF
+MAX_BANKS = 32                 # banques de flash Trinity $A0-$BF (abandonnées : ADR-004)
+GFX_SIZE = 32768               # mémoire graphique, page blitter $90 (ADR-004)
 
 
 @dataclass
@@ -77,9 +78,10 @@ class Placement:
 class BankSet:
     banks: list = field(default_factory=list)        # bytearray par banque
     placements: list = field(default_factory=list)
+    bank_size: int = BANK_SIZE
+    max_banks: int = MAX_BANKS
 
-    @staticmethod
-    def footprint(image):
+    def footprint(self, image):
         """Place à réserver dans la banque.
 
         Contournement du firmware Trinity (blitter.cpp:622, T-61) : la vérification
@@ -95,15 +97,15 @@ class BankSet:
     def add(self, image):
         size = len(image.data)
         need = self.footprint(image)
-        if need > BANK_SIZE:
+        if need > self.bank_size:
             raise ValueError(f"image {image.key} trop grande ({size} o)")
         # premier ajustement : première banque ayant la place
         for n, bank in enumerate(self.banks):
-            if len(bank) + need <= BANK_SIZE:
+            if len(bank) + need <= self.bank_size:
                 break
         else:
-            if len(self.banks) >= MAX_BANKS:
-                raise ValueError("plus de banques disponibles")
+            if len(self.banks) >= self.max_banks:
+                raise ValueError(f"place insuffisante ({self.max_banks} x {self.bank_size} o)")
             self.banks.append(bytearray())
             n = len(self.banks) - 1
         placement = Placement(image, n, len(self.banks[n]))
@@ -112,7 +114,7 @@ class BankSet:
         return placement
 
     def padded(self):
-        return [bytes(b) + bytes(BANK_SIZE - len(b)) for b in self.banks]
+        return [bytes(b) + bytes(self.bank_size - len(b)) for b in self.banks]
 
 
 def mirror_needed(table_name):
@@ -131,7 +133,7 @@ def variants_needed(table_name, index):
     return out
 
 
-def build(tables, first_bank=0, variants=True):
+def build(tables, first_bank=0, variants=True, bank_size=BANK_SIZE, max_banks=MAX_BANKS):
     """tables : dict nom -> liste de HiresImage. Renvoie un BankSet.
 
     Les images sont triées par taille décroissante pour limiter les pertes.
@@ -145,7 +147,7 @@ def build(tables, first_bank=0, variants=True):
                 if mirror_needed(name) or variant == "inverted":
                     images.append(convert(name, img, mirrored=True, variant=variant))
     images.sort(key=lambda i: (-len(i.data), i.key))
-    bs = BankSet()
+    bs = BankSet(bank_size=bank_size, max_banks=max_banks)
     for im in images:
         bs.add(im)
     return bs

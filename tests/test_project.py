@@ -97,5 +97,5 @@ def test_agile_docs_present():
 
 def test_adr_present():
     for name in ("ADR-001-chaine-assemblage.md", "ADR-002-architecture-rendu.md",
-                 "ADR-003-modes-opacite.md"):
+                 "ADR-003-modes-opacite.md", "ADR-004-images-sur-cle-usb.md"):
         assert (ROOT / "docs/adr" / name).is_file(), name

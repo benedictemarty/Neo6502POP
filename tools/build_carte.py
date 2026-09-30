@@ -4,10 +4,11 @@
 Usage : tools/build_carte.py [-o DOSSIER]     (défaut build/carte)
 
 Produit :
-  BLITBNCH.NEO + BANKnn.BIN      prototype de rendu (lancé en $800), banques qu'il installe
+  BLITBNCH.NEO + CHTAB1.BIN      prototype de rendu (lancé en $800) et ses images
   S0105.NEO, S0402.NEO           rendu de salle (niveau 1 salle 5, niveau 4 salle 2), lancé en $6000
   CHARGEUR.NEO                   chargeur résident piloté par sonde SWD (tools/carte.py)
-  RDUNnn.BIN, RPALnn.BIN         banques du rendu de salle (donjon, palais)
+  BGDUN.BIN, BGPAL.BIN           images du décor pour le rendu de salle (donjon, palais)
+Aucun programme n'écrit dans la mémoire flash de la carte (ADR-004).
 Copier le contenu du dossier à la racine de la clé USB (voir docs/CARTE.md).
 """
 import argparse
@@ -31,6 +32,9 @@ def room_neo(level_no, scrn):
 
 def build(out, neo_flag=0):
     work = out.parent / (out.name + "_work")
+    for d in (work, out):                     # pas de fichiers périmés dans le paquet
+        if d.exists():
+            shutil.rmtree(d)
     spike_build.build(work)
     src = (ROOT / "src/spike/blitbench.asm").read_text(encoding="utf-8")
     src = src.replace("NEO = 0", f"NEO = {neo_flag}", 1)
@@ -44,8 +48,8 @@ def build(out, neo_flag=0):
     neo = out / "BLITBNCH.NEO"                # 8.3 : NeoDOS lance par le nom court
     subprocess.run([sys.executable, str(HERE / "mkneo.py"), str(neo), f"800:{raw}",
                     "--exec", "800"], check=True)
-    for bank in sorted((work / "storage").glob("BANK*.BIN")):
-        shutil.copy(bank, out / bank.name)
+    for f in sorted((work / "storage").glob("*.BIN")):
+        shutil.copy(f, out / f.name)
     # chargeur SWD
     lsrc = (ROOT / "src/carte/chargeur.asm")
     lraw = work / "chargeur.bin"
@@ -63,8 +67,8 @@ def build(out, neo_flag=0):
         args = [f"{a:x}:{p}" for a, p in blocks]
         subprocess.run([sys.executable, str(HERE / "mkneo.py"), str(out / room_neo(level_no, scrn)),
                         *args, "--exec", "6000"], check=True)
-        for bank in sorted((rdir / "storage").glob("R*.BIN")):
-            shutil.copy(bank, out / bank.name)
+        for f in sorted((rdir / "storage").glob("*.BIN")):
+            shutil.copy(f, out / f.name)
     return neo
 
 

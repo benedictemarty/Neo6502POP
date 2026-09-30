@@ -17,16 +17,6 @@ needs_neo = pytest.mark.skipif(NEO is None or shutil.which("64tass") is None,
                                reason="émulateur Trinity (neo) ou 64tass absent")
 
 
-def test_fletcher_matches_firmware_blank_bank():
-    # Doc 1,26 : une banque jamais écrite lit $FF, s1 = $E000
-    s1, _ = spike_build.fletcher(b"\xff" * 8192)
-    assert s1 == 0xE000
-
-
-def test_fletcher_small():
-    assert spike_build.fletcher(bytes([1, 2, 3])) == (6, 1 + 3 + 6)
-
-
 def test_expected_readback_mirror_symmetry(tmp_path):
     exp = spike_build.build(tmp_path)
     by = {(e["image"], e["mirrored"]): e for e in exp}
@@ -37,10 +27,11 @@ def test_expected_readback_mirror_symmetry(tmp_path):
 
 def test_build_outputs(tmp_path):
     spike_build.build(tmp_path)
-    banks = sorted((tmp_path / "storage").glob("BANK*.BIN"))
-    assert banks and all(b.stat().st_size == 8192 for b in banks)
+    gfx = tmp_path / "storage" / spike_build.GFX_FILE
+    assert 0 < gfx.stat().st_size <= 32768                  # tient en mémoire graphique
+    assert not list((tmp_path / "storage").glob("BANK*"))  # plus de banques de flash (ADR-004)
     inc = (tmp_path / "spike_data.inc").read_text()
-    assert f"NBANKS = {len(banks)}" in inc and "NTESTS = 6" in inc
+    assert "NTESTS = 6" in inc and "$90" in inc
 
 
 def test_mkneo_header(tmp_path):
@@ -66,11 +57,10 @@ def journal(tmp_path_factory):
 
 
 @needs_neo
-def test_banks_written_then_skipped(journal):
+def test_images_loaded_without_flash(journal):
     first, second, _ = journal
-    assert re.findall(r"^B\w\w W 00$", first, re.M)
-    assert not re.search(r"^B\w\w W", second, re.M)
-    assert re.findall(r"^B\w\w =$", second, re.M)
+    assert "\nG00\n" in first and "\nG00\n" in second
+    assert not re.search(r"^B\w\w ", first, re.M)          # aucune écriture de banque
 
 
 @needs_neo

@@ -3,7 +3,8 @@
 ; Le .NEO charge les modules d'origine traduits à leurs adresses (GRAFIX $400,
 ; TABLES $E00, FRAMEADV $1290, GAMEBG $4C00, CTRLSUBS $D000, niveau $B700) et ce
 ; banc de test en $6000. Déroulement :
-;   1. installe les images du décor en flash (banques identiques non réécrites) ;
+;   1. charge les images du décor depuis la clé en mémoire graphique (3,2 vers $FFFF),
+;      sans aucune écriture en flash (ADR-004) ;
 ;   2. VisScrn/SCRNUM/level/BGset1, puis GETSCRNS, ZEROLSTS et SURE d'origine ;
 ;   3. HAL : dessine les listes bg, mid, fore avec le blitter (ADR-003), mode 0 ;
 ;   4. relit la zone de jeu (280x192) et la compacte en 1 bit/pixel en $8000.
@@ -18,8 +19,7 @@ API_ERROR      = $FF02
 P              = $FF04
 
 logLen  = $1FFE
-WIN     = $8000               ; fenêtre d'écriture des banques, puis écran compacté
-PACKED  = $8000               ; 192 lignes x 35 octets
+PACKED  = $8000               ; écran compacté : 192 lignes x 35 octets
 LINEBUF = $7C00               ; une ligne relue (280 octets)
 COLOR   = 15                  ; couleur unique (rendu monochrome)
 
@@ -41,7 +41,7 @@ start:
         ldy #>s_title
         jsr println
 
-        jsr install_banks
+        jsr load_gfx
 
         lda #0                ; mode 0
         sta P
@@ -352,9 +352,7 @@ lk_none:
 ; blit_img : A = valeur ; image (rbank, roff, rstride, rows, rw) en (px, py)
 blit_img:
         sta srcrect+8
-        clc
-        lda rbank
-        adc #$A0
+        lda #$90              ; mémoire graphique
         sta srcrect+2
         lda roff
         sta srcrect
@@ -567,88 +565,23 @@ pk_bit:
 +       rts
 
 ; ------------------------------------------------------------------
-install_banks:
-        stz bank
-        lda #<bank_sums
-        sta ptr
-        lda #>bank_sums
-        sta ptr+1
-        lda #<bank_names
-        sta tptr
-        lda #>bank_names
-        sta tptr+1
-ib_loop:
-        lda bank
-        cmp #NBANKS
-        bne +
-        rts
-+       lda #'B'
+; load_gfx : fichier des images -> mémoire graphique (3,2, adresse $FFFF)
+load_gfx:
+        lda #'G'
         jsr wchar
-        lda bank
-        jsr hex8sp
-        lda bank
+        lda #<gfx_name
         sta P
-        lda #26
-        ldx #1
-        jsr api
-        ldy #0
--       lda (ptr),y
-        cmp P,y
-        bne ib_write
-        iny
-        cpy #4
-        bne -
-        lda #'='
-        jsr wchar
-        bra ib_next
-ib_write:
-        lda tptr
-        sta P
-        lda tptr+1
+        lda #>gfx_name
         sta P+1
-        lda #<WIN
+        lda #$FF
         sta P+2
-        lda #>WIN
         sta P+3
         lda #2
         ldx #3
         jsr api
         lda API_ERROR
-        bne ib_err
-        lda bank
-        sta P
-        lda #<WIN
-        sta P+1
-        lda #>WIN
-        sta P+2
-        lda #22
-        ldx #1
-        jsr api
-        lda API_ERROR
-ib_err:
-        pha
-        lda #'W'
-        jsr wchar
-        lda #' '
-        jsr wchar
-        pla
         jsr hex8
-ib_next:
-        jsr cr
-        clc
-        lda ptr
-        adc #4
-        sta ptr
-        bcc +
-        inc ptr+1
-+       clc
-        lda tptr
-        adc #11
-        sta tptr
-        bcc +
-        inc tptr+1
-+       inc bank
-        jmp ib_loop
+        jmp cr
 
 ; ------------------------------------------------------------------
 api:
@@ -729,7 +662,6 @@ rows     .byte 0
 px       .word 0
 py       .byte 0
 errors   .byte 0
-bank     .byte 0
 acc      .byte 0
 
 srcrect  .byte 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0   ; format 2 = bits, transparent 0

@@ -15,7 +15,9 @@ Entrée : les tables hires d'origine `IMG.*` (format décrit dans `docs/ANALYSE.
 | Miroir | version retournée horizontalement, précalculée pour les tables `CHTAB*` (personnages) |
 | Variantes | `inverted` (images tracées en AND) et `eor` (contour pour l'ombre, images du prince) : voir ADR-003 |
 
-### Banques
+### Banques (historique : versions 0.3 à 0.8)
+> Depuis l'ADR-004, les images ne vont plus en flash : elles sont regroupées dans des fichiers de 32 Ko au plus (`neogfx.build(..., bank_size=GFX_SIZE, max_banks=1)`), chargés en mémoire graphique (page `$90`). Le placement suit la même règle, avec une seule zone.
+
 - Banques de **8192 octets** (`bankNN.bin`), destinées aux banques de flash Trinity `$A0`-`$BF`, soit 32 au maximum.
 - Une image ne chevauche **jamais** deux banques.
 - Placement : tri par taille décroissante, puis première banque qui a la place.
