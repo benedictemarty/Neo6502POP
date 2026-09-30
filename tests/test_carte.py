@@ -63,7 +63,7 @@ def test_loader_runs_room_and_returns(tmp_path):
                           sorted((tmp_path / "rt/storage").glob("*.BIN")))
     assert mem[0xEFF4] == carte.CMD_DONE
     j = journal(mem)
-    assert "\nE00\n" in j and j.rstrip().endswith("FIN")
+    assert "\nE00 00\n" in j and j.rstrip().endswith("FIN")
 
 
 # ---------------------------------------------------------------------------

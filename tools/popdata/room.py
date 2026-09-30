@@ -451,12 +451,19 @@ class Screen:
                         self.notes.append("FASTMASK sur un octet sans bit 7")
                     self.mem[y][x] &= self.masks[b & 0x7F]
 
-    def lay_offset(self, img, xco, yco, offset):
-        """LAY (STA) avec décalage de 0 à 6 pixels : écrit la zone couverte."""
+    def lay_offset(self, img, xco, yco, offset, mirror=False):
+        """LAY (STA) avec décalage de 0 à 6 pixels : écrit la zone couverte.
+
+        mirror : MLAY (HIRES.S) : XCO <- XCO - WIDTH, puis pixels de la ligne inversés.
+        """
+        if mirror:
+            xco -= img.width
         for y, row in self._rows(img, yco):
             bits = []
             for b in row:
                 bits += [(b >> k) & 1 for k in range(7)]
+            if mirror:
+                bits.reverse()
             start = xco * 7 + offset
             pal = row[0] & 0x80 if row else 0
             for p, bit in enumerate(bits):
@@ -473,15 +480,14 @@ class Screen:
         return [[((b >> k) & 1, b >> 7) for b in line for k in range(7)] for line in self.mem]
 
 
-def render(level_no, scrn, data=None):
-    """Construit les listes de SURE puis exécute DRAWALL. Renvoie (Screen, Lists)."""
-    data = data or Data()
-    lvl = lvlmod.load(level_no)
-    room = Room(data, lvl, level_no, scrn)
-    lists = room.build()
-    kind = "PAL" if room.palace else "DUN"
-    tables = {0: imgtab.load(f"IMG.BGTAB1.{kind}"), 1: imgtab.load(f"IMG.BGTAB2.{kind}")}
-    scr = Screen(data.masks)
+def bg_tables(data, level_no):
+    kind = "PAL" if data.bgset1[level_no] == 1 else "DUN"
+    return {0: imgtab.load(f"IMG.BGTAB1.{kind}"), 1: imgtab.load(f"IMG.BGTAB2.{kind}")}
+
+
+def draw(lists, tables, masks):
+    """DRAWALL : écran effacé, puis listes bg, mid, fore. Renvoie le Screen."""
+    scr = Screen(masks)
 
     def image(n):
         tab = tables[n >> 7]
@@ -495,12 +501,24 @@ def render(level_no, scrn, data=None):
                 scr.notes.append(f"image {e.image:#x} absente")
                 continue
             if group == "mid":
-                scr.lay_offset(img, e.x, e.y, e.offset)
+                scr.lay_offset(img, e.x, e.y, e.offset, mirror=bool(e.op & 0x80))
             elif group == "fore" and e.op == MASK:
                 scr.fastmask(img, e.x, e.y)
             else:
                 scr.fastlay(img, e.x, e.y, e.op)
-    return scr, lists
+    return scr
+
+
+def build_lists(level_no, scrn, data=None):
+    data = data or Data()
+    return Room(data, lvlmod.load(level_no), level_no, scrn).build()
+
+
+def render(level_no, scrn, data=None):
+    """Construit les listes de SURE puis exécute DRAWALL. Renvoie (Screen, Lists)."""
+    data = data or Data()
+    lists = build_lists(level_no, scrn, data)
+    return draw(lists, bg_tables(data, level_no), data.masks), lists
 
 
 def to_png(scr, path, color=True, scale=2):

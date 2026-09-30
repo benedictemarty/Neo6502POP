@@ -45,13 +45,21 @@ def result(request, tmp_path_factory):
 
 
 @needs_neo
+def test_mirror_on_the_fly_entry_present(result):
+    mid = result["lists"]["mid"]
+    assert mid and mid[-1][4] & 0x80                      # entrée retournée synthétique
+
+
+@needs_neo
 def test_original_code_builds_same_lists(result):
     assert result["lists_equal"] == {"back": True, "mid": True, "fore": True}, result["counts"]
 
 
 @needs_neo
-def test_no_blit_error(result):
-    assert "\nE00\n" in result["journal"], result["journal"]
+def test_hal_reports_no_error(result):
+    # E erreurs listes_non_gérées : la HAL n'a rencontré aucune erreur
+    assert "\nE00 00\n" in result["journal"], result["journal"]
+    assert "\nG00\n" in result["journal"]                 # images chargées depuis la clé
 
 
 @needs_neo
@@ -63,3 +71,18 @@ def test_screen_matches_expected_pixel_for_pixel(result):
 def test_close_to_original_apple_screen(result):
     # écarts assumés de l'ADR-003 (liseré des masques) : quelques dizaines de pixels au plus
     assert result["pixels_diff_apple"] <= 40
+
+
+def test_grafix_drawall_patch():
+    from popdata import asmbin, patches
+    g = asmbin.load("GRAFIX")
+    data = patches.patch_grafix_drawall(g, 0x6403)
+    off = g.addr("drawall") - g.start
+    assert data[off:off + 3] == bytes([0x4C, 0x03, 0x64])
+    assert data[:off] == g.data[:off] and data[off + 3:] == g.data[off + 3:]
+
+
+def test_patch_refuses_non_jump():
+    from popdata import asmbin, patches
+    with pytest.raises(ValueError):
+        patches.redirect_jump(asmbin.load("TABLES"), "ByteTable", 0x1234)

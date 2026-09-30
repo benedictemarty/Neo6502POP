@@ -6,7 +6,7 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ## État
 
-Version `0.9.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502, puis chargées depuis la clé USB en mémoire graphique, **sans jamais écrire dans la flash** (ADR-004). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity. Les modes de dessin d'origine (AND, OR, STA, XOR, masque) sont traduits en suites d'appels au blitter (ADR-003). **Le code 6502 d'origine dessine une salle complète sur Neo6502**, identique au pixel près au rendu attendu, **dans l'émulateur et sur la carte réelle** (monochrome pour l'instant).
+Version `0.10.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502, puis chargées depuis la clé USB en mémoire graphique, **sans jamais écrire dans la flash** (ADR-004). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity. Les modes de dessin d'origine (AND, OR, STA, XOR, masque) sont traduits en suites d'appels au blitter (ADR-003). **Le code 6502 d'origine dessine une salle complète sur Neo6502**, identique au pixel près au rendu attendu, **dans l'émulateur et sur la carte réelle** (monochrome pour l'instant).
 
 ## Organisation du dépôt
 
@@ -15,11 +15,13 @@ Version `0.9.0` : le source d'origine est traduit automatiquement en 64tass (les
 | `upstream/Prince-of-Persia-Apple-II/` | Source d'origine (sous-module git, commit figé `2524355`) |
 | `docs/ANALYSE.md` | Analyse technique du source Apple II en vue du portage |
 | `docs/RENDU-SALLE.md` | Algorithme de rendu d'une salle (SURE) et sa validation |
+| `docs/HAL.md` | Couche matérielle Neo6502 : branchement sur le code d'origine, points d'entrée |
 | `docs/CARTE.md` | Utilisation de la carte : clé USB, chargeur et pilotage par sonde SWD |
 | `docs/FORMATS.md` | Formats des données produites (images, code traduit) |
 | `docs/adr/` | Décisions d'architecture (ADR) |
 | `docs/agile/` | Documents agiles : vision, backlog, sprints, définition de « terminé » |
 | `src/spike/` | Prototype de rendu `blitbench.asm` (US-006) |
+| `src/hal/` | Couche matérielle Neo6502 (`hal.asm`), qui remplace DRAWALL d'origine |
 | `src/carte/` | Chargeur résident piloté par sonde SWD, `chargeur.asm` |
 | `src/room/` | Rendu d'une salle avec le code d'origine, `roomtest.asm` (US-030) |
 | `tools/` | Outils : `carte.py` (pilotage de la carte par sonde SWD), `room2png.py` (rendu de référence des salles), `run_neo.py` (exécution dans l'émulateur), `build_carte.py` (paquet pour la clé USB), `merlin2tass.py` (Merlin → 64tass), `imgtab2neo.py` (images → banques Neo6502), `level2json.py` (niveaux → JSON), `imgtab2png.py` (images → PNG), paquet `popdata` |

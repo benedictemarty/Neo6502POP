@@ -16,7 +16,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-009 | En tant que joueur, je veux retrouver les couleurs du décor (artefacts NTSC convertis en palette). | P2 | 5 | À faire |
 | US-050 | En tant que développeur, je veux lancer mes programmes sur la carte et en relire les résultats par sonde SWD (chargeur + `tools/carte.py`). | P1 | 5 | Terminé (sprint 5) : dépôt, lancement et relecture validés sur la carte |
 | US-060 | En tant que joueur, je veux que le jeu n'écrive jamais dans la flash de la carte : images chargées depuis la clé (ADR-004). | P1 | 3 | Terminé (sprint 5) pour les prototypes ; retournements et contours à la volée à faire (avec US-040) |
-| US-040 | En tant que développeur, je veux une vraie HAL `drawall` (remplace GRAFIX.DRAWALL dans le binaire du jeu) et la boucle SURE/FAST. | P1 | 8 | À faire |
+| US-040 | En tant que développeur, je veux une vraie HAL `drawall` (remplace GRAFIX.DRAWALL dans le binaire du jeu) et la boucle SURE/FAST. | P1 | 8 | En cours (sprint 6) : HAL branchée sur GRAFIX, retournement à la volée ; reste FAST/peel/obj/msg, contours XOR |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |
