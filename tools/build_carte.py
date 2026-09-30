@@ -4,7 +4,8 @@
 Usage : tools/build_carte.py [-o DOSSIER]     (défaut build/carte)
 
 Produit :
-  BLITBENCH.NEO + BANKnn.BIN     prototype de rendu (lancé en $800), banques qu'il installe
+  BLITBNCH.NEO + BANKnn.BIN      prototype de rendu (lancé en $800), banques qu'il installe
+  S0105.NEO, S0402.NEO           rendu de salle (niveau 1 salle 5, niveau 4 salle 2), lancé en $6000
   CHARGEUR.NEO                   chargeur résident piloté par sonde SWD (tools/carte.py)
   RDUNnn.BIN, RPALnn.BIN         banques du rendu de salle (donjon, palais)
 Copier le contenu du dossier à la racine de la clé USB (voir docs/CARTE.md).
@@ -21,6 +22,13 @@ sys.path.insert(0, str(HERE))
 import spike_build  # noqa: E402
 
 
+ROOM_TESTS = [(1, 5), (4, 2)]
+
+
+def room_neo(level_no, scrn):
+    return f"S{level_no:02d}{scrn:02d}.NEO"
+
+
 def build(out, neo_flag=0):
     work = out.parent / (out.name + "_work")
     spike_build.build(work)
@@ -33,7 +41,7 @@ def build(out, neo_flag=0):
     if r.returncode:
         raise SystemExit(r.stderr)
     out.mkdir(parents=True, exist_ok=True)
-    neo = out / "BLITBENCH.NEO"
+    neo = out / "BLITBNCH.NEO"                # 8.3 : NeoDOS lance par le nom court
     subprocess.run([sys.executable, str(HERE / "mkneo.py"), str(neo), f"800:{raw}",
                     "--exec", "800"], check=True)
     for bank in sorted((work / "storage").glob("BANK*.BIN")):
@@ -47,11 +55,14 @@ def build(out, neo_flag=0):
         raise SystemExit(r.stderr)
     subprocess.run([sys.executable, str(HERE / "mkneo.py"), str(out / "CHARGEUR.NEO"),
                     f"f000:{lraw}", "--exec", "f000"], check=True)
-    # banques du rendu de salle : niveau 1 (donjon) et niveau 4 (palais)
-    import roomtest_build
-    for level_no in (1, 4):
-        rdir = work / f"room{level_no}"
-        roomtest_build.build(rdir, level_no, 1)
+    # rendu de salle : niveau 1 salle 5 (donjon), niveau 4 salle 2 (palais)
+    import carte
+    for level_no, scrn in ROOM_TESTS:
+        rdir = work / f"room{level_no}_{scrn}"
+        blocks = carte.room_blocks(rdir, level_no, scrn)
+        args = [f"{a:x}:{p}" for a, p in blocks]
+        subprocess.run([sys.executable, str(HERE / "mkneo.py"), str(out / room_neo(level_no, scrn)),
+                        *args, "--exec", "6000"], check=True)
         for bank in sorted((rdir / "storage").glob("R*.BIN")):
             shutil.copy(bank, out / bank.name)
     return neo

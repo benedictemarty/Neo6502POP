@@ -101,8 +101,8 @@ def test_neo_package_runs_in_emulator(tmp_path):
     (run / "storage").mkdir(parents=True)
     for f in out.iterdir():
         shutil.copy(f, run / "storage" / f.name)
-    shutil.copy(out / "BLITBENCH.NEO", run / "BLITBENCH.NEO")
-    subprocess.run([str(NEO), "BLITBENCH.NEO"], cwd=run, timeout=600,
+    shutil.copy(out / "BLITBNCH.NEO", run / "BLITBNCH.NEO")
+    subprocess.run([str(NEO), "BLITBNCH.NEO"], cwd=run, timeout=600,
                    env={**__import__("os").environ, "NEO_NO_HOST_INPUT": "1"},
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     mem = (run / "memory.dump").read_bytes()

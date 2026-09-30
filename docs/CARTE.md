@@ -10,16 +10,30 @@ Copier **tout** le contenu de `build/carte/` à la racine de la clé :
 
 | Fichier | Rôle |
 |---|---|
-| `BLITBENCH.NEO`, `BANK00-02.BIN` | prototype de rendu et mesures du blitter (lancement manuel) |
+| `BLITBNCH.NEO`, `BANK00-02.BIN` | prototype de rendu et mesures du blitter |
+| `S0105.NEO`, `S0402.NEO` | rendu de salle (niveau 1 salle 5, niveau 4 salle 2) avec le code d'origine |
 | `CHARGEUR.NEO` | chargeur résident piloté par la sonde SWD |
 | `RDUN*.BIN`, `RPAL*.BIN` | images du décor du donjon et du palais, pour le rendu de salle |
 
 Au premier lancement d'un programme, ses banques sont écrites en flash, ce qui fige l'affichage environ 150 ms par banque. Aux lancements suivants, une banque identique n'est pas réécrite (somme 1,26), pour ménager la flash.
 
 ## 2. Lancement manuel (sans sonde)
-Depuis NeoDOS, lancer `BLITBENCH.NEO`, puis relever à l'écran les lignes `US`, `BULK` et `M00` à `M02`.
+Depuis NeoDOS (`CD \POP`), lancer `BLITBNCH`, puis relever à l'écran les lignes `US`, `BULK` et `M00` à `M02`.
 
-## 3. Pilotage par sonde SWD
+## 3. Pilotage par sonde SWD (méthode NeoDOS, recommandée)
+Même méthode que `firmware/scripts/neotests.py` de Trinity (T-98) :
+```bash
+python3 tools/carte.py --carte-attribuee firmware          # l'ELF est-il le firmware de la carte ? (lecture seule)
+python3 tools/carte.py --carte-attribuee deposer           # build/carte -> \POP sur la clé, relu à l'identique
+python3 tools/carte.py --carte-attribuee lancer BLITBNCH   # tape CD \POP puis le nom, relit le journal
+python3 tools/carte.py --carte-attribuee salle 1 5         # lance S0105, relit listes et écran en RAM, compare
+```
+- Toute commande commence par vérifier que l'ELF est le firmware de la carte : bannière et 256 octets de code comparés dans la flash. En cas d'écart, rien n'est écrit.
+- Frappe : file de touches du firmware (`_ZL5queue` de 65 octets, `_ZL9queueTail`), 40 ms par touche, cœur 0 seulement.
+- Dépôt : protocole `diagUp*` (T-98). **Il écrit sur la clé USB partagée** : il faut l'autorisation explicite de bmarty.
+- Vérifié le 2026-09-30 : le firmware de la carte est **Trinity v0.16.62**, identique à l'ELF. La frappe de `DIR` fonctionne. NeoDOS affiche en mode 2, sur la page 1.
+
+## 4. Pilotage par sonde SWD (méthode du chargeur, de réserve)
 1. Depuis NeoDOS, lancer **une fois** `CHARGEUR.NEO`. L'écran ne change pas : le chargeur attend en boucle.
 2. Depuis le PC, une fois la carte attribuée par bmarty :
 ```bash

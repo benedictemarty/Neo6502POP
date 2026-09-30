@@ -22,5 +22,5 @@
 - À améliorer : l'émulateur ne donne aucune mesure de temps. Il faut un passage sur la carte avant de choisir le mode d'affichage.
 
 ## Suite
-1. Lancer `BLITBENCH.NEO` sur la carte, relever les lignes `US`, `BULK` et `M00`-`M02`, et les transmettre à l'étude T-90.
+1. Lancer `BLITBNCH.NEO` sur la carte, relever les lignes `US`, `BULK` et `M00`-`M02`, et les transmettre à l'étude T-90.
 2. US-008 (modes d'opacité), puis US-030 (salle statique).

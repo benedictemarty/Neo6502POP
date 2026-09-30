@@ -8,7 +8,7 @@
 | Story | Pts | Résultat |
 |---|---|---|
 | US-008 : modes d'opacité | 3 | ✅ ADR-003, `tools/popdata/opacity.py`, variantes en flash (v0.5.0) |
-| US-006 : mesures sur carte | — | ⏳ `BLITBENCH.NEO` à lancer sur la carte |
+| US-006 : mesures sur carte | — | ✅ 112 µs par blit, rendu exact sur la carte (v0.8.0) |
 | US-050 : pilotage par sonde SWD | 5 | ✅ Chargeur + `tools/carte.py`, validés dans l'émulateur et avec un OpenOCD simulé (v0.7.0) |
 | US-030 : salle statique du niveau 1 | 5 | ✅ Référence Python (360 salles), puis code d'origine sur Neo6502 : listes identiques, écran exact au pixel près (v0.6.0) |
 
@@ -28,3 +28,14 @@
 - Les sessions bbc et telestrat ont expliqué leur usage de la sonde (Debugprobe, OpenOCD de développement, lectures et écritures mémoire sans arrêt de cœur). Aucune ne lance de programme 6502 par SWD : d'où le **chargeur résident** à boîte aux lettres.
 - La signature `POPL` vérifie en même temps que le chargeur tourne et que l'ELF de Trinity correspond au firmware flashé.
 - Rien n'a été fait sur la carte (partagée) : le premier essai attend son attribution par bmarty.
+
+## Revue (essais sur la carte, 2026-09-30)
+- Pilotage par sonde selon la méthode de Trinity (`neotests.py`, T-98) :
+  1. vérification que l'ELF est le firmware de la carte (v0.16.62) ;
+  2. dépôt de 12 fichiers dans `\POP`, relus à l'identique ;
+  3. frappe au clavier par la file du firmware ;
+  4. relecture du journal et de l'écran en RAM.
+- **BLITBENCH** : rendu exact, blit de 112 µs, ≈ 120 µs par blit en série.
+- **Rendu de salle avec le code d'origine** (niveau 1 salle 5, niveau 4 salle 2) : listes identiques, 0 pixel d'écart.
+- L'écriture sur la clé partagée a d'abord été bloquée par le contrôle de permissions, puis explicitement autorisée par bmarty.
+- Le chargeur résident (`CHARGEUR.NEO`) devient une méthode de réserve : la méthode NeoDOS suffit.

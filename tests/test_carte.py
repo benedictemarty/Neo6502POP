@@ -133,7 +133,8 @@ def test_never_halts_or_resets(tmp_path):
     make(board).run([(0x0800, prog)], 0x0800, poll=0)
     flat = " ".join(c for call in board.calls for c in call)
     assert not re.search(r"\b(halt|reset|program)\b", flat)
-    assert all(call[0].startswith("adapter speed") and call[-1] == "shutdown" for call in board.calls)
+    assert all(call[0] == "set USE_CORE 0" and call[1].startswith("adapter speed")
+               and call[-1] == "shutdown" for call in board.calls)
 
 
 def test_forbidden_command_rejected():
@@ -166,3 +167,28 @@ def test_room_comparison_counts_pixels():
 def test_cli_refuses_without_attribution(capsys):
     assert carte.main(["verifier"]) == 3
     assert "partagée" in capsys.readouterr().err
+
+
+def test_script_rejects_forbidden_words():
+    with pytest.raises(carte.CarteError, match="interdite"):
+        make(FakeBoard()).script("reset run")
+
+
+def test_typing_tcl_uses_keyboard_queue():
+    c = carte.Carte("openocd", "firmware.elf", runner=FakeBoard(),
+                    sym={"cpuMemory": (CPU, 0x10000), "graphicsMemory": (VRAM, 76800),
+                         "_ZL5queue#41": (0x20009CB8, 0x41), "_ZL9queueTail": (0x20039DBD, 1)})
+    tcl = c._typing_tcl("DIR")
+    assert "touche 68" in tcl and "touche 73" in tcl and tcl.rstrip().endswith("touche 13")
+    assert "& 63" in tcl
+
+
+def test_room_neo_names_are_8_3():
+    import build_carte
+    for level_no, scrn in build_carte.ROOM_TESTS:
+        base = build_carte.room_neo(level_no, scrn)[:-4]
+        assert len(base) <= 8
+
+
+def test_cli_requires_attribution_for_deposit(capsys):
+    assert carte.main(["deposer"]) == 3

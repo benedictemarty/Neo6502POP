@@ -92,7 +92,7 @@ Programme : `src/spike/blitbench.asm`, lancé par `tools/run_neo.py` ; paquet po
 
 **Contrainte découverte** : avec une source 1 bit, le blitter traite la largeur par groupes de 8 pixels (`n = n / 8`, `blitter.cpp`). Il faut donc passer **largeur = stride × 8**. Les bits de remplissage valent 0 et restent transparents en `solidmasked`.
 
-**Non mesuré** : les durées valent 0 dans l'émulateur (5,42), et le timer ne voit pas le coût du blitter, qui est exécuté en C sur le PC. **Les mesures doivent être faites sur la carte** avec `BLITBENCH.NEO`, qui affiche :
+**Non mesuré** : les durées valent 0 dans l'émulateur (5,42), et le timer ne voit pas le coût du blitter, qui est exécuté en C sur le PC. **Les mesures doivent être faites sur la carte** avec `BLITBNCH.NEO`, qui affiche :
 - `US` : durée du blit le plus long, en µs ;
 - `BULK` : 250 blits, en centièmes de seconde ;
 - `Mm` : pour chaque mode, la durée de la copie de 8 Ko et les mesures du cœur 1.
@@ -115,3 +115,27 @@ Les modules d'origine traduits (GRAFIX, TABLES, FRAMEADV, GAMEBG, CTRLSUBS) sont
 **Corrigé dans Trinity 0.16.61** (ticket T-97, commit `36360de`) : le contrôle compte désormais les octets réellement lus et écrits, arrondis au-dessous (`largeur / 8` en 1 bit). Le contournement est **conservé** tant que la carte peut tourner avec un firmware antérieur à 0.16.61. Il ne coûte que quelques octets par banque, et on pourra le retirer quand la version minimale exigée sera 0.16.61.
 
 **Correction du mode STA** : le rectangle noir doit avoir la largeur **réelle** de l'image (7 × largeur Apple), sans l'arrondi à 8 pixels. Il est dessiné avec une source 1 octet par pixel (format 0), qui n'est pas arrondie. L'index des images passe à 8 octets par entrée pour stocker cette largeur réelle.
+
+## Mesures sur la carte (2026-09-30, Trinity v0.16.62)
+
+Méthode : `tools/carte.py`. On vérifie d'abord que l'ELF est bien le firmware de la carte, puis on dépose les fichiers dans `\POP` par la sonde (T-98), on lance le programme au clavier sous NeoDOS et on relit le journal dans `cpuMemory`.
+
+| Mesure | Valeur |
+|---|---|
+| Rendu des 6 images de test depuis la flash | identique à l'attendu (relecture 5,33) |
+| Blit le plus long (personnage, 5,42 P0=1) | **112 µs** |
+| 250 blits avec la boucle 6502 | 30 ms, soit **≈ 120 µs par blit** |
+| Copie 12,2 de 8 Ko, flash → VRAM | mode 0 : 2 717 µs ; mode 1 : 1 509 µs ; mode 2 : 1 491 µs |
+| Cœur 1 pendant la copie (P2, P3, P4) | mode 0 : 0, 0, 0 ; mode 1 : 0, 33, 0 ; mode 2 : 15 µs, 65, 1 ligne en retard |
+| Salle 5 du niveau 1 et salle 2 du niveau 4 avec le code d'origine | listes identiques, **0 pixel d'écart**, aucune erreur du blitter |
+
+**Conclusion.** La vitesse n'est pas un obstacle. Une salle complète demande 100 à 200 blits, soit environ 12 à 25 ms, et une trame de jeu dure environ 83 ms à 12 images/s.
+
+Le vrai critère est l'**absence de page cachée en mode 0** : sans elle, le dessin est visible pendant le balayage.
+- **Retenu pour la suite** : mode 0, en limitant le redessin aux zones qui changent. C'est ce que fait déjà le moteur d'origine avec `fast` et `peel`, et le dessin se cale sur le retour de trame.
+- **Cible préférée si Trinity réalise T-90** (blit 1 bit vers le mode 2 à deux pages) : le mode 2. Les mesures ont été transmises à Trinity pour son étude.
+
+## Consigne de bmarty (2026-09-30) : pas de mémoire flash
+Les images **ne doivent plus être écrites dans les banques de flash** : elles seront chargées **depuis la clé USB**. Voir l'ADR-004.
+
+Pour mémoire, les essais du 2026-09-30 ont écrit les banques de flash 0, 1 et 2 de la carte (journaux `B00 W`, `B01 W`, `B02 W`). Leur contenu antérieur, s'il servait à un autre projet, a été remplacé.
