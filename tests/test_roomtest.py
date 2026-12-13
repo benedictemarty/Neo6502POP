@@ -5,11 +5,13 @@ ses listes d'images doivent être identiques à celles du rendu de référence P
 et l'écran relu identique à l'écran attendu avec la sémantique de l'ADR-003.
 """
 import os
+import re
 import shutil
 import subprocess
 
 import pytest
 
+import hal_build
 import play as play_tool
 import roomtest_build
 import roomtest_run
@@ -250,3 +252,23 @@ def test_play_package_loops_until_closed(tmp_path):
         subprocess.run([str(NEO), neo_file.name], cwd=tmp_path, env=env, timeout=8,
                        capture_output=True)
     assert (tmp_path / "storage/KIDGFX.BIN").is_file()
+
+
+# s'approcher d'un rebord, puis s'y agripper et monter (vers la droite, puis vers la gauche)
+CLIMBS = {"right": [RIGHT] + [0] * 20 + [UP] * 40,
+          "left": [RIGHT] * 13 + [0] * 15 + [LEFT] * 9 + [0] * 20 + [UP] * 40}
+
+
+@needs_neo
+@pytest.mark.parametrize("side", sorted(CLIMBS))
+def test_climb_leaves_hal_intact_and_reports_no_error(tmp_path_factory, side):
+    res, frames = play(tmp_path_factory, "climb_" + side, CLIMBS[side])
+    out = res["out"]
+    assert frames[-1][1] < frames[-41][1], res["journal"]              # monté d'un étage (40 trames « haut »)
+    assert all(f[4:] == [0, 0] for f in frames), res["journal"]
+    # les index d'images, en fin de HAL, ne doivent pas être écrasés (journal, enregistrements)
+    sym = (out / "hal/hal.sym").read_text()
+    start, end = (int(re.search(rf"^{n}\s*=\s*\$(\w+)", sym, re.M)[1], 16) for n in ("idx_0", "hal_end"))
+    mem = (out / "memory.dump").read_bytes()
+    binary = (out / "hal/hal.bin").read_bytes()
+    assert mem[start:end] == binary[start - hal_build.HAL_ADDR:end - hal_build.HAL_ADDR]

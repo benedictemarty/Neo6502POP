@@ -13,7 +13,7 @@
 ; les trames suivantes avec les commandes du joueur (ctrlplayer d'origine) :
 ;   PLAY=0 : FRAMES-1 trames, commandes prises dans « inputs » (inputs.inc) ;
 ;   PLAY=1 : boucle sans fin à 12 images/s, clavier ou manette (7,1).
-; Journal en JOURNAL ($2000 ; $8A00 en mode KID car TOPCTRL occupe $2000), fin en $1FFE.
+; Journal en JOURNAL ($2000 ; $A800 en mode KID car TOPCTRL occupe $2000), fin en $1FFE.
 ; Données générées : roomdata.inc, inputs.inc.
 
 NEO = 0

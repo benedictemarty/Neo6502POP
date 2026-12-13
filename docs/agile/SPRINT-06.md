@@ -31,3 +31,9 @@
 - Chargés à leurs adresses d'origine : TOPCTRL, FRAMEDEF, SEQTABLE, CTRL, COLL, AUTO, SPECIALK, SUBS, MOVER. MISC est remplacé par des `rts` : il chevauche le noyau.
 - Défaut trouvé à l'œil : le sens du mode masque diffère entre la liste mid (`LayMask`) et la liste fore (`FASTMASK`). Corrigé dans la HAL et dans la référence, et documenté dans l'ADR-003.
 - Rétrospective : une référence écrite par moi-même peut partager mes erreurs d'interprétation. Le contrôle visuel reste indispensable, et la référence doit s'appuyer sur le code d'origine commenté.
+
+## Revue (défaut à l'escalade, v0.13.2, 2026-12-13)
+- Signalé au premier essai avec de vraies touches, dans l'émulateur : le prince disparaît en grimpant.
+- Cause : journal et enregistrements écrits par-dessus les index d'images de la HAL.
+- Rétrospective : les tests ne grimpaient jamais, et la limite `HAL_LIMIT` ne connaissait pas le journal. Un test d'escalade vérifie désormais les index en mémoire.
+- À vérifier contre le jeu d'origine : le prince est presque entièrement masqué par le pilier pendant la première partie de la montée.

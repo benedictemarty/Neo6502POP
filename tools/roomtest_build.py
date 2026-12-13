@@ -36,12 +36,12 @@ KID_MODULES = {"TOPCTRL": 0x2000, "FRAMEDEF": 0x2800, "SEQTABLE": 0x3000, "CTRL"
 MISC_ADDR, MISC_ENTRIES = 0xF900, 19
 # modules non chargés mais appelés : table de sauts remplacée par des rts
 STUBS = {"SOUND": (0xEA00, 4), "MASTER": (0xF880, 14), "MISC": (MISC_ADDR, MISC_ENTRIES)}
-JOURNAL, JOURNAL_KID = 0x2000, 0x8A00     # TOPCTRL occupe $2000 en mode KID
+JOURNAL, JOURNAL_KID = 0x2000, 0xA800     # TOPCTRL occupe $2000 en mode KID
 PACKED, PACKED_KID = 0x9000, 0xC100       # écran relu, écrit après la dernière trame
 KID_TABLES = ["IMG.CHTAB1", "IMG.CHTAB2"]     # tables perso 0 et 1 (chtable1, chtable2)
 # 3e table (CHTAB3) : la mémoire graphique est pleine, elle est chargée en RAM
 KID_RAM_TABLE, KID_RAM_ADDR = "IMG.CHTAB3", 0x9000
-RECORDS = 0x8B00               # mode KID : 6 octets par trame (posn, y, x, salle, erreurs, non gérées)
+RECORDS = 0xA900               # mode KID : 6 octets par trame (posn, y, x, salle, erreurs, non gérées)
 KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "backtolife",
                "ChgKidStr", "origstrength", "gotsword", "zerored", "zeropeels",
                "startkid", "fast", "LoadKid", "SaveKid", "animchar", "gravity",
@@ -135,7 +135,7 @@ def expected_screen(lists, tables, char_tables=None, scr=None):
 
 def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redraw=False):
     kid = kid or play
-    if kid and not play and frames > 129:     # RECORDS ($8B00) s'arrête à LINEBUF ($8E00)
+    if kid and not play and frames > 129:     # RECORDS ($A900) s'arrête aux listes d'images ($AC00)
         raise ValueError("128 trames animées au plus")
     out.mkdir(parents=True, exist_ok=True)
     modules = dict(MODULES, **(KID_MODULES if kid else {}))
@@ -164,6 +164,8 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
                           max_banks=1, mirrors=False, eor=False)
         where.update({p.image.key: p for p in rs.placements})
         (out / "ramtable.bin").write_bytes(bytes(rs.banks[0]).rstrip(b"\0") + bytes(8))
+        if KID_RAM_ADDR + (out / "ramtable.bin").stat().st_size > JOURNAL_KID:
+            raise ValueError("la table en RAM recouvre le journal")
         ram = {4 + len(KID_TABLES): KID_RAM_ADDR}
 
     sym = {}

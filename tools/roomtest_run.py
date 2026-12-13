@@ -126,7 +126,7 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), 
     diff_neo = sum(a != b for ra, rb in zip(got_screen, exp["screen"]) for a, b in zip(ra, rb))
     diff_apple = sum(a != b for ra, rb in zip(got_screen, exp["apple"]) for a, b in zip(ra, rb))
     result = {
-        "journal": journal, **result_kid,
+        "journal": journal, "out": out, **result_kid,
         "lists_equal": ({} if kid else {k: got_lists[k] == exp[k] for k in ("back", "mid", "fore")}),
         "counts": {k: (len(got_lists[k]), len(exp[k])) for k in ("back", "mid", "fore")},
         "pixels_diff_neo": diff_neo,
