@@ -13,9 +13,9 @@
 ; hal_lasterr (motif, liste, entrée, image, opération de la dernière erreur).
 ;
 ; Trame : attente du retour de trame, restauration des fonds de la trame précédente
-; (peel), wipe, bg, mid (fond sauvegardé sous les entrées « layrsave »), fore.
-; Ne dessine pas encore : msg -> compté dans hal_unsup. La liste obj (personnages)
-; est transférée dans mid par FAST d'origine.
+; (peel), wipe, bg, mid (fond sauvegardé sous les entrées « layrsave »), fore, msg
+; (jauges de vie). hal_unsup reste à 0 : toutes les listes sont dessinées. La liste obj
+; (personnages) est transférée dans mid par FAST d'origine.
 ; Page zéro : $F0-$F7, uniquement pendant les appels (le code d'origine ne l'utilise
 ; pas entre deux appels de drawall pour ses propres données).
 
@@ -64,10 +64,7 @@ hal_init:
 ; ------------------------------------------------------------------
 hal_drawall:
         stz hal_unsup
-        lda POP_msgX                  ; liste pas encore gérée
-        beq +
-        inc hal_unsup
-+       jsr wait_frame
+        jsr wait_frame
         lda POP_genCLS
         beq +
         stz peel_n                    ; écran effacé : les fonds sauvegardés sont périmés
@@ -84,6 +81,8 @@ hal_drawall:
         lda #1
         jsr draw_list
         lda #2
+        jsr draw_list
+        lda #3                        ; DRAWMSG d'origine, en dernier
         jmp draw_list
 
 ; wait_frame : attend le changement du compteur de trames (5,37)
@@ -295,16 +294,19 @@ clear_area:
         jmp blit_ones
 
 ; ------------------------------------------------------------------
-; draw_list : A = 0 bg, 1 mid, 2 fore
+; draw_list : A = 0 bg, 1 mid, 2 fore, 3 msg
 draw_list:
         sta list
         ldx #1
 dl_loop:
         stx entry
         lda list
-        beq dl_bg
-        cmp #1
+        bne +
+        jmp dl_bg
++       cmp #1
         beq dl_mid
+        cmp #3
+        beq dl_msg
         cpx POP_fgX
         beq +
         bcc +
@@ -335,6 +337,23 @@ dl_mid:
         lda POP_midOP,x
         sta eop
         jsr load_mid
+        bra dl_draw
+dl_msg:
+        cpx POP_msgX
+        beq +
+        bcc +
+        jmp dl_done
++       jsr full_window               ; images du décor, avec décalage en pixels
+        lda POP_msgX,x
+        sta ex
+        lda POP_msgOFF,x
+        sta eoff
+        lda POP_msgY,x
+        sta ey
+        lda POP_msgIMG,x
+        sta eimg
+        lda POP_msgOP,x
+        sta eop
         bra dl_draw
 dl_bg:
         cpx POP_bgX

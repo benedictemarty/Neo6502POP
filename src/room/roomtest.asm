@@ -141,8 +141,16 @@ kid_skip:
         jsr POP_zeropeels
         jsr POP_zerored
         jsr POP_drawall
+        jsr POP_markmeters    ; drawbg : jauges à dessiner sur le nouveau décor
 do_fast:
-        jsr POP_ZEROLSTS
+        lda POP_KidStrength   ; un seul point de vie : la jauge clignote. L'original le
+        cmp #1                ; doit à ses deux pages écran ; on alterne PAGE ici
+        bne +
+        lda POP_PAGE
+        eor #$20
+        sta POP_PAGE
+        jsr POP_markkidmeter
++       jsr POP_ZEROLSTS
         lda POP_VisScrn
         sta POP_SCRNUM
         jsr POP_addchars
@@ -199,6 +207,7 @@ frame_done:
         jsr POP_zeropeels
         jsr POP_zerored
         jsr POP_drawall
+        jsr POP_markmeters
         jsr POP_ZEROLSTS
         lda POP_VisScrn
         sta POP_SCRNUM
@@ -274,75 +283,6 @@ frame_done:
         jmp $FFFF
 .endif
         rts
-
-; ------------------------------------------------------------------
-; level_start : début du niveau (premier lancement et redémarrage après la mort)
-.if KID
-level_start:
-        ; ---- prince : sous-ensemble de RESTART (TOPCTRL.S:256) sans matériel Apple
-        lda #LEVELNO
-        sta POP_level
-        lda #BGSET
-        sta POP_BGset1
-        stz POP_timebomb      ; decodeim fait « ora timebomb »
-        lda #86               ; pas d'adversaire
-        sta POP_ShadFace
-        stz POP_nummob
-        stz POP_createshad
-        stz POP_mergetimer
-        stz POP_backtolife
-        stz POP_ChgKidStr
-        stz POP_gotsword
-        ; variables remises à zéro par RESTART, et commandes au repos
-        stz POP_numtrans
-        stz POP_exitopen
-        stz POP_lightning
-        stz POP_EnemyAlert
-        stz POP_stunned
-        stz POP_heroic
-        stz POP_OppStrength
-        stz POP_msgtimer
-        stz POP_message
-        stz POP_vibes
-        stz POP_CUTTIMER
-        stz POP_cutplan
-        stz POP_joyon         ; clavier
-        stz POP_ManCtrl
-        stz POP_kbdX
-        stz POP_kbdY
-        stz POP_BTN0
-        stz POP_BTN1
-        ldx #4
--       stz POP_clrSEL,x
-        dex
-        bpl -
-        stz POP_SongCue
-        lda #$ff              ; initgame : pas de limite de temps
-        sta POP_MinLeft
-        sta POP_SecLeft
-        lda #3                ; initmaxstr
-        sta POP_origstrength
-        jsr POP_startkid
-        lda POP_KidScrn       ; FirstFrame : cutscrn <- KidScrn
-        sta POP_VisScrn
-        sta POP_SCRNUM
-        sta POP_cutscrn
-        jsr POP_GETSCRNS
-        ; DoSure : décor
-        jsr POP_ZEROLSTS
-        jsr POP_SURE
-        jsr POP_zeropeels
-        jsr POP_zerored
-        jsr POP_drawall
-        ; DoFast : personnages
-        jsr POP_ZEROLSTS
-        lda POP_VisScrn
-        sta POP_SCRNUM
-        jsr POP_addchars
-        jsr POP_fast
-        jsr POP_drawall
-        rts
-.endif
 
 ; ------------------------------------------------------------------
 ; read_input : manette (bits 0 gauche, 1 droite, 2 haut, 3 bas, 4-7 boutons)
@@ -547,17 +487,85 @@ lasttick .byte 0
 buttons  .byte 0
 savesp   .byte 0
         .include "inputs.inc"
-        .cerror * > HAL_INIT, "banc de test trop grand"
 py       .byte 0
 acc      .byte 0
 addr     .fill 3, 0
+        .cerror * > HAL_INIT, "banc de test trop grand"
 
 ; ------------------------------------------------------------------
-; Redémarrage et invite, chargés en $F980 (après le MISC réduit, sous le noyau) :
+; Début de niveau, redémarrage et invite, chargés en $F9C0 (après le MISC réduit, sous le noyau) :
 ; assemblés à la suite du banc de test, puis séparés par tools/roomtest_run.py.
 extra_start
 .if KID
-        .logical $F980
+        .logical $F9C0
+; ------------------------------------------------------------------
+; level_start : début du niveau (premier lancement et redémarrage après la mort)
+level_start:
+        ; ---- prince : sous-ensemble de RESTART (TOPCTRL.S:256) sans matériel Apple
+        lda #LEVELNO
+        sta POP_level
+        lda #BGSET
+        sta POP_BGset1
+        stz POP_timebomb      ; decodeim fait « ora timebomb »
+        lda #86               ; pas d'adversaire
+        sta POP_ShadFace
+        stz POP_nummob
+        stz POP_createshad
+        stz POP_mergetimer
+        stz POP_backtolife
+        stz POP_ChgKidStr
+        stz POP_gotsword
+        ; variables remises à zéro par RESTART, et commandes au repos
+        stz POP_numtrans
+        stz POP_exitopen
+        stz POP_lightning
+        stz POP_EnemyAlert
+        stz POP_stunned
+        stz POP_heroic
+        stz POP_OppStrength
+        stz POP_msgtimer
+        stz POP_message
+        stz POP_vibes
+        stz POP_CUTTIMER
+        stz POP_cutplan
+        stz POP_joyon         ; clavier
+        stz POP_ManCtrl
+        stz POP_kbdX
+        stz POP_kbdY
+        stz POP_BTN0
+        stz POP_BTN1
+        ldx #4
+-       stz POP_clrSEL,x
+        dex
+        bpl -
+        stz POP_SongCue
+        lda #$ff              ; initgame : pas de limite de temps
+        sta POP_MinLeft
+        sta POP_SecLeft
+        lda #KIDSTR           ; initmaxstr : 3 points de vie (autre valeur : tests)
+        sta POP_origstrength
+        jsr POP_startkid
+        lda POP_KidScrn       ; FirstFrame : cutscrn <- KidScrn
+        sta POP_VisScrn
+        sta POP_SCRNUM
+        sta POP_cutscrn
+        jsr POP_GETSCRNS
+        ; DoSure : décor
+        jsr POP_ZEROLSTS
+        jsr POP_SURE
+        jsr POP_zeropeels
+        jsr POP_zerored
+        jsr POP_drawall
+        jsr POP_markmeters    ; comme drawbg : les jauges de vie
+        ; DoFast : personnages
+        jsr POP_ZEROLSTS
+        lda POP_VisScrn
+        sta POP_SCRNUM
+        jsr POP_addchars
+        jsr POP_fast
+        jsr POP_drawall
+        rts
+
 ; ------------------------------------------------------------------
 ; restart : remplace RESTART d'origine (ctrlplayer y saute quand le prince est mort et
 ; qu'un bouton est enfoncé). Recharge le niveau depuis la clé, comme l'original depuis
@@ -622,6 +630,6 @@ dp_done:
 level_name  .ptext LEVELFILE                  ; chaînes préfixées par leur longueur
 prompt      .ptext "Press button to continue"
 .endif
-        .cerror * > $FC00, "redémarrage trop grand"
+        .cerror * > $FC00, "bloc haut trop grand"
         .here
 .endif

@@ -43,3 +43,9 @@
 - Découverte : le prince ne pouvait pas mourir, `DECSTR` faisant partie du module MISC non chargé.
 - Rétrospective : `$5E00` semblait libre et ne l'était pas ; un test de l'invite trop faible laissait passer une chaîne vide. Les zones de code sont désormais comparées en mémoire après exécution.
 - Non vérifié : mort sur les pics, touches réelles, carte.
+
+## Revue (US-043 : jauge de vie, v0.15.0, 2026-12-13)
+- La HAL dessine la liste `msg` ; `DRAWKIDMETER` d'origine est utilisé tel quel.
+- Tests : 3 points au départ, 2 après une chute moyenne, 0 à la mort, 3 après redémarrage, clignotement à 1 point ; écran comparé à une référence Python de la jauge.
+- Défaut trouvé et corrigé : le banc de test pouvait dépasser `$6400` et écraser l'entrée de la HAL sans que la construction échoue (garde-fou placé avant les dernières variables). `level_start` déplacé en `$F9C0`.
+- Non vérifié : la carte réelle.

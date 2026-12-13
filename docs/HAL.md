@@ -15,7 +15,7 @@ La HAL remplace les routines Apple II qui touchent au matériel, **sans modifier
 | `HAL+0` | `hal_init` | Passe en mode 0 et charge le fichier d'images de la clé dans la mémoire graphique (3,2 vers `$FFFF`, ADR-004). Renvoie l'erreur dans A. |
 | `HAL+3` | `hal_drawall` | Remplace DRAWALL : attend le retour de trame ; si `genCLS`, efface la zone de jeu, sinon restaure les fonds de la trame précédente ; puis dessine les listes wipe, bg, mid et fore. |
 
-Variables : `hal_errors` (nombre d'erreurs), `hal_unsup` (non nul si une liste non gérée n'est pas vide), `hal_lasterr` (motif, liste, entrée, image et opération de la dernière erreur).
+Variables : `hal_errors` (nombre d'erreurs), `hal_unsup` (toujours 0 depuis la v0.15.0 : toutes les listes sont dessinées), `hal_lasterr` (motif, liste, entrée, image et opération de la dernière erreur).
 
 ## Dessin
 - **Modes d'opacité** : suites de blits `solidmasked`, selon l'ADR-003.
@@ -57,8 +57,8 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | `$C100`-`$CFFF` | fonds sauvegardés sous le prince |
 | `$B700` | niveau (rechargé depuis `LEVEL1.BIN` à chaque redémarrage) |
 | `$EA00`, `$F880` | rts à la place des modules son et MASTER |
-| `$F900` | MISC réduit (`src/game/misc.asm`) : `DECSTR`, le reste en rts |
-| `$F980` | redémarrage et invite (fin de `roomtest.asm`) |
+| `$F900` | MISC réduit (`src/game/misc.asm`) : `DECSTR` et marquage des jauges, le reste en rts |
+| `$F9C0` | début de niveau, redémarrage et invite (fin de `roomtest.asm`) |
 
 ## Mort et redémarrage (US-042)
 - Les chutes et les pics appellent `DECSTR` (`misc.asm`), puis `chgmeters` d'origine met à jour la force ; `ctrlplayer` d'origine détecte la mort.
@@ -78,7 +78,7 @@ Limites : 8 rectangles et 4 Ko par trame (au-delà : motif `P` dans `hal_lasterr
 La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère dans la liste mid, dans l'ordre (`drawobjs`, tri par Y). La HAL dessine ensuite les entrées mid de type `$82` : table de personnage, masque, retournement selon le sens, découpe.
 
 ## Pas encore géré
-- Liste `msg` : sa présence est signalée par `hal_unsup`.
+- Liste `msg` : dessinée en dernier avec les images du décor et le décalage en pixels ; le bit 6 de l'opération (fond sauvegardé sous un message) n'est pas géré et serait signalé en erreur `O`.
 - Liste `wipe` : dessinée, mais aucun test ne la remplit encore.
 - Contours de l'ombre (XOR) calculés à la volée.
 - Couleurs : US-009.
@@ -96,3 +96,9 @@ La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère
 - `sure` d'origine suivi de `drawall` **par la table de sauts d'origine**, redirigée vers la HAL ;
 - une entrée retournée synthétique est ajoutée à la liste mid ;
 - listes identiques à la référence Python, écran exact au pixel près, et écart avec l'écran Apple limité aux liserés de l'ADR-003 (19 et 4 pixels).
+
+## Jauge de vie (US-043)
+- `DRAWKIDMETER` d'origine (GAMEBG) remplit la liste `msg` : images de BGTAB2 en `$88`-`$8C`, ligne 191.
+- Elle n'est appelée par `FAST` que si les blocs 20 à 22 sont marqués : `MarkKidMeter` (`misc.asm`), appelé par `checkmeters` quand la force change, et par le banc de test après chaque décor neuf, comme `drawbg`.
+- Dernier point de vie : l'original ne dessine le triangle que sur une de ses deux pages, d'où le clignotement. La HAL n'a qu'un écran : le banc de test alterne `PAGE` et marque la jauge à chaque trame.
+- Jauge de l'adversaire : pas encore (aucun garde).

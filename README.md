@@ -6,9 +6,9 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ## État
 
-Version `0.14.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502, puis chargées depuis la clé USB en mémoire graphique, **sans jamais écrire dans la flash** (ADR-004). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity. Les modes de dessin d'origine (AND, OR, STA, XOR, masque) sont traduits en suites d'appels au blitter (ADR-003). **Le code 6502 d'origine dessine une salle complète sur Neo6502, et y place le prince**, identique au pixel près au rendu attendu, **dans l'émulateur et sur la carte réelle** (monochrome pour l'instant). Les trames s'enchaînent : le prince tombe puis se réceptionne, avec restauration du fond (validé dans l'émulateur seulement).
+Version `0.15.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502, puis chargées depuis la clé USB en mémoire graphique, **sans jamais écrire dans la flash** (ADR-004). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity. Les modes de dessin d'origine (AND, OR, STA, XOR, masque) sont traduits en suites d'appels au blitter (ADR-003). **Le code 6502 d'origine dessine une salle complète sur Neo6502, et y place le prince**, identique au pixel près au rendu attendu, **dans l'émulateur et sur la carte réelle** (monochrome pour l'instant). Les trames s'enchaînent : le prince tombe puis se réceptionne, avec restauration du fond (validé dans l'émulateur seulement).
 
-**Jouer** (niveau 1, sans gardes, sons ni messages) : `python3 tools/play.py`. Flèches ou WASD pour courir, sauter et se baisser ; Z, X, C, V pour le bouton ; manette USB acceptée. Les chutes retirent de la vie ; à la mort, un appui sur le bouton recommence le niveau (la jauge de vie n'est pas encore affichée).
+**Jouer** (niveau 1, sans gardes, sons ni messages) : `python3 tools/play.py`. Flèches ou WASD pour courir, sauter et se baisser ; Z, X, C, V pour le bouton ; manette USB acceptée. La jauge de vie (trois triangles en bas à gauche) diminue à chaque chute ; le dernier point clignote ; à la mort, un appui sur le bouton recommence le niveau.
 
 ## Organisation du dépôt
 
@@ -24,7 +24,7 @@ Version `0.14.0` : le source d'origine est traduit automatiquement en 64tass (le
 | `docs/agile/` | Documents agiles : vision, backlog, sprints, définition de « terminé » |
 | `src/spike/` | Prototype de rendu `blitbench.asm` (US-006) |
 | `src/hal/` | Couche matérielle Neo6502 (`hal.asm`), qui remplace DRAWALL d'origine |
-| `src/game/` | Compléments du jeu : `misc.asm`, remplacement réduit du module MISC (perte de vie) |
+| `src/game/` | Compléments du jeu : `misc.asm`, remplacement réduit du module MISC (perte de vie, jauge) |
 | `src/carte/` | Chargeur résident piloté par sonde SWD, `chargeur.asm` |
 | `src/room/` | Rendu d'une salle avec le code d'origine, `roomtest.asm` (US-030) |
 | `tools/` | Outils : `carte.py` (pilotage de la carte par sonde SWD), `room2png.py` (rendu de référence des salles), `run_neo.py` (exécution dans l'émulateur), `build_carte.py` (paquet pour la clé USB), `merlin2tass.py` (Merlin → 64tass), `imgtab2neo.py` (images → banques Neo6502), `level2json.py` (niveaux → JSON), `imgtab2png.py` (images → PNG), paquet `popdata` |

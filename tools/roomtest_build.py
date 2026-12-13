@@ -37,9 +37,11 @@ KID_MODULES = {"TOPCTRL": 0x2000, "FRAMEDEF": 0x2800, "SEQTABLE": 0x3000, "CTRL"
 MISC_ADDR = 0xF900
 # modules non chargés mais appelés : table de sauts remplacée par des rts
 STUBS = {"SOUND": (0xEA00, 4), "MASTER": (0xF880, 14)}
-# MISC : table de sauts réduite, avec DECSTR (src/game/misc.asm)
+# MISC : table de sauts réduite, avec DECSTR et les jauges (src/game/misc.asm)
+MARKMETERS, MARKKIDMETER = MISC_ADDR + 4 * 3, MISC_ADDR + 10 * 3
 RESTART_VEC = 0x6003                      # « jmp restart » du banc de test
-MISC_SYMBOLS = ["CharID", "KidStrength", "OppStrength", "ChgKidStr", "ChgOppStr"]
+MISC_SYMBOLS = ["CharID", "KidStrength", "OppStrength", "ChgKidStr", "ChgOppStr",
+                "height", "markred", "markwipe"]
 JOURNAL, JOURNAL_KID = 0x2000, 0xA800     # TOPCTRL occupe $2000 en mode KID
 PACKED, PACKED_KID = 0x9000, 0xC100       # écran relu, écrit après la dernière trame
 KID_TABLES = ["IMG.CHTAB1", "IMG.CHTAB2"]     # tables perso 0 et 1 (chtable1, chtable2)
@@ -56,10 +58,10 @@ KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "ba
                "clrSEL", "ctrlplayer", "animmobs", "animtrans", "checkbarr", "collisions", "checkgate",
                "checkpress", "checkspikes", "checkimpale", "checkslice", "shakeloose", "cutcheck",
                "PrepCut", "chgmeters", "KidLife", "KidStrength", "ChgOppStr",
-               "SongCue", "MinLeft", "SecLeft"]
+               "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr"]
 LEVEL_ADDR = 0xB700
 HARNESS = 0x6000
-EXTRA_ADDR = 0xF980                       # mode KID : redémarrage et invite (après MISC)
+EXTRA_ADDR = 0xF9C0                       # mode KID : redémarrage et invite (après MISC)
 SCREEN_X0, SCREEN_Y0 = hal_build.SCREEN_X0, hal_build.SCREEN_Y0   # zone de jeu centrée
 # entrée retournée synthétique ajoutée à la liste mid (test du miroir à la volée) :
 # image 26 de BGTAB1 (pilier, asymétrique), STA + miroir, XCO 30, OFFSET 3, YCO 150
@@ -86,7 +88,32 @@ def initialised_level(level_no):
     return bytes(raw)
 
 
-def expected_screen(lists, tables, char_tables=None, scr=None):
+def meter_entries(strength, maximum, page=1):
+    """Jauge de vie du prince (GAMEBG.S, DRAWKIDMETER) -> entrées « msg » attendues.
+
+    Images de BGTAB2 : triangles pleins groupés par 1 à 3, le dernier toujours seul, puis
+    triangles vides jusqu'à MAXIMUM. Avec un seul point de vie, le triangle n'est dessiné
+    qu'une page sur deux (PAGE non nul) : il clignote."""
+    xs, offs = (0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12), (0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4)
+    entries, drawn = [], 0
+
+    def add(image, unit, op=room.STA):
+        entries.append(room.Entry(image, xs[unit], 191, op, offs[unit]))
+
+    while strength - drawn >= 2:
+        n = min(strength - drawn - 1, 3)
+        add((0x89, 0x8A, 0x8B)[n - 1], drawn)
+        drawn += n
+    if strength > drawn:                      # dernier point de vie
+        if strength >= 2 or page:
+            add(0x88, drawn)
+        drawn = strength
+    for unit in range(drawn, maximum):
+        add(0x8C, unit, room.AND)
+    return entries
+
+
+def expected_screen(lists, tables, char_tables=None, scr=None, msg=()):
     """Écran 280x192 (0/1) attendu avec la sémantique Neo6502 de l'ADR-003 et de la HAL.
 
     Entrées mid : attributs facultatifs typ, tab, window=(cu, cd, cl, cr) ; type 0 = fastlay
@@ -104,7 +131,8 @@ def expected_screen(lists, tables, char_tables=None, scr=None):
                 if bit and 0 <= sx < 280:
                     scr[y][sx] = value
 
-    for group, entries in (("back", lists.back), ("mid", lists.mid), ("fore", lists.fore)):
+    for group, entries in (("back", lists.back), ("mid", lists.mid), ("fore", lists.fore),
+                           ("msg", msg)):
         for e in entries:
             typ = getattr(e, "typ", 1 if group == "mid" else 0)
             if typ & 0x80:
@@ -115,7 +143,7 @@ def expected_screen(lists, tables, char_tables=None, scr=None):
             rows = neogfx.pixel_rows(img, mirrored=mirrored)
             top = e.y - img.height + 1
             xb = e.x - img.width if mirrored else e.x          # MLAY : XCO <- XCO - WIDTH
-            fast = group != "mid" or (typ & 0x7F) == 0
+            fast = group != "msg" and (group != "mid" or (typ & 0x7F) == 0)
             x = xb * 7 + (0 if fast else e.offset)
             cu, cd, cl, cr = (0, 192, 0, 40) if fast else getattr(e, "window", (0, 192, 0, 40))
             rows = [[b if cl * 7 <= x + i < cr * 7 else 0 for i, b in enumerate(r)] for r in rows]
@@ -151,7 +179,8 @@ def build_misc(out, symbols):
     return binary
 
 
-def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redraw=False):
+def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redraw=False,
+          strength=3):
     kid = kid or play
     if kid and not play and frames > 129:     # RECORDS ($A900) s'arrête aux listes d'images ($AC00)
         raise ValueError("128 trames animées au plus")
@@ -203,11 +232,12 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
              f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}", f"FRAMES = {frames}",
-             f"PLAY = {1 if play else 0}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
+             f"PLAY = {1 if play else 0}", f"KIDSTR = {strength}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
              f"PACKED = ${PACKED_KID if kid else PACKED:04x}", f"RECORDS = ${RECORDS:04x}",
              f"POP_addchars = ${mods['TOPCTRL'].symbols['addchars']:04x}" if kid else "POP_addchars = 0"]
     if kid:
         lines += [f"POP_{k} = ${sym[k]:04x}" for k in KID_SYMBOLS]
+        lines += [f"POP_markmeters = ${MARKMETERS:04x}", f"POP_markkidmeter = ${MARKKIDMETER:04x}"]
     for s_ in SYMBOLS:
         lines.append(f"POP_{s_} = ${sym[s_]:04x}")
     for r, mod in ROUTINES.items():

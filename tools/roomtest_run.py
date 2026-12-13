@@ -89,10 +89,11 @@ def package(out, level_no, scrn, name, emulator=True, **options):
     return neo_file
 
 
-def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), redraw=False):
+def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), redraw=False,
+        strength=3):
     out = Path(out)
     neo_file = package(out, level_no, scrn, "ROOMTEST.NEO", kid=kid, frames=frames,
-                       inputs=inputs, redraw=redraw)
+                       inputs=inputs, redraw=redraw, strength=strength)
     dump = out / "memory.dump"
     if dump.exists():
         dump.unlink()
@@ -128,7 +129,11 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), 
         tables = [imgtab.load(f"IMG.BGTAB1.{kind}"), imgtab.load(f"IMG.BGTAB2.{kind}")]
         chars = [imgtab.load(n) for n in roomtest_build.KID_TABLES + [roomtest_build.KID_RAM_TABLE]]
         fast = lists_from_mem(got_lists)
-        scr = roomtest_build.expected_screen(fast, tables, chars, scr=base)
+        inc = (out / "roomdata.inc").read_text()
+        var = {k: mem[int(re.search(rf"^POP_{k} = \$(\w+)", inc, re.M)[1], 16)]
+               for k in ("KidStrength", "MaxKidStr", "PAGE")}
+        meter = roomtest_build.meter_entries(var["KidStrength"], var["MaxKidStr"], var["PAGE"])
+        scr = roomtest_build.expected_screen(fast, tables, chars, scr=base, msg=meter)
         exp = dict(exp, screen=["".join(map(str, r)) for r in scr])
         result_kid = {"fast_lists": got_lists}
     else:

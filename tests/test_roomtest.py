@@ -350,3 +350,42 @@ def test_button_restarts_the_level(tmp_path_factory, dead, reborn):
     extra = (out / "extra.bin").read_bytes()                  # code de redémarrage intact
     addr = roomtest_build.EXTRA_ADDR
     assert reborn["mem"][addr:addr + len(extra)] == extra
+
+
+# ---------------------------------------------------------------------------
+# US-043 : jauge de vie du prince (bas gauche, un triangle tous les 8 pixels)
+# ---------------------------------------------------------------------------
+FULL_TRIANGLE = ["0101000", "0101010", "0101010", "0101000"]      # BGTAB2 $88, lignes 188-191
+
+
+def full_triangles(screen):
+    """Positions (0 = gauche) où un triangle plein est affiché."""
+    return [u for u in range(10)
+            if [screen[y][8 * u:8 * u + 7] for y in range(188, 192)] == FULL_TRIANGLE]
+
+
+@needs_neo
+def test_meter_shows_three_points_at_start(kid):
+    assert full_triangles(kid["screen"]) == [0, 1, 2]
+
+
+@needs_neo
+def test_meter_loses_a_point_after_medium_fall(tmp_path_factory):
+    res = fall(tmp_path_factory, "meter", MEDIUM_FALL, [0] * 40)
+    assert full_triangles(res["screen"]) == [0, 1]
+
+
+@needs_neo
+def test_meter_empty_at_death_and_full_after_restart(dead, reborn):
+    assert full_triangles(dead["screen"]) == []
+    assert full_triangles(reborn["screen"]) == [0, 1, 2]
+
+
+@needs_neo
+def test_last_point_flashes(tmp_path_factory):
+    shown = []
+    for frames in (6, 7, 8, 9):
+        res = roomtest_run.run(1, 1, tmp_path_factory.mktemp("flash"), NEO, kid=True,
+                               frames=frames, strength=1)
+        shown.append(full_triangles(res["screen"]))
+    assert shown in ([[0], [], [0], []], [[], [0], [], [0]])

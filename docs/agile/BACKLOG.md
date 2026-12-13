@@ -17,7 +17,8 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-050 | En tant que développeur, je veux lancer mes programmes sur la carte et en relire les résultats par sonde SWD (chargeur + `tools/carte.py`). | P1 | 5 | Terminé (sprint 5) : dépôt, lancement et relecture validés sur la carte |
 | US-060 | En tant que joueur, je veux que le jeu n'écrive jamais dans la flash de la carte : images chargées depuis la clé (ADR-004). | P1 | 3 | Terminé (sprint 5) pour les prototypes ; retournements et contours à la volée à faire (avec US-040) |
 | US-040 | En tant que développeur, je veux une vraie HAL `drawall` (remplace GRAFIX.DRAWALL dans le binaire du jeu) et la boucle SURE/FAST. | P1 | 8 | En cours (sprint 6) : HAL branchée, retournement à la volée, tables perso et découpes, **prince affiché par le code d'origine** ; enchaînement des trames et fond restauré (v0.12.0) ; commandes du joueur et changement de salle (v0.13.0) ; reste msg, contours XOR, essai sur la carte |
-| US-042 | En tant que joueur, je veux perdre de la vie, mourir et recommencer le niveau sans relancer le programme. | P1 | 3 | Terminé (sprint 6, v0.14.0) dans l'émulateur ; jauge de vie et messages en images à faire |
+| US-042 | En tant que joueur, je veux perdre de la vie, mourir et recommencer le niveau sans relancer le programme. | P1 | 3 | Terminé (sprint 6, v0.14.0) dans l'émulateur ; messages en images à faire |
+| US-043 | En tant que joueur, je veux voir ma jauge de vie. | P1 | 2 | Terminé (sprint 6, v0.15.0) dans l'émulateur ; monochrome (couleurs : US-009) |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |
