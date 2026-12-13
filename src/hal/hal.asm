@@ -12,8 +12,10 @@
 ; Variables publiques : hal_errors (compteur), hal_unsup (listes non gérées non vides),
 ; hal_lasterr (motif, liste, entrée, image, opération de la dernière erreur).
 ;
-; Ne dessine pas encore : wipe, peel, msg -> comptés dans hal_unsup. La liste obj
-; (personnages) est transférée dans mid par FAST d'origine.
+; Trame : attente du retour de trame, restauration des fonds de la trame précédente
+; (peel), wipe, bg, mid (fond sauvegardé sous les entrées « layrsave »), fore.
+; Ne dessine pas encore : msg -> compté dans hal_unsup. La liste obj (personnages)
+; est transférée dans mid par FAST d'origine.
 ; Page zéro : $F0-$F7, uniquement pendant les appels (le code d'origine ne l'utilise
 ; pas entre deux appels de drawall pour ses propres données).
 
@@ -22,6 +24,9 @@ API_FUNCTION   = $FF01
 API_ERROR      = $FF02
 P              = $FF04
 COLOR          = 15                   ; rendu monochrome (couleurs : US-009)
+PEELBUF        = $C000                ; fonds sauvegardés sous les personnages (4 Ko)
+PEELEND        = $D000
+PEELMAX        = 8                    ; nombre de rectangles sauvegardés par trame
 
 ptr     = $F0
 tptr    = $F2
@@ -37,6 +42,7 @@ dptr    = $F6
 
 ; ------------------------------------------------------------------
 hal_init:
+        stz peel_n
         lda #0                        ; mode 0
         sta P
         lda #9
@@ -58,19 +64,218 @@ hal_init:
 ; ------------------------------------------------------------------
 hal_drawall:
         stz hal_unsup
-        lda POP_wipeX                 ; listes pas encore gérées (obj passe par mid via fast)
-        ora POP_msgX
+        lda POP_msgX                  ; liste pas encore gérée
         beq +
         inc hal_unsup
-+       lda POP_genCLS
++       jsr wait_frame
+        lda POP_genCLS
         beq +
+        stz peel_n                    ; écran effacé : les fonds sauvegardés sont périmés
         jsr clear_area
-+       lda #0
+        bra ++
++       jsr restore_under
++       lda #<PEELBUF
+        sta peel_free
+        lda #>PEELBUF
+        sta peel_free+1
+        jsr draw_wipes
+        lda #0
         jsr draw_list
         lda #1
         jsr draw_list
         lda #2
         jmp draw_list
+
+; wait_frame : attend le changement du compteur de trames (5,37)
+wait_frame:
+        jsr frame_count
+        sta tmp
+-       jsr frame_count
+        cmp tmp
+        beq -
+        rts
+frame_count:
+        lda #37
+        ldx #5
+        jsr api
+        lda P
+        rts
+
+; draw_wipes : rectangles pleins de la liste wipe (DRAWWIPE / FASTBLACK d'origine)
+draw_wipes:
+        ldx #1
+wp_loop:
+        cpx POP_wipeX
+        beq +
+        bcs wp_done
++       stx entry
+        lda POP_wipeX,x               ; px = SX0 + x*7
+        sta left
+        stz left+1
+        lda POP_wipeW,x               ; largeur = octets*7
+        sta right
+        stz right+1
+        jsr times7
+        ldx #right-left
+        jsr times7x
+        clc
+        lda left
+        adc #SX0
+        sta px
+        lda left+1
+        adc #0
+        sta px+1
+        lda right
+        sta rwreal
+        lda right+1
+        sta rwreal+1
+        ldx entry
+        lda POP_wipeH,x
+        sta rows
+        lda POP_wipeY,x               ; haut = y - h + 1, coupé en 0
+        sec
+        sbc rows
+        bcs +
+        lda POP_wipeY,x
+        ina
+        sta rows
+        lda #$FF
++       ina
+        clc
+        adc #SY0
+        sta py
+        lda POP_wipeCOL,x             ; noir Apple $00/$80, sinon couleur
+        and #$7F
+        beq +
+        lda #COLOR
++       jsr blit_ones
+        ldx entry
+        inx
+        bne wp_loop
+wp_done:
+        rts
+
+; save_under : mémorise le fond du rectangle (px-1, py, rw+2, rows) dans PEELBUF
+save_under:
+        lda rows
+        bne +
+        rts
++       ldx peel_n
+        cpx #PEELMAX
+        bcc +
+        jmp su_full
++
+        lda rw
+        clc
+        adc #2
+        sta peel_w,x
+        lda rows
+        sta peel_h,x
+        lda peel_free
+        sta peel_lo,x
+        lda peel_free+1
+        sta peel_hi,x
+        ldy rows                      ; réserve w*h octets
+-       clc
+        lda peel_free
+        adc peel_w,x
+        sta peel_free
+        bcc +
+        inc peel_free+1
++       dey
+        bne -
+        lda peel_free+1
+        cmp #>PEELEND
+        bcc +
+        jmp su_full
++
+        lda px                        ; une colonne à gauche (halo du masque)
+        pha
+        lda px+1
+        pha
+        lda px
+        ora px+1
+        beq ++
+        lda px
+        bne +
+        dec px+1
++       dec px
++       jsr calc_vaddr
+        pla
+        sta px+1
+        pla
+        sta px
+        ldx peel_n
+        lda tgtrect
+        sta peel_v0,x
+        lda tgtrect+1
+        sta peel_v1,x
+        lda tgtrect+2
+        sta peel_v2,x
+        inc peel_n
+        jsr peel_rects
+        lda #<vramrect                ; VRAM -> RAM
+        ldx #>vramrect
+        ldy #<ramrect
+        sty P+3
+        ldy #>ramrect
+        sty P+4
+        jmp peel_blit
+su_full:
+        lda #'P'
+        jmp report
+
+; restore_under : repose les fonds sauvegardés, du dernier au premier
+restore_under:
+        lda peel_n
+        bne +
+        rts
++       dec peel_n
+        ldx peel_n
+        jsr peel_rects
+        lda #<vramrect                ; RAM -> VRAM
+        sta P+3
+        lda #>vramrect
+        sta P+4
+        lda #<ramrect
+        ldx #>ramrect
+        jsr peel_blit
+        bra restore_under
+
+; peel_rects : X = fond -> descripteurs vramrect (pas 320) et ramrect (pas w)
+peel_rects:
+        lda peel_v0,x
+        sta vramrect
+        lda peel_v1,x
+        sta vramrect+1
+        lda peel_v2,x
+        sta vramrect+2
+        lda peel_lo,x
+        sta ramrect
+        lda peel_hi,x
+        sta ramrect+1
+        lda peel_h,x
+        sta vramrect+9
+        sta ramrect+9
+        lda peel_w,x
+        sta vramrect+10
+        sta ramrect+10
+        sta ramrect+4
+        rts
+
+; peel_blit : A/X = source, P+3/P+4 = cible ; copie 12,3
+peel_blit:
+        sta P+1
+        stx P+2
+        stz P
+        lda #3
+        ldx #12
+        jsr api
+        lda API_ERROR
+        beq +
+        lda #'R'
+        jmp report
++       rts
 
 ; clear_area : zone de jeu 280x192 en noir (rectangle STA plein)
 clear_area:
@@ -353,6 +558,15 @@ skip_done:
         lda vtop
         adc #SY0
         sta py
+        lda list                      ; fond sauvegardé sous les entrées mid « layrsave »
+        cmp #1
+        bne +
+        lda etyp
+        and #$7F
+        cmp #2
+        bne +
+        jsr save_under
++
         lda eop
         cmp #1
         beq op_ora
@@ -758,6 +972,28 @@ blit_common:
         bne +
         rts
 +       sta srcrect+9
+        jsr calc_vaddr
+        lda #2                        ; solidmasked
+        sta P
+        lda #<srcrect
+        sta P+1
+        lda #>srcrect
+        sta P+2
+        lda #<tgtrect
+        sta P+3
+        lda #>tgtrect
+        sta P+4
+        lda #3
+        ldx #12
+        jsr api
+        lda API_ERROR
+        beq +
+        lda #'B'
+        jmp report
++       rts
+
+; calc_vaddr : tgtrect (24 bits, page $80) = py*320 + px
+calc_vaddr:
         lda py                        ; cible = py*320 + px
         sta tgtrect+1
         stz tgtrect
@@ -792,24 +1028,7 @@ blit_common:
         lda tgtrect+2
         adc #$80
         sta tgtrect+2
-        lda #2                        ; solidmasked
-        sta P
-        lda #<srcrect
-        sta P+1
-        lda #>srcrect
-        sta P+2
-        lda #<tgtrect
-        sta P+3
-        lda #>tgtrect
-        sta P+4
-        lda #3
-        ldx #12
-        jsr api
-        lda API_ERROR
-        beq +
-        lda #'B'
-        jmp report
-+       rts
+        rts
 
 ; report : A = motif -> hal_lasterr, hal_errors++
 report:
@@ -879,6 +1098,19 @@ rowbuf   .fill 8, 0
 
 srcrect  .byte 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0
 tgtrect  .byte 0, 0, $80, 0, <320, >320, 0, 0, 0, 0, 0, 0
+peel_n     .byte 0
+peel_free  .word 0
+peel_w     .fill PEELMAX, 0
+peel_h     .fill PEELMAX, 0
+peel_lo    .fill PEELMAX, 0
+peel_hi    .fill PEELMAX, 0
+peel_v0    .fill PEELMAX, 0
+peel_v1    .fill PEELMAX, 0
+peel_v2    .fill PEELMAX, 0
+; descripteurs 12,3 : adresse, page, 0, pas, format 0 (octets), 0, 0, hauteur, largeur
+vramrect .byte 0, 0, $80, 0, <320, >320, 0, 0, 0, 0, 0, 0
+ramrect  .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+
 ones     .fill 280, $01           ; 1 octet par pixel, non nul (rectangles STA, effacement)
 
 revbits                           ; inversion des 8 bits d'un octet

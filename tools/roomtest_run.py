@@ -60,9 +60,9 @@ def read_screen(mem):
     return rows
 
 
-def run(level_no, scrn, out, neo, timeout=None, kid=False):
+def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1):
     out = Path(out)
-    blocks = roomtest_build.build(out, level_no, scrn, kid=kid)
+    blocks = roomtest_build.build(out, level_no, scrn, kid=kid, frames=frames)
     src = (ROOT / "src/room/roomtest.asm").read_text(encoding="utf-8").replace("NEO = 0", "NEO = 1", 1)
     (out / "roomtest.asm").write_text(src, encoding="utf-8")
     raw = out / "roomtest.bin"
@@ -130,12 +130,13 @@ def main(argv=None):
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "build/roomtest")
     ap.add_argument("--neo")
     ap.add_argument("--prince", action="store_true", help="affiche aussi le prince (startkid, fast)")
+    ap.add_argument("--frames", type=int, default=1, help="nombre de trames animées (avec --prince)")
     args = ap.parse_args(argv)
     neo = run_neo.neo_binary(args.neo)
     if neo is None:
         print("émulateur neo introuvable", file=sys.stderr)
         return 2
-    res = run(args.level, args.scrn, args.out, neo, kid=args.prince)
+    res = run(args.level, args.scrn, args.out, neo, kid=args.prince, frames=args.frames)
     print(res["journal"], end="")
     print("listes identiques :", res["lists_equal"], "comptes (6502, réf.) :", res["counts"])
     print("pixels différents : Neo attendu", res["pixels_diff_neo"],

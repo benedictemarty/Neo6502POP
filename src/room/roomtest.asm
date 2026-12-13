@@ -100,6 +100,46 @@ start:
         jsr hex8
         jsr cr
         jsr POP_drawall
+
+.if FRAMES > 1
+        ; ---- trames suivantes : DoKid sans les commandes du joueur, puis DoFast
+        lda #FRAMES-1
+        sta nframes
+anim_loop:
+        jsr POP_LoadKid
+        jsr POP_rereadblocks
+        jsr POP_animchar
+        jsr POP_gravity
+        jsr POP_addfall
+        jsr POP_setupchar
+        jsr POP_rereadblocks
+        jsr POP_getedges
+        jsr POP_checkfloor
+        jsr POP_SaveKid
+        jsr POP_ZEROLSTS
+        lda POP_VisScrn
+        sta POP_SCRNUM
+        jsr POP_addchars
+        jsr POP_fast
+        jsr POP_drawall
+        lda #'F'              ; F posn y x erreurs non_gérées
+        jsr wchar
+        lda #' '
+        jsr wchar
+        lda POP_CharPosn
+        jsr hex8sp
+        lda POP_CharY
+        jsr hex8sp
+        lda POP_CharX
+        jsr hex8sp
+        lda HAL_ERRORS
+        jsr hex8sp
+        lda HAL_UNSUP
+        jsr hex8
+        jsr cr
+        dec nframes
+        bne anim_loop
+.endif
 .else
         lda #SCRN
         sta POP_VisScrn
@@ -321,6 +361,7 @@ hex8sp:
 
 s_title .null "ROOMTEST 2"
 s_end   .null "FIN"
+nframes  .byte 0
 py       .byte 0
 acc      .byte 0
 addr     .fill 3, 0

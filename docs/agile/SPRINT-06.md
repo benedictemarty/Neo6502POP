@@ -9,6 +9,12 @@
 |---|---|---|
 | US-040 : HAL drawall et boucle SURE/FAST | 8 | ◐ `hal_drawall` branché par correction binaire de GRAFIX, retournement à la volée (v0.10.0) ; reste FAST, peel, obj, msg, contours XOR |
 
+## Revue (enchaînement des trames, v0.12.0, 2026-12-13)
+- `hal_drawall` restaure le fond sous le prince puis le redessine ; liste `wipe` ajoutée (non exercée par les tests).
+- Le code d'origine anime la chute puis la réception (trames 103 à 109) sur 24 images, écran exact au pixel près (émulateur).
+- Contrôle négatif : sans restauration, 707 pixels faux sur 6 images.
+- Reste : commandes du joueur (`ctrlplayer`), messages, contours XOR, essai sur la carte.
+
 ## Notes
 - Correction binaire vérifiée (`patches.py`) : on n'écrit que sur un `jmp` d'origine.
 - Retournement fidèle à `MLAY`. Une entrée synthétique est retournée par le 6502 et comparée au pixel près à la référence, qui gère désormais `MLAY`.

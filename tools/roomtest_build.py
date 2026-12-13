@@ -37,7 +37,9 @@ MISC_ADDR, MISC_ENTRIES = 0xF900, 19
 KID_TABLES = ["IMG.CHTAB1", "IMG.CHTAB2"]     # tables perso 0 et 1 (chtable1, chtable2)
 KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "backtolife",
                "ChgKidStr", "origstrength", "gotsword", "zerored", "zeropeels",
-               "startkid", "fast"]
+               "startkid", "fast", "LoadKid", "SaveKid", "animchar", "gravity",
+               "addfall", "setupchar", "rereadblocks", "getedges", "checkfloor",
+               "CharPosn", "CharY", "CharX"]
 LEVEL_ADDR = 0xB700
 HARNESS = 0x6000
 SCREEN_X0, SCREEN_Y0 = hal_build.SCREEN_X0, hal_build.SCREEN_Y0   # zone de jeu centrée
@@ -119,7 +121,7 @@ def expected_screen(lists, tables, char_tables=None, scr=None):
     return scr
 
 
-def build(out, level_no, scrn, kid=False):
+def build(out, level_no, scrn, kid=False, frames=1):
     out.mkdir(parents=True, exist_ok=True)
     modules = dict(MODULES, **(KID_MODULES if kid else {}))
     mods = {name: asmbin.load(name) for name in modules}
@@ -156,7 +158,7 @@ def build(out, level_no, scrn, kid=False):
              f"HAL_ERRORS = ${hal_sym['hal_errors']:04x}", f"HAL_UNSUP = ${hal_sym['hal_unsup']:04x}",
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
-             f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}",
+             f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}", f"FRAMES = {frames}",
              f"POP_addchars = ${mods['TOPCTRL'].symbols['addchars']:04x}" if kid else "POP_addchars = 0"]
     if kid:
         lines += [f"POP_{k} = ${sym[k]:04x}" for k in KID_SYMBOLS]

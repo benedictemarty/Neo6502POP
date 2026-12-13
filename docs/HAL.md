@@ -13,7 +13,7 @@ La HAL remplace les routines Apple II qui touchent au matériel, **sans modifier
 | Adresse | Routine | Rôle |
 |---|---|---|
 | `HAL+0` | `hal_init` | Passe en mode 0 et charge le fichier d'images de la clé dans la mémoire graphique (3,2 vers `$FFFF`, ADR-004). Renvoie l'erreur dans A. |
-| `HAL+3` | `hal_drawall` | Remplace DRAWALL : si `genCLS`, efface la zone de jeu, puis dessine les listes bg, mid et fore. |
+| `HAL+3` | `hal_drawall` | Remplace DRAWALL : attend le retour de trame ; si `genCLS`, efface la zone de jeu, sinon restaure les fonds de la trame précédente ; puis dessine les listes wipe, bg, mid et fore. |
 
 Variables : `hal_errors` (nombre d'erreurs), `hal_unsup` (non nul si une liste non gérée n'est pas vide), `hal_lasterr` (motif, liste, entrée, image et opération de la dernière erreur).
 
@@ -41,11 +41,21 @@ Variables : `hal_errors` (nombre d'erreurs), `hal_unsup` (non nul si une liste n
 - **Coupe** : en haut seulement, comme FASTLAY.
 - **Zone de jeu** : 280×192, en (20, 24) dans l'écran 320×240. Rendu monochrome (couleur 15) pour l'instant.
 
+## Trames et fond sous les personnages (peel)
+Le mode 0 n'a qu'une page : la restauration porte sur la trame **précédente** (et non deux trames avant, comme sur Apple II).
+
+1. `hal_drawall` attend le changement du compteur de trames (5,37).
+2. Les rectangles sauvegardés sont recopiés à l'écran (12,3), du dernier au premier. Si `genCLS`, ils sont abandonnés.
+3. Avant de dessiner une entrée mid `layrsave`, le rectangle (une colonne de plus de chaque côté, pour le halo du masque) est copié de l'écran vers `$C000-$CFFF`.
+
+Limites : 8 rectangles et 4 Ko par trame (au-delà : motif `P` dans `hal_lasterr`). La liste `peel` d'origine n'est pas utilisée. La durée du redessin par rapport au retour de trame (scintillement) n'est **pas mesurée** sur la carte.
+
 ## Personnages
 La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère dans la liste mid, dans l'ordre (`drawobjs`, tri par Y). La HAL dessine ensuite les entrées mid de type `$82` : table de personnage, masque, retournement selon le sens, découpe.
 
 ## Pas encore géré
-- Listes `wipe`, `peel` et `msg` : leur présence est signalée par `hal_unsup`.
+- Liste `msg` : sa présence est signalée par `hal_unsup`.
+- Liste `wipe` : dessinée, mais aucun test ne la remplit encore.
 - Contours de l'ombre (XOR) calculés à la volée.
 - Couleurs : US-009.
 - Carte mémoire définitive du jeu complet : US-024. Aujourd'hui, la HAL occupe `$6400-$7Fxx`, zone libre dans le banc de test.

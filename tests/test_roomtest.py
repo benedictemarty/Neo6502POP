@@ -127,3 +127,42 @@ def test_kid_screen_exact_and_visible(kid):
                 for a, b in zip(ra, rb))
     assert added == 0                                      # identique à l'attendu
     assert kid["pixels_diff_apple"] > 50                   # le prince s'ajoute au décor d'origine
+
+
+# ---------------------------------------------------------------------------
+# Animation : enchaînement de trames, fond restauré sous le prince (peel)
+# ---------------------------------------------------------------------------
+
+FRAMES = 6
+
+
+@pytest.fixture(scope="module")
+def anim(tmp_path_factory):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    return roomtest_run.run(1, 1, tmp_path_factory.mktemp("anim"), NEO, kid=True, frames=FRAMES)
+
+
+def frame_lines(journal):
+    """Lignes « F posn y x erreurs non_gérées » du journal."""
+    return [line.split()[1:] for line in journal.splitlines() if line.startswith("F ")]
+
+
+@needs_neo
+def test_anim_runs_all_frames_without_error(anim):
+    frames = frame_lines(anim["journal"])
+    assert len(frames) == FRAMES - 1, anim["journal"]
+    assert all(f[3:] == ["00", "00"] for f in frames), anim["journal"]
+    assert anim["journal"].rstrip().endswith("FIN")
+
+
+@needs_neo
+def test_anim_prince_moves(anim):
+    frames = frame_lines(anim["journal"])
+    assert len({tuple(f[:3]) for f in frames}) > 1, anim["journal"]
+
+
+@needs_neo
+def test_anim_leaves_no_trail(anim):
+    """Écran final = décor + listes de la dernière trame : rien ne reste des précédentes."""
+    assert anim["pixels_diff_neo"] == 0

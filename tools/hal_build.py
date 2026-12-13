@@ -15,7 +15,8 @@ HAL_LIMIT = 0x8E00             # début du tampon de relecture du banc de test (
 SCREEN_X0, SCREEN_Y0 = 20, 24
 HAL_SYMBOLS = ["genCLS", "bgX", "bgY", "bgIMG", "bgOP", "fgX", "fgY", "fgIMG", "fgOP",
                "midX", "midOFF", "midY", "midIMG", "midOP", "midTYP", "midTAB",
-               "midCU", "midCD", "midCL", "midCR", "wipeX", "objX", "msgX"]
+               "midCU", "midCD", "midCL", "midCR", "wipeX", "wipeY", "wipeH", "wipeW", "wipeCOL",
+               "objX", "msgX"]
 # répertoire des tables : emplacement -> (table d'images, variante)
 #   0-3 : décor, table 1/2 x normal/inversé (bit 7 de l'image, mode AND)
 #   4-10 : tables des personnages 0-6 (chtable1..7, midTAB)
