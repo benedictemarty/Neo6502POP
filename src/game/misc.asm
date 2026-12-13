@@ -5,17 +5,24 @@
 ; lequel ni les chutes ni les pics ne retirent de vie, et les trois routines qui marquent
 ; les jauges de vie à redessiner. DECSTR, killkid et killopp suivent MISC.S (lignes
 ; 691-735) ; MarkMeters, MarkKidMeter et MarkOppMeter, les lignes 225-250 ; potioneffect
-; (lignes 257-280) est réduit à l'épée : les potions ne sont pas encore gérées.
+; (lignes 257-280) est réduit à l'épée : les potions ne sont pas encore gérées. Les routines
+; de combat (VanishChar, firstguard, stabchar, unholy, checkalert) sont celles du MISC
+; traduit, assemblées à part en $EA10 (tools/roomtest_build.py, build_combat).
 
         .include "miscdata.inc"       ; symboles d'origine (générés)
 
 ENTRIES = 19
 ; rangs dans la table de sauts
+VANISH  = 0
+GUARD1  = 3
 MARKALL = 4
 POTION  = 5
 MARKKID = 10
+STAB    = 7
+UNHOLY  = 8
 MARKOPP = 11
 SLOT    = 13                          ; DECSTR
+ALERT   = 16
 
         * = $F900
 
@@ -24,6 +31,16 @@ SLOT    = 13                          ; DECSTR
         jmp decstr
         .elsif i == MARKALL
         jmp markmeters
+        .elsif i == VANISH
+        jmp CMB_VANISHCHAR
+        .elsif i == GUARD1
+        jmp CMB_FIRSTGUARD
+        .elsif i == STAB
+        jmp CMB_STABCHAR
+        .elsif i == UNHOLY
+        jmp CMB_UNHOLY
+        .elsif i == ALERT
+        jmp CMB_CHECKALERT
         .elsif i == POTION
         jmp potioneffect
         .elsif i == MARKKID

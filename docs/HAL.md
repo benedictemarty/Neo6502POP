@@ -49,16 +49,24 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | Zone | Contenu |
 |---|---|
 | `$6000` | banc de test et boucle de jeu |
-| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images (fin à `$7D78` au niveau 1), puis images de combat en RAM jusqu'à `$8FFF` (338 octets libres entre les deux) |
+| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images (fin à `$7E64` au niveau 1), puis images de combat en RAM jusqu'à `$8FFF` (305 octets libres entre les deux) |
 | `$DB40` | tampon de relecture d'une ligne (tests seulement, après la dernière trame) |
-| `$9000`-`$A62D` | images `CHTAB3` (page blitter `$00`) |
+| `$9000`-`$A7FF` | images `CHTAB3` puis images de combat (page blitter `$00`) |
 | `$A800`-`$A8FF` | journal (écrit aussi en jeu) |
 | `$A900`-`$ABFF` | enregistrements par trame (tests seulement) |
-| `$C100`-`$CFFF` | fonds sauvegardés sous le prince |
+| `$C100`-`$C4FF` | fonds sauvegardés sous les personnages (1 bit par pixel) |
+| `$C500`-`$CFFF` | images de combat |
+| `$EA10`-`$EDFF` | routines de combat de `MISC` |
 | `$B700` | niveau (rechargé depuis `LEVEL1.BIN` à chaque redémarrage) |
 | `$EA00`, `$F880` | rts à la place des modules son et MASTER |
 | `$F900` | MISC réduit (`src/game/misc.asm`) : `DECSTR` et marquage des jauges, le reste en rts |
 | `$F9C0` | début de niveau, redémarrage et invite (fin de `roomtest.asm`) |
+
+## Gardes et combat (US-047)
+- Boucle : `checkalert`, DoKid (avec `firstguard`), DoShad, `checkstrike`, `checkstab`, `chgmeters`, `cutcheck`, `PrepCut` (qui appelle `addguard`), `cutguard`. Au début du niveau, `initialguards`.
+- `MISC` ne peut pas être chargé à son adresse (noyau en `$FC00`). `tools/roomtest_build.py` découpe `VanishChar`, `firstguard`, `stabchar`, `unholy` et `checkalert` dans le source traduit, sans les retoucher, et les assemble en `$EA10` (zone du module son, remplacé par des `rts`) ; la table de sauts de `misc.asm` y renvoie.
+- Fond sous les personnages : une image à 1 bit par pixel, relue ligne par ligne (12,2), compactée par le 6502, reposée par un rectangle noir puis l'image en blanc. La couleur des jauges ne serait pas rétablie si un rectangle les recouvrait (non constaté).
+- Images : mémoire graphique, puis après `CHTAB3`, puis `$C500`-`$CFFF`, puis sous `$9000`.
 
 ## Épée et éclairs (US-045)
 - `TryPickup`, `pickupsword` et `RemoveObj` d'origine sont utilisés tels quels ; `potioneffect` (`misc.asm`) pose `gotsword` et `lightning`. Les potions ne sont pas gérées.

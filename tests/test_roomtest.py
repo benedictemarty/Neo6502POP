@@ -425,13 +425,14 @@ def test_hal_index_stops_at_last_image_of_each_table():
 @needs_neo
 def test_fight_images_loaded_and_intact(tmp_path_factory):
     """Garde (CHTAB4.GD) et combat (CHTAB5) : chaque image est en mémoire graphique (fichier
-    de la clé) ou en RAM, et la RAM est intacte après une chute et des changements de salle."""
+    de la clé) ou en RAM, et la RAM est intacte après un combat."""
     from popdata import asmbin
-    res = fall(tmp_path_factory, "fight", DEADLY_FALL, [0] * 40)
-    out, mem = res["out"], res["mem"]
+    res = fight(tmp_path_factory, ATTACK, 101)
+    out = res["out"]
+    mem = (out / "memory.dump").read_bytes()
     picked = roomtest_build.fight_images(asmbin.load("FRAMEDEF"))
     assert sum(1 for slot, _ in picked if slot == 7) == 32      # le garde
-    assert sum(1 for slot, _ in picked if slot == 8) == 19      # le prince, l'épée à la main
+    assert sum(1 for slot, _ in picked if slot == 8) == 43      # le prince : combat, fioles
     sym = (out / "hal/hal.sym").read_text()
     gfx = (out / "storage/KIDGFX.BIN").read_bytes()
     assert len(gfx) <= 32768
@@ -449,6 +450,8 @@ def test_fight_images_loaded_and_intact(tmp_path_factory):
     end = int(re.search(r"^hal_end\s*=\s*\$(\w+)", sym, re.M)[1], 16)
     low = (out / "ramlow.bin").stat().st_size
     assert end <= 0x9000 - low                                  # la HAL ne les recouvre pas
+    peel = (out / "rampeel.bin").stat().st_size                 # après le tampon des fonds
+    assert roomtest_build.PEEL_IMG + peel <= roomtest_build.PEEL_IMG_END
 
 
 # ---------------------------------------------------------------------------
@@ -522,3 +525,107 @@ def test_hurt_flashes_red(tmp_path_factory):
         if flashes[-2:] == [2, 0]:
             break
     assert flashes.count(2) == 1, flashes     # une seule trame rouge, à la réception
+
+
+# ---------------------------------------------------------------------------
+# US-044 : le garde de la salle 3, le combat et sa jauge
+# ---------------------------------------------------------------------------
+GUARD_ROOM = 3
+IDLE = [0] * 100
+ATTACK = ([0] * 20 + [4] * 4 + [0] * 4 + [16] * 4) * 4       # attendre, parer, frapper
+
+
+def fight(tmp_path_factory, held, frames, sword=True, room=GUARD_ROOM, block=12,
+          screen_room=None):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(1, screen_room or room, tmp_path_factory.mktemp("guard"), NEO,
+                           kid=True, frames=frames, inputs=held[:frames - 1],
+                           start=(room, block, "r"), sword=sword)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
+    res["errors"] = {line.split()[5] + line.split()[6]
+                     for line in res["journal"].splitlines() if line.startswith("F ")}
+    return res
+
+
+def differences_outside_flames(res):
+    """Pixels différents de la référence, hors la pointe des flammes (lignes 6 à 8 de chaque
+    étage) : le rendu incrémental y laisse jusqu'à 3 pixels par torche (défaut antérieur au
+    garde)."""
+    return [(x, y) for y, (got, want) in enumerate(zip(res["screen"], res["expected"]["screen"]))
+            for x, (a, b) in enumerate(zip(got, want)) if a != b and y % 63 not in (6, 7, 8)]
+
+
+def test_combat_routines_fit_before_mover(tmp_path):
+    binary, symbols = roomtest_build.build_combat(tmp_path)
+    end = roomtest_build.COMBAT_ADDR + binary.stat().st_size
+    assert end <= roomtest_build.COMBAT_END
+    assert set(symbols) == set(roomtest_build.COMBAT_ENTRIES)
+    assert all(roomtest_build.COMBAT_ADDR <= a < end for a in symbols.values())
+
+
+@needs_neo
+def test_no_guard_in_the_start_room(tmp_path_factory):
+    res = fight(tmp_path_factory, IDLE, 5, room=1, block=0)
+    assert res["var"]("ShadFace") == 86                       # « pas d'adversaire »
+
+
+@needs_neo
+@pytest.mark.parametrize("frames", [12, 36, 60])
+def test_fight_screen_matches_and_no_hal_error(tmp_path_factory, frames):
+    """Prince, garde, épées et deux jauges : même écran que la référence, trame par trame."""
+    res = fight(tmp_path_factory, IDLE, frames)
+    assert res["var"]("ShadFace") != 86 and res["var"]("EnemyAlert") == 2
+    assert res["errors"] == {"0000"}
+    assert differences_outside_flames(res) == []
+
+
+@needs_neo
+def test_guard_kills_an_idle_prince(tmp_path_factory):
+    res = fight(tmp_path_factory, IDLE, 101)
+    assert res["var"]("KidStrength") == 0 and res["var"]("KidLife") < 0x80
+    assert res["var"]("OppStrength") == 3
+    assert res["errors"] == {"0000"}
+
+
+@needs_neo
+def test_prince_can_kill_the_guard(tmp_path_factory):
+    res = fight(tmp_path_factory, ATTACK, 101)
+    assert res["var"]("OppStrength") == 0
+    assert res["var"]("KidStrength") == 3
+    assert res["errors"] == {"0000"}
+
+
+@needs_neo
+def test_guard_kills_the_prince_without_sword(tmp_path_factory):
+    res = fight(tmp_path_factory, IDLE, 101, sword=False)
+    assert res["var"]("KidStrength") == 0
+
+
+@needs_neo
+def test_prince_can_flee_to_the_next_room(tmp_path_factory):
+    flee = [0] * 14 + [8] * 3 + [0] * 14 + [1] * 90           # se baisser, puis courir à gauche
+    res = fight(tmp_path_factory, flee, 121, sword=False, screen_room=2)
+    assert res["var"]("KidScrn") == 2 and res["var"]("ShadFace") == 86
+    assert res["errors"] == {"0000"}
+    assert differences_outside_flames(res) == []
+
+
+@needs_neo
+def test_second_guard_in_room_21(tmp_path_factory):
+    res = fight(tmp_path_factory, IDLE, 40, room=21, block=2)
+    assert res["var"]("ShadFace") != 86 and res["var"]("OppStrength") == 3
+    assert res["errors"] == {"0000"}
+    assert differences_outside_flames(res) == []
+
+
+def test_runner_accepts_a_finished_program_only(tmp_path):
+    """L'émulateur reste parfois ouvert après la fin : le journal doit alors finir par FIN."""
+    mem = bytearray(0x10000)
+    start = roomtest_build.JOURNAL_KID
+    for text, ended in ((b"ROOMTEST 2\rFIN\r", True), (b"ROOMTEST 2\r", False)):
+        mem[start:start + len(text)] = text
+        mem[0x1FFE:0x2000] = (start + len(text)).to_bytes(2, "little")
+        assert roomtest_run.program_ended(bytes(mem), True) is ended

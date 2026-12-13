@@ -101,9 +101,11 @@ anim_loop:
         stz POP_SongCue       ; pas de son : la musique de mort est déjà « finie »
         jsr POP_animmobs
         jsr POP_animtrans
+        jsr POP_checkalert
         ; DoKid
-        jsr POP_LoadKid
+        jsr POP_LoadKidwOp
         jsr POP_rereadblocks
+        jsr POP_unholy
         jsr POP_ctrlplayer
         lda POP_CharScrn
         beq kid_skip
@@ -113,6 +115,7 @@ anim_loop:
         jsr POP_setupchar
         jsr POP_rereadblocks
         jsr POP_getedges
+        jsr POP_firstguard
         jsr POP_checkbarr
         jsr POP_collisions
         jsr POP_checkgate
@@ -124,11 +127,13 @@ anim_loop:
         jsr POP_shakeloose
 kid_skip:
         jsr POP_SaveKid
+        jsr do_shad
+        jsr POP_checkstrike
+        jsr POP_checkstab     ; coups d'épée
         jsr POP_chgmeters     ; applique les pertes de vie
         jsr POP_cutcheck      ; le prince a-t-il quitté la salle ?
-        jsr POP_PrepCut
-        lda #86               ; pas encore de gardes (tables CHTAB4 non chargées)
-        sta POP_ShadFace
+        jsr POP_PrepCut       ; appelle addguard
+        jsr POP_cutguard      ; un garde tombé hors de l'écran disparaît
         lda POP_cutplan
         beq do_fast
         stz POP_cutplan       ; drawbg : décor de la nouvelle salle
@@ -143,13 +148,17 @@ kid_skip:
         jsr POP_drawall
         jsr POP_markmeters    ; drawbg : jauges à dessiner sur le nouveau décor
 do_fast:
-        lda POP_KidStrength   ; un seul point de vie : la jauge clignote. L'original le
-        cmp #1                ; doit à ses deux pages écran ; on alterne PAGE ici
-        bne +
-        lda POP_PAGE
-        eor #$20
+        lda POP_PAGE          ; un seul point de vie : la jauge clignote. L'original le
+        eor #$20              ; doit à ses deux pages écran ; on alterne PAGE ici
         sta POP_PAGE
+        lda POP_KidStrength
+        cmp #1
+        bne +
         jsr POP_markkidmeter
++       lda POP_OppStrength
+        cmp #1
+        bne +
+        jsr POP_markoppmeter
 +       jsr POP_ZEROLSTS
         lda POP_VisScrn
         sta POP_SCRNUM
@@ -284,6 +293,43 @@ frame_done:
         jmp $FFFF
 .endif
         rts
+
+; ------------------------------------------------------------------
+; do_shad : DoShad d'origine (TOPCTRL.S) — le garde
+.if KID && (PLAY || FRAMES > 1)
+do_shad:
+        lda POP_ShadFace
+        cmp #86               ; pas d'adversaire
+        beq sh_done
+        jsr POP_LoadShadwOp
+        jsr POP_rereadblocks
+        jsr POP_unholy
+        jsr POP_ShadCtrl
+        lda POP_CharScrn
+        cmp POP_VisScrn
+        bne sh_save
+        jsr POP_animchar
+        lda POP_CharX
+        cmp #58-14            ; ScrnLeft - 14
+        bcc sh_save
+        cmp #197+14           ; ScrnRight + 14
+        bcs sh_save
+        jsr POP_gravity
+        jsr POP_addfall
+        jsr POP_setupchar
+        jsr POP_rereadblocks
+        jsr POP_getedges
+        jsr POP_enemycoll
+        jsr POP_checkfloor
+        jsr POP_checkpress
+        jsr POP_checkspikes
+        jsr POP_checkimpale
+        jsr POP_checkslice2
+sh_save:
+        jsr POP_SaveShad
+sh_done:
+        rts
+.endif
 
 ; ------------------------------------------------------------------
 ; read_input : manette (bits 0 gauche, 1 droite, 2 haut, 3 bas, 4-7 boutons)
@@ -515,7 +561,11 @@ level_start:
         stz POP_mergetimer
         stz POP_backtolife
         stz POP_ChgKidStr
-        stz POP_gotsword
+        lda #KIDSWORD         ; niveau 1 : sans épée (1 : essais)
+        sta POP_gotsword
+        lda #2                ; adversaire par défaut : un garde
+        sta POP_ShadID
+        jsr POP_initialguards
         ; variables remises à zéro par RESTART, et commandes au repos
         stz POP_numtrans
         stz POP_exitopen

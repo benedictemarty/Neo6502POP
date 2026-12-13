@@ -75,3 +75,10 @@
 - Non vérifié : le trajet du joueur depuis le départ jusqu'à la salle 15 ; la carte réelle.
 - Trouvé : boire une fiole affiche un prince invisible (US-046, défaut antérieur).
 - Place restante : 217 octets dans le bloc `$F9C0`, 35 après MISC, 334 dans le banc de test.
+
+## Revue (US-047 : gardes et combat, v0.17.0, 2026-12-14)
+- Gardes des salles 3 et 21 joués par le code d'origine ; le prince peut tuer, être tué ou fuir.
+- Contrôles : écran identique à la référence (hors pointe des flammes), aucune erreur de la HAL, combats reproductibles d'un essai à l'autre.
+- Trouvé en route : postures 180-210 absentes, tampon des fonds trop petit, largeur non multiple de 8 à la restauration.
+- L'émulateur ne se ferme pas toujours à la fin du programme (une fois sur une trentaine, cause inconnue) ; c'est probablement l'échec non identifié d'une suite de la v0.15.x, sans certitude.
+- Non vérifié : la carte réelle, la vitesse du jeu pendant un combat, le trajet à pied jusqu'aux salles 3, 15 et 21.

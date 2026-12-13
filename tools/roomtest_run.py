@@ -89,24 +89,48 @@ def package(out, level_no, scrn, name, emulator=True, **options):
     return neo_file
 
 
+def run_emulator(command, out, env, timeout):
+    """Lance l'émulateur ; False s'il a fallu l'arrêter. L'arrêt est demandé (SIGTERM) avant
+    d'être forcé, pour qu'il écrive son image mémoire."""
+    with open(out / "neo.log", "w") as log:
+        process = subprocess.Popen(command, cwd=out, env=env, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            process.wait(timeout=timeout)
+            return True
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            return False
+
+
+def program_ended(mem, kid):
+    """Le journal se termine par « FIN » : le programme avait fini, c'est l'émulateur qui ne
+    s'est pas fermé (constaté environ une fois sur trente, cause inconnue)."""
+    end = mem[0x1FFE] | mem[0x1FFF] << 8
+    start = roomtest_build.JOURNAL_KID if kid else roomtest_build.JOURNAL
+    return mem[start:end].endswith(b"FIN\r")
+
+
 def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), redraw=False,
-        strength=3, start=None):
+        strength=3, start=None, sword=False):
     out = Path(out)
     neo_file = package(out, level_no, scrn, "ROOMTEST.NEO", kid=kid, frames=frames,
-                       inputs=inputs, redraw=redraw, strength=strength, start=start)
+                       inputs=inputs, redraw=redraw, strength=strength, start=start, sword=sword)
     dump = out / "memory.dump"
     if dump.exists():
         dump.unlink()
     timeout = timeout or int(os.environ.get("NEO_TIMEOUT", "600"))
     env = dict(os.environ, NEO_NO_HOST_INPUT="1")
-    try:
-        subprocess.run([str(neo), neo_file.name], cwd=out, env=env, timeout=timeout,
-                       stdout=open(out / "neo.log", "w"), stderr=subprocess.STDOUT)
-    except subprocess.TimeoutExpired:
-        raise SystemExit(f"émulateur arrêté après {timeout} s")
+    finished = run_emulator([str(neo), neo_file.name], out, env, timeout)
     if not dump.exists():
         raise SystemExit("pas de memory.dump : le programme ne s'est pas terminé")
     mem = dump.read_bytes()
+    if not finished and not program_ended(mem, kid):
+        raise SystemExit(f"émulateur arrêté après {timeout} s")
     end = mem[0x1FFE] | mem[0x1FFF] << 8
     journal = mem[roomtest_build.JOURNAL_KID if kid else roomtest_build.JOURNAL:end].decode("latin-1").replace("\r", "\n")
     if kid and frames > 1:          # enregistrements binaires -> lignes « F ... » du journal
@@ -127,12 +151,14 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), 
         base = roomtest_build.decor_screen(level_no, scrn, mem)
         kind = "PAL" if roomtest_build.room.Data().bgset1[level_no] == 1 else "DUN"
         tables = [imgtab.load(f"IMG.BGTAB1.{kind}"), imgtab.load(f"IMG.BGTAB2.{kind}")]
-        chars = [imgtab.load(n) for n in roomtest_build.KID_TABLES + [roomtest_build.KID_RAM_TABLE]]
+        chars = [imgtab.load(n) for n in roomtest_build.KID_TABLES + [roomtest_build.KID_RAM_TABLE]
+                 + [name for name, _ in roomtest_build.FIGHT_TABLES.values()]]
         fast = lists_from_mem(got_lists)
         inc = (out / "roomdata.inc").read_text()
         var = {k: mem[int(re.search(rf"^POP_{k} = \$(\w+)", inc, re.M)[1], 16)]
-               for k in ("KidStrength", "MaxKidStr", "PAGE")}
-        meter = roomtest_build.meter_entries(var["KidStrength"], var["MaxKidStr"], var["PAGE"])
+               for k in ("KidStrength", "MaxKidStr", "OppStrength", "PAGE")}
+        meter = (roomtest_build.meter_entries(var["KidStrength"], var["MaxKidStr"], var["PAGE"])
+                 + roomtest_build.opp_meter_entries(var["OppStrength"], var["PAGE"]))
         scr = roomtest_build.expected_screen(fast, tables, chars, scr=base, msg=meter)
         exp = dict(exp, screen=["".join(map(str, r)) for r in scr])
         result_kid = {"fast_lists": got_lists}

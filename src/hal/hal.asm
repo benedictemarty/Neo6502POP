@@ -26,8 +26,8 @@ P              = $FF04
 COLOR          = 15                   ; rendu monochrome (couleurs : US-009)
 METER          = 11                   ; orange : jauges de vie (liste msg)
 PEELBUF        = $C100                ; fonds sauvegardés ($C000-$C0FF : commutateurs Apple)
-PEELEND        = $D000
-PEELMAX        = 8                    ; nombre de rectangles sauvegardés par trame
+PEELEND        = $C500                ; au-delà : images de combat (tools/roomtest_build.py)
+PEELMAX        = 12                   ; nombre de rectangles sauvegardés par trame
 
 ptr     = $F0
 tptr    = $F2
@@ -155,7 +155,8 @@ wp_loop:
 wp_done:
         rts
 
-; save_under : mémorise le fond du rectangle (px-1, py, rw+2, rows) dans PEELBUF
+; save_under : mémorise le fond du rectangle (px-1, py, rw+2, rows) dans PEELBUF, à raison
+; d'un bit par pixel (le décor est monochrome : un octet par pixel ne tient pas en combat)
 save_under:
         lda rows
         bne +
@@ -169,16 +170,26 @@ save_under:
         clc
         adc #2
         sta peel_w,x
+        clc
+        adc #7
+        lsr a
+        lsr a
+        lsr a
+        sta peel_stride
+        sta peel_s,x
         lda rows
         sta peel_h,x
+        sta su_rows
         lda peel_free
         sta peel_lo,x
+        sta dptr
         lda peel_free+1
         sta peel_hi,x
-        ldy rows                      ; réserve w*h octets
+        sta dptr+1
+        ldy rows                      ; réserve (octets par ligne)*h
 -       clc
         lda peel_free
-        adc peel_w,x
+        adc peel_stride
         sta peel_free
         bcc +
         inc peel_free+1
@@ -189,38 +200,94 @@ save_under:
         bcc +
         jmp su_full
 +
-        lda px                        ; une colonne à gauche (halo du masque)
+        lda px                        ; px d'origine, rétabli à la fin
         pha
         lda px+1
         pha
-        lda px
+        lda py
+        pha
+        lda px                        ; une colonne à gauche (halo du masque)
         ora px+1
         beq ++
         lda px
         bne +
         dec px+1
 +       dec px
-+       jsr calc_vaddr
++       ldx peel_n
+        lda px
+        sta peel_xl,x
+        lda px+1
+        sta peel_xh,x
+        lda py
+        sta peel_y,x
+        inc peel_n
+su_line:
+        jsr calc_vaddr                ; 12,2 : ligne de l'écran -> linebuf
+        lda tgtrect+2
+        sta P
+        lda tgtrect
+        sta P+1
+        lda tgtrect+1
+        sta P+2
+        stz P+3
+        lda #<linebuf
+        sta P+4
+        lda #>linebuf
+        sta P+5
+        ldx peel_n
+        lda peel_w-1,x
+        sta P+6
+        stz P+7
+        tax
+        lda #2
+        phx
+        ldx #12
+        jsr api
+        plx
+        stz linebuf,x                 ; les bits au-delà de la largeur restent nuls
+        stz linebuf+1,x
+        stz linebuf+2,x
+        stz linebuf+3,x
+        stz linebuf+4,x
+        stz linebuf+5,x
+        stz linebuf+6,x
+        stz linebuf+7,x
+        lda API_ERROR
+        beq +
+        lda #'R'
+        jsr report
++       ldx #0                        ; linebuf -> bits (bit 7 = pixel de gauche)
+        ldy #0
+su_byte:
+        lda #1                        ; la sentinelle sort en C après 8 pixels
+        sta su_acc
+su_bit: lda linebuf,x
+        cmp #1
+        rol su_acc
+        inx
+        bcc su_bit
+        lda su_acc
+        sta (dptr),y
+        iny
+        cpy peel_stride
+        bne su_byte
+        clc
+        lda dptr
+        adc peel_stride
+        sta dptr
+        bcc +
+        inc dptr+1
++       inc py
+        dec su_rows
+        beq +
+        jmp su_line
++       pla
+        sta py
         pla
         sta px+1
         pla
         sta px
-        ldx peel_n
-        lda tgtrect
-        sta peel_v0,x
-        lda tgtrect+1
-        sta peel_v1,x
-        lda tgtrect+2
-        sta peel_v2,x
-        inc peel_n
-        jsr peel_rects
-        lda #<vramrect                ; VRAM -> RAM
-        ldx #>vramrect
-        ldy #<ramrect
-        sty P+3
-        ldy #>ramrect
-        sty P+4
-        jmp peel_blit
+        rts
 su_full:
         lda #'P'
         jmp report
@@ -232,50 +299,35 @@ restore_under:
         rts
 +       dec peel_n
         ldx peel_n
-        jsr peel_rects
-        lda #<vramrect                ; RAM -> VRAM
-        sta P+3
-        lda #>vramrect
-        sta P+4
-        lda #<ramrect
-        ldx #>ramrect
-        jsr peel_blit
-        bra restore_under
-
-; peel_rects : X = fond -> descripteurs vramrect (pas 320) et ramrect (pas w)
-peel_rects:
-        lda peel_v0,x
-        sta vramrect
-        lda peel_v1,x
-        sta vramrect+1
-        lda peel_v2,x
-        sta vramrect+2
-        lda peel_lo,x
-        sta ramrect
-        lda peel_hi,x
-        sta ramrect+1
+        lda peel_xl,x
+        sta px
+        lda peel_xh,x
+        sta px+1
+        lda peel_y,x
+        sta py
         lda peel_h,x
-        sta vramrect+9
-        sta ramrect+9
+        sta rows
         lda peel_w,x
-        sta vramrect+10
-        sta ramrect+10
-        sta ramrect+4
-        rts
-
-; peel_blit : A/X = source, P+3/P+4 = cible ; copie 12,3
-peel_blit:
-        sta P+1
-        stx P+2
-        stz P
-        lda #3
-        ldx #12
-        jsr api
-        lda API_ERROR
-        beq +
-        lda #'R'
-        jmp report
-+       rts
+        sta rw
+        sta rwreal
+        stz rwreal+1
+        lda peel_s,x
+        sta rstride
+        lda peel_lo,x
+        sta roff
+        lda peel_hi,x
+        sta roff+1
+        stz rpage
+        lda #0                        ; rectangle noir, puis les pixels allumés
+        jsr blit_ones
+        lda rstride                   ; en bits, la largeur est un multiple de 8 ; les bits
+        asl a                         ; au-delà du rectangle sont nuls, donc transparents
+        asl a
+        asl a
+        sta rw
+        lda #COLOR
+        jsr blit_img
+        bra restore_under
 
 ; clear_area : zone de jeu 280x192 en noir (rectangle STA plein)
 clear_area:
@@ -1154,12 +1206,14 @@ peel_w     .fill PEELMAX, 0
 peel_h     .fill PEELMAX, 0
 peel_lo    .fill PEELMAX, 0
 peel_hi    .fill PEELMAX, 0
-peel_v0    .fill PEELMAX, 0
-peel_v1    .fill PEELMAX, 0
-peel_v2    .fill PEELMAX, 0
-; descripteurs 12,3 : adresse, page, 0, pas, format 0 (octets), 0, 0, hauteur, largeur
-vramrect .byte 0, 0, $80, 0, <320, >320, 0, 0, 0, 0, 0, 0
-ramrect  .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+peel_s     .fill PEELMAX, 0
+peel_xl    .fill PEELMAX, 0
+peel_xh    .fill PEELMAX, 0
+peel_y     .fill PEELMAX, 0
+peel_stride .byte 0
+su_rows     .byte 0
+su_acc      .byte 0
+linebuf     .fill 80, 0           ; une ligne relue pour la sauvegarde du fond
 
 ones     .fill 280, $01           ; 1 octet par pixel, non nul (rectangles STA, effacement)
 

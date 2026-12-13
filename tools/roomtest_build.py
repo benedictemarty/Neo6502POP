@@ -16,6 +16,7 @@ Produit dans DOSSIER :
 """
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -39,20 +40,28 @@ MISC_ADDR = 0xF900
 # modules non chargés mais appelés : table de sauts remplacée par des rts
 STUBS = {"SOUND": (0xEA00, 4), "MASTER": (0xF880, 14)}
 # MISC : table de sauts réduite, avec DECSTR et les jauges (src/game/misc.asm)
-MARKMETERS, MARKKIDMETER = MISC_ADDR + 4 * 3, MISC_ADDR + 10 * 3
+MARKMETERS, MARKKIDMETER, MARKOPPMETER = (MISC_ADDR + 3 * n for n in (4, 10, 11))
+FIRSTGUARD, UNHOLY, CHECKALERT = (MISC_ADDR + 3 * n for n in (3, 8, 16))
+# routines de combat de MISC, assemblées à part dans la zone des sons (stubs en $EA00)
+COMBAT_ADDR, COMBAT_END = 0xEA10, 0xEE00
+COMBAT_ENTRIES = ["VANISHCHAR", "FIRSTGUARD", "STABCHAR", "UNHOLY", "CHECKALERT"]
+# tranches du MISC traduit : (première ligne, début de la ligne qui suit la tranche)
+COMBAT_SLICES = [("VANISHCHAR", "V_rts_1499 rts"), ("FIRSTGUARD", " ;  Mark strength meters"),
+                 ("STABCHAR", " ;   R E F L E C T I O N"), ("gfightthres", "DISPVERSION")]
 RESTART_VEC = 0x6003                      # « jmp restart » du banc de test
 MISC_SYMBOLS = ["CharID", "KidStrength", "OppStrength", "ChgKidStr", "ChgOppStr",
                 "height", "markred", "markwipe",
                 "lastpotion", "gotsword", "lightning", "lightcolor"]
 JOURNAL, JOURNAL_KID = 0x2000, 0xA800     # TOPCTRL occupe $2000 en mode KID
-PACKED, PACKED_KID = 0x9000, 0xC100       # écran relu, écrit après la dernière trame
+PACKED, PACKED_KID = 0x9000, 0x2000       # écran relu, écrit après la dernière trame
+PEEL_IMG, PEEL_IMG_END = 0xC500, 0xD000   # images de combat, après le tampon des fonds
 KID_TABLES = ["IMG.CHTAB1", "IMG.CHTAB2"]     # tables perso 0 et 1 (chtable1, chtable2)
 # 3e table (CHTAB3) : la mémoire graphique est pleine, elle est chargée en RAM
 KID_RAM_TABLE, KID_RAM_ADDR = "IMG.CHTAB3", 0x9000
 # combat (US-044) : chtable4 (garde) et chtable5 (prince l'épée à la main), réparties entre
 # la fin de la mémoire graphique et la RAM libre. Emplacement HAL -> (table, images de jeu
 # de FRAMEDEF qui l'utilisent : jeu de postures, première image, liste)
-FIGHT_TABLES = {7: ("IMG.CHTAB4.GD", None), 8: ("IMG.CHTAB5", range(150, 180))}
+FIGHT_TABLES = {7: ("IMG.CHTAB4.GD", None), 8: ("IMG.CHTAB5", range(150, 211))}
 RECORDS = 0xA900               # mode KID : 6 octets par trame (posn, y, x, salle, erreurs, non gérées)
 KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "backtolife",
                "ChgKidStr", "origstrength", "gotsword", "zerored", "zeropeels",
@@ -64,6 +73,8 @@ KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "ba
                "clrSEL", "ctrlplayer", "animmobs", "animtrans", "checkbarr", "collisions", "checkgate",
                "checkpress", "checkspikes", "checkimpale", "checkslice", "shakeloose", "cutcheck",
                "PrepCut", "chgmeters", "KidLife", "KidStrength", "ChgOppStr",
+               "LoadKidwOp", "LoadShadwOp", "SaveShad", "ShadCtrl", "checkslice2", "enemycoll",
+               "checkstrike", "checkstab", "cutguard", "initialguards", "ShadID",
                "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr"]
 OFF_KIDSTART = lvlmod.OFF_INFO + 0x40    # INFO : salle, case et sens de départ du prince
 LEVEL_ADDR = 0xB700
@@ -122,6 +133,23 @@ def meter_entries(strength, maximum, page=1):
         drawn = strength
     for unit in range(drawn, maximum):
         add(0x8C, unit, room.AND)
+    return entries
+
+
+def opp_meter_entries(strength, page=1):
+    """Jauge de l'adversaire (GAMEBG.S, DRAWOPPMETER) : mêmes groupes, en miroir depuis la
+    droite, sans triangles vides."""
+    xs, offs = (39, 38, 37, 36, 35, 34, 32, 31, 30, 29, 28, 27), (5, 4, 3, 2, 1, 0, 6, 5, 4, 3, 2, 1)
+    entries, drawn = [], 0
+    while strength - drawn >= 2:
+        n = min(strength - drawn - 1, 3)
+        entries.append(room.Entry((0x89, 0x8A, 0x8B)[n - 1], xs[drawn], 191, room.STA | 0x80,
+                                  offs[drawn]))
+        drawn += n
+    if strength > drawn:
+        blank = strength < 2 and not page
+        entries.append(room.Entry(0x8C if blank else 0x88, xs[drawn], 191,
+                                  (room.AND if blank else room.STA) | 0x80, offs[drawn]))
     return entries
 
 
@@ -226,10 +254,11 @@ def fight_images(framedef):
 
 
 def place_images(picked, gfx_used, table_end):
-    """Répartit les images (les plus grandes d'abord) : fin de la mémoire graphique, puis
-    RAM entre CHTAB3 et le journal, puis RAM sous CHTAB3 (au-dessus de la HAL).
-    Renvoie (placements, ajout graphique, ajout après CHTAB3, bloc bas, son adresse)."""
-    gfx, high, low = bytearray(), bytearray(), []
+    """Répartit les images (les plus grandes d'abord) : fin de la mémoire graphique, RAM entre
+    CHTAB3 et le journal, RAM après le tampon des fonds, puis RAM sous CHTAB3 (au-dessus de la
+    HAL). Renvoie (placements, ajout graphique, ajout après CHTAB3, bloc $C500, bloc bas, son
+    adresse)."""
+    gfx, high, peel, low = bytearray(), bytearray(), bytearray(), []
     placed = {}
     for key, (p, data) in sorted(picked.items(), key=lambda kv: -len(kv[1][1])):
         if gfx_used + len(gfx) + len(data) <= neogfx.GFX_SIZE:
@@ -238,6 +267,9 @@ def place_images(picked, gfx_used, table_end):
         elif table_end + len(high) + len(data) <= JOURNAL_KID:
             placed[key] = SimpleNamespace(image=p.image, page=0, offset=table_end + len(high))
             high += data
+        elif PEEL_IMG + len(peel) + len(data) <= PEEL_IMG_END:
+            placed[key] = SimpleNamespace(image=p.image, page=0, offset=PEEL_IMG + len(peel))
+            peel += data
         else:
             low.append((key, p, data))
     low_addr = KID_RAM_ADDR - sum(len(d) for _, _, d in low)
@@ -245,12 +277,52 @@ def place_images(picked, gfx_used, table_end):
     for key, p, data in low:
         placed[key] = SimpleNamespace(image=p.image, page=0, offset=low_addr + len(blob))
         blob += data
-    return placed, bytes(gfx), bytes(high), bytes(blob), low_addr
+    return placed, bytes(gfx), bytes(high), bytes(peel), bytes(blob), low_addr
 
 
-def build_misc(out, symbols):
+def combat_source(text):
+    """Routines de combat découpées dans le MISC traduit (code d'origine, sans retouche),
+    précédées de ses équates et assemblées en COMBAT_ADDR."""
+    lines = text.splitlines()
+    origin = lines.index("        * = org")           # table de sauts, puis les équates
+    table_end = next(i for i, l in enumerate(lines) if l.strip() == "jmp DISPVERSION")
+    start = next(i for i, l in enumerate(lines) if l.startswith("VANISHCHAR"))
+    preamble = lines[:origin] + lines[table_end + 1:start]
+    body = []
+    for first, stop in COMBAT_SLICES:
+        a = next(i for i, l in enumerate(lines) if l == first or l.startswith(first + " "))
+        b = next(i for i in range(a, len(lines)) if lines[i].startswith(stop))
+        if stop.startswith("V_rts"):                  # le « rts » final fait partie de la tranche
+            b += 1
+        body += lines[a:b]
+    # les « ]rts » de Merlin visent le rts précédent, parfois dans une routine non reprise
+    used = set(re.findall(r"\bV_rts_\d+\b", "\n".join(body)))
+    defined = set(re.findall(r"^(V_rts_\d+)\b", "\n".join(body), re.M))
+    missing = [f"{label} rts" for label in sorted(used - defined)]
+    return "\n".join(preamble + [f"        * = ${COMBAT_ADDR:04x}"] + missing + body) + "\n"
+
+
+def build_combat(out):
+    """Assemble les routines de combat ; renvoie (binaire, {nom: adresse})."""
+    asmbin.load("MISC")                               # produit build/asm/MISC.asm
+    src, binary, labels = out / "combat.asm", out / "combat.bin", out / "combat.sym"
+    src.write_text(combat_source((asmbin.CACHE / "MISC.asm").read_text(encoding="utf-8")),
+                   encoding="utf-8")
+    r = subprocess.run(["64tass", "--mw65c02", "--nostart", "-q", "-C", "-o", str(binary),
+                        "-l", str(labels), str(src)], capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError(f"assemblage des routines de combat :\n{r.stderr}")
+    if COMBAT_ADDR + binary.stat().st_size > COMBAT_END:
+        raise ValueError("les routines de combat débordent sur MOVER")
+    found = dict(re.findall(r"^(\S+)\s*=\s*\$([0-9a-fA-F]+)", labels.read_text(), re.M))
+    return binary, {n: int(found[n], 16) for n in COMBAT_ENTRIES}
+
+
+def build_misc(out, symbols, combat):
     """Assemble src/game/misc.asm (MISC réduit) ; renvoie le chemin du binaire."""
-    (out / "miscdata.inc").write_text("".join(f"POP_{n} = ${symbols[n]:04x}\n" for n in MISC_SYMBOLS))
+    (out / "miscdata.inc").write_text(
+        "".join(f"POP_{n} = ${symbols[n]:04x}\n" for n in MISC_SYMBOLS)
+        + "".join(f"CMB_{n} = ${a:04x}\n" for n, a in combat.items()))
     src, binary = out / "misc.asm", out / "misc.bin"
     src.write_text((ROOT / "src/game/misc.asm").read_text(encoding="utf-8"), encoding="utf-8")
     r = subprocess.run(["64tass", "--mw65c02", "--nostart", "-q", "-o", str(binary), str(src)],
@@ -261,7 +333,7 @@ def build_misc(out, symbols):
 
 
 def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redraw=False,
-          strength=3, start=None):
+          strength=3, start=None, sword=False):
     kid = kid or play
     if kid and not play and frames > 129:     # RECORDS ($A900) s'arrête aux listes d'images ($AC00)
         raise ValueError("128 trames animées au plus")
@@ -296,11 +368,12 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         if table_end > JOURNAL_KID:
             raise ValueError("la table en RAM recouvre le journal")
         ram = {4 + len(KID_TABLES): KID_RAM_ADDR}
-        fight, gfx_extra, ram_high, ram_low, low_addr = place_images(
+        fight, gfx_extra, ram_high, ram_peel, ram_low, low_addr = place_images(
             fight_images(mods["FRAMEDEF"]), len(gfx_data), table_end)
         gfx_data += gfx_extra
         (out / "ramtable.bin").write_bytes((out / "ramtable.bin").read_bytes() + ram_high)
         (out / "ramlow.bin").write_bytes(ram_low)
+        (out / "rampeel.bin").write_bytes(ram_peel)
         for (slot, number), p in fight.items():
             where[FIGHT_TABLES[slot][0], number, False, "normal"] = p
     (storage / gfx_name).write_bytes(gfx_data)
@@ -324,12 +397,14 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
              f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}", f"FRAMES = {frames}",
-             f"PLAY = {1 if play else 0}", f"KIDSTR = {strength}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
+             f"PLAY = {1 if play else 0}", f"KIDSTR = {strength}", f"KIDSWORD = {int(sword)}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
              f"PACKED = ${PACKED_KID if kid else PACKED:04x}", f"RECORDS = ${RECORDS:04x}",
              f"POP_addchars = ${mods['TOPCTRL'].symbols['addchars']:04x}" if kid else "POP_addchars = 0"]
     if kid:
         lines += [f"POP_{k} = ${sym[k]:04x}" for k in KID_SYMBOLS]
-        lines += [f"POP_markmeters = ${MARKMETERS:04x}", f"POP_markkidmeter = ${MARKKIDMETER:04x}"]
+        lines += [f"POP_markmeters = ${MARKMETERS:04x}", f"POP_markkidmeter = ${MARKKIDMETER:04x}",
+                  f"POP_markoppmeter = ${MARKOPPMETER:04x}", f"POP_firstguard = ${FIRSTGUARD:04x}",
+                  f"POP_unholy = ${UNHOLY:04x}", f"POP_checkalert = ${CHECKALERT:04x}"]
     for s_ in SYMBOLS:
         lines.append(f"POP_{s_} = ${sym[s_]:04x}")
     for r, mod in ROUTINES.items():
@@ -357,9 +432,12 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
             stub = mdir / f"{name}_STUB.bin"
             stub.write_bytes(bytes([0x60, 0xEA, 0xEA]) * entries)
             blocks.append((addr, stub))
-        blocks.append((MISC_ADDR, build_misc(out, sym)))
+        combat_bin, combat_sym = build_combat(out)
+        blocks.append((COMBAT_ADDR, combat_bin))
+        blocks.append((MISC_ADDR, build_misc(out, sym, combat_sym)))
         blocks.append((KID_RAM_ADDR, out / "ramtable.bin"))
         blocks.append((low_addr, out / "ramlow.bin"))
+        blocks.append((PEEL_IMG, out / "rampeel.bin"))
     lpath = mdir / f"LEVEL{level_no}.bin"
     lpath.write_bytes(initialised_level(level_no, start))
     blocks.append((LEVEL_ADDR, lpath))
