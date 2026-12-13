@@ -49,7 +49,7 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | Zone | Contenu |
 |---|---|
 | `$6000` | banc de test et boucle de jeu |
-| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images (fin à `$7C06` au niveau 1) ; le reste est libre pour les images en RAM |
+| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images (fin à `$7D78` au niveau 1), puis images de combat en RAM jusqu'à `$8FFF` (338 octets libres entre les deux) |
 | `$DB40` | tampon de relecture d'une ligne (tests seulement, après la dernière trame) |
 | `$9000`-`$A62D` | images `CHTAB3` (page blitter `$00`) |
 | `$A800`-`$A8FF` | journal (écrit aussi en jeu) |
@@ -82,7 +82,7 @@ La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère
 - Liste `wipe` : dessinée, mais aucun test ne la remplit encore.
 - Contours de l'ombre (XOR) calculés à la volée.
 - Couleurs : US-009.
-- Carte mémoire définitive du jeu complet : US-024. Aujourd'hui, la HAL occupe `$6400-$7C06`.
+- Carte mémoire définitive du jeu complet : US-024. Aujourd'hui, la HAL occupe `$6400-$7D78`.
 
 ## Validation (prince)
 `tools/roomtest_run.py --prince 1 1` exécute `startkid`, puis `sure` et `drawall` pour le décor, puis `zerolsts`, `addchars`, `fast` et `drawall` pour le prince.
@@ -108,3 +108,11 @@ La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère
 - L'index d'une table s'arrête à sa dernière image présente (`slot_count`, une entrée par emplacement) au lieu de 128 entrées.
 - Cinq octets par image : page de la source (`$90` mémoire graphique, `$00` RAM, `$FF` absente), adresse sur 16 bits, hauteur, largeur Apple en octets. La HAL en déduit la largeur en pixels, le stride et la largeur de blit.
 - La page étant notée par image, une table peut être répartie entre la mémoire graphique et la RAM.
+
+## Images de combat (US-044)
+CHTAB4.GD (garde, emplacement 7) et les 19 images de CHTAB5 des postures 150 à 179 (emplacement 8) sont réparties par `place_images` (`tools/roomtest_build.py`), les plus grandes d'abord :
+1. fin du fichier `KIDGFX.BIN`, en mémoire graphique (32759 octets sur 32768 utilisés) ;
+2. après CHTAB3 en RAM, jusqu'au journal `$A800` (fin à `$A7F9`) ;
+3. le reste sous CHTAB3 (`ramlow.bin`, 4406 octets), au-dessus de la HAL.
+
+La mémoire d'images est pleine : toute nouvelle table demandera de libérer de la place ou de charger à la demande.

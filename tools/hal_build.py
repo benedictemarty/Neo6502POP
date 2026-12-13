@@ -53,13 +53,17 @@ def index_lines(where, slots, ram=None):
                 im = p.image
                 if im.stride != (im.width_px + 7) // 8 or im.width_px % 7:
                     raise ValueError(f"image {name} {idx} : largeur non reconstructible")
-                page, off = (0 if slot in ram else 0x90), p.offset + ram.get(slot, 0)
+                page = getattr(p, "page", None)       # image placée individuellement
+                if page is None:
+                    page, off = (0 if slot in ram else 0x90), p.offset + ram.get(slot, 0)
+                else:
+                    off = p.offset
                 lines.append(f"        .byte ${page:02x}, ${off & 0xff:02x}, ${off >> 8:02x}, "
                              f"{im.height}, {im.width_px // 7}")
     return lines
 
 
-def build(out, symbols, where, slots, gfx_name, ram=None):
+def build(out, symbols, where, slots, gfx_name, ram=None, limit=HAL_LIMIT):
     """Écrit halcfg.inc et haldata.inc dans OUT, assemble la HAL. Renvoie (binaire, symboles)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -80,6 +84,6 @@ def build(out, symbols, where, slots, gfx_name, ram=None):
         raise RuntimeError(f"assemblage de la HAL :\n{r.stderr}")
     import re
     table = {k: int(v, 16) for k, v in re.findall(r"^(\S+)\s*=\s*\$([0-9a-fA-F]+)", sym.read_text(), re.M)}
-    if table["hal_end"] > HAL_LIMIT:
-        raise RuntimeError(f"HAL trop grande : fin ${table['hal_end']:04X} > ${HAL_LIMIT:04X}")
+    if table["hal_end"] > limit:
+        raise RuntimeError(f"HAL trop grande : fin ${table['hal_end']:04X} > ${limit:04X}")
     return binary, table

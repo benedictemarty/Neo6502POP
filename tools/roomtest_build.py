@@ -19,6 +19,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -47,6 +48,10 @@ PACKED, PACKED_KID = 0x9000, 0xC100       # écran relu, écrit après la derni�
 KID_TABLES = ["IMG.CHTAB1", "IMG.CHTAB2"]     # tables perso 0 et 1 (chtable1, chtable2)
 # 3e table (CHTAB3) : la mémoire graphique est pleine, elle est chargée en RAM
 KID_RAM_TABLE, KID_RAM_ADDR = "IMG.CHTAB3", 0x9000
+# combat (US-044) : chtable4 (garde) et chtable5 (prince l'épée à la main), réparties entre
+# la fin de la mémoire graphique et la RAM libre. Emplacement HAL -> (table, images de jeu
+# de FRAMEDEF qui l'utilisent : jeu de postures, première image, liste)
+FIGHT_TABLES = {7: ("IMG.CHTAB4.GD", None), 8: ("IMG.CHTAB5", range(150, 180))}
 RECORDS = 0xA900               # mode KID : 6 octets par trame (posn, y, x, salle, erreurs, non gérées)
 KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "backtolife",
                "ChgKidStr", "origstrength", "gotsword", "zerored", "zeropeels",
@@ -184,6 +189,54 @@ def decor_screen(level_no, scrn, mem):
     return expected_screen(lists, tables)
 
 
+def fight_images(framedef):
+    """Images à charger pour le combat : {(emplacement, numéro): image}. CHTAB5 est réduite
+    aux images des postures 150 à 179 (combat) ; le reste (potions) n'est pas encore utile."""
+    picked = {}
+    for slot, (name, frames) in FIGHT_TABLES.items():
+        table = imgtab.load(name)
+        if frames is None:
+            numbers = range(1, len(table) + 1)
+        else:
+            base = framedef.symbols.get("Fdef", framedef.start) - framedef.start
+            numbers = set()
+            for frame in frames:
+                image, sword = framedef.data[base + 5 * (frame - 1):base + 5 * (frame - 1) + 2]
+                if image & 0x7F and ((image & 0x80) + ((sword & 0xC0) >> 1)) >> 5 == slot - 4:
+                    numbers.add(image & 0x7F)
+        bank = neogfx.build({name: table}, bank_size=neogfx.GFX_SIZE, max_banks=1,
+                            mirrors=False, eor=False)
+        for p in bank.placements:
+            number = p.image.key[1]
+            if number in numbers and p.image.height:
+                size = p.image.stride * p.image.height
+                picked[slot, number] = (p, bytes(bank.banks[0][p.offset:p.offset + size]))
+    return picked
+
+
+def place_images(picked, gfx_used, table_end):
+    """Répartit les images (les plus grandes d'abord) : fin de la mémoire graphique, puis
+    RAM entre CHTAB3 et le journal, puis RAM sous CHTAB3 (au-dessus de la HAL).
+    Renvoie (placements, ajout graphique, ajout après CHTAB3, bloc bas, son adresse)."""
+    gfx, high, low = bytearray(), bytearray(), []
+    placed = {}
+    for key, (p, data) in sorted(picked.items(), key=lambda kv: -len(kv[1][1])):
+        if gfx_used + len(gfx) + len(data) <= neogfx.GFX_SIZE:
+            placed[key] = SimpleNamespace(image=p.image, page=0x90, offset=gfx_used + len(gfx))
+            gfx += data
+        elif table_end + len(high) + len(data) <= JOURNAL_KID:
+            placed[key] = SimpleNamespace(image=p.image, page=0, offset=table_end + len(high))
+            high += data
+        else:
+            low.append((key, p, data))
+    low_addr = KID_RAM_ADDR - sum(len(d) for _, _, d in low)
+    blob = bytearray()
+    for key, p, data in low:
+        placed[key] = SimpleNamespace(image=p.image, page=0, offset=low_addr + len(blob))
+        blob += data
+    return placed, bytes(gfx), bytes(high), bytes(blob), low_addr
+
+
 def build_misc(out, symbols):
     """Assemble src/game/misc.asm (MISC réduit) ; renvoie le chemin du binaire."""
     (out / "miscdata.inc").write_text("".join(f"POP_{n} = ${symbols[n]:04x}\n" for n in MISC_SYMBOLS))
@@ -220,7 +273,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
     storage = out / "storage"
     storage.mkdir(exist_ok=True)
     gfx_name = "KIDGFX.BIN" if kid else gfx_file(level_no)
-    (storage / gfx_name).write_bytes(bytes(bs.banks[0]))
+    gfx_data = bytes(bs.banks[0])
     where = {p.image.key: p for p in bs.placements}
     ram = {}
     if kid:
@@ -228,9 +281,18 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
                           max_banks=1, mirrors=False, eor=False)
         where.update({p.image.key: p for p in rs.placements})
         (out / "ramtable.bin").write_bytes(bytes(rs.banks[0]).rstrip(b"\0") + bytes(8))
-        if KID_RAM_ADDR + (out / "ramtable.bin").stat().st_size > JOURNAL_KID:
+        table_end = KID_RAM_ADDR + (out / "ramtable.bin").stat().st_size
+        if table_end > JOURNAL_KID:
             raise ValueError("la table en RAM recouvre le journal")
         ram = {4 + len(KID_TABLES): KID_RAM_ADDR}
+        fight, gfx_extra, ram_high, ram_low, low_addr = place_images(
+            fight_images(mods["FRAMEDEF"]), len(gfx_data), table_end)
+        gfx_data += gfx_extra
+        (out / "ramtable.bin").write_bytes((out / "ramtable.bin").read_bytes() + ram_high)
+        (out / "ramlow.bin").write_bytes(ram_low)
+        for (slot, number), p in fight.items():
+            where[FIGHT_TABLES[slot][0], number, False, "normal"] = p
+    (storage / gfx_name).write_bytes(gfx_data)
 
     sym = {}
     for m in mods.values():
@@ -238,7 +300,9 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
     slots = hal_build.bg_slots(names)
     if kid:
         slots.update({4 + i: (n, "normal") for i, n in enumerate(KID_TABLES + [KID_RAM_TABLE])})
-    hal_bin, hal_sym = hal_build.build(out / "hal", sym, where, slots, gfx_name, ram)
+        slots.update({slot: (name, "normal") for slot, (name, _) in FIGHT_TABLES.items()})
+    hal_bin, hal_sym = hal_build.build(out / "hal", sym, where, slots, gfx_name, ram,
+                                       limit=low_addr if kid else hal_build.HAL_LIMIT)
     lines = ["; Généré par tools/roomtest_build.py — ne pas modifier.",
              f"LEVELNO = {level_no}", f"SCRN = {scrn}", f"BGSET = {data.bgset1[level_no]}",
              f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}",
@@ -284,6 +348,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
             blocks.append((addr, stub))
         blocks.append((MISC_ADDR, build_misc(out, sym)))
         blocks.append((KID_RAM_ADDR, out / "ramtable.bin"))
+        blocks.append((low_addr, out / "ramlow.bin"))
     lpath = mdir / f"LEVEL{level_no}.bin"
     lpath.write_bytes(initialised_level(level_no))
     blocks.append((LEVEL_ADDR, lpath))

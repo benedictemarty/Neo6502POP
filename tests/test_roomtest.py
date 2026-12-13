@@ -429,3 +429,32 @@ def test_hal_index_stops_at_last_image_of_each_table():
     assert len(entries) == 4                                  # images 0 à 3, pas 128
     assert entries[1] == "        .byte $90, $34, $12, 4, 1"  # page, adresse, hauteur, octets
     assert lines[lines.index("slot_count") + 1] == "        .byte 4"
+
+
+@needs_neo
+def test_fight_images_loaded_and_intact(tmp_path_factory):
+    """Garde (CHTAB4.GD) et combat (CHTAB5) : chaque image est en mémoire graphique (fichier
+    de la clé) ou en RAM, et la RAM est intacte après une chute et des changements de salle."""
+    from popdata import asmbin
+    res = fall(tmp_path_factory, "fight", DEADLY_FALL, [0] * 40)
+    out, mem = res["out"], res["mem"]
+    picked = roomtest_build.fight_images(asmbin.load("FRAMEDEF"))
+    assert sum(1 for slot, _ in picked if slot == 7) == 32      # le garde
+    assert sum(1 for slot, _ in picked if slot == 8) == 19      # le prince, l'épée à la main
+    sym = (out / "hal/hal.sym").read_text()
+    gfx = (out / "storage/KIDGFX.BIN").read_bytes()
+    assert len(gfx) <= 32768
+    hal = (out / "hal/haldata.inc").read_text().splitlines()
+    pages = set()
+    for (slot, number), (_, data) in picked.items():
+        first = next(i for i, line in enumerate(hal) if line.startswith(f"idx_{slot} "))
+        fields = hal[first + 1 + number].split(".byte")[1].split(",")
+        page, lo, hi = (int(f.strip().lstrip("$"), 16) for f in fields[:3])
+        addr = lo | hi << 8
+        source = gfx if page == 0x90 else mem
+        assert source[addr:addr + len(data)] == data, (slot, number, page, addr)
+        pages.add(page)
+    assert pages == {0x00, 0x90}
+    end = int(re.search(r"^hal_end\s*=\s*\$(\w+)", sym, re.M)[1], 16)
+    low = (out / "ramlow.bin").stat().st_size
+    assert end <= 0x9000 - low                                  # la HAL ne les recouvre pas

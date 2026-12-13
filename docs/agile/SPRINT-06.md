@@ -63,3 +63,8 @@
 ## Mémoire du combat (v0.15.3, 2026-12-13)
 - Le combat demande deux tables : CHTAB4.GD (garde, 5135 octets) et 19 images de CHTAB5 (prince l'épée à la main, images 150 à 179, 3277 octets). Les lames sont dans CHTAB3, déjà chargée.
 - Index à 5 octets par image avec la page de la source ; tampon de relecture déplacé ; HAL jusqu'à `$7C06`.
+
+## Revue (US-044 : images de combat, v0.15.4, 2026-12-13)
+- 51 images chargées, contrôlées une à une en mémoire après une chute et des changements de salle. Aucune n'est encore affichée : le garde n'est pas activé.
+- Restes : 9 octets en mémoire graphique, 7 octets après CHTAB3, 338 octets entre la HAL et les images.
+- Risque : le code du garde et de l'épée devra trouver sa place (bloc `$F9C0`, zone SOUND `$EA0C-$EDFF`, marge de la HAL), à vérifier zone par zone.
