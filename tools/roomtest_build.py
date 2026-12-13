@@ -42,7 +42,8 @@ STUBS = {"SOUND": (0xEA00, 4), "MASTER": (0xF880, 14)}
 MARKMETERS, MARKKIDMETER = MISC_ADDR + 4 * 3, MISC_ADDR + 10 * 3
 RESTART_VEC = 0x6003                      # « jmp restart » du banc de test
 MISC_SYMBOLS = ["CharID", "KidStrength", "OppStrength", "ChgKidStr", "ChgOppStr",
-                "height", "markred", "markwipe"]
+                "height", "markred", "markwipe",
+                "lastpotion", "gotsword", "lightning", "lightcolor"]
 JOURNAL, JOURNAL_KID = 0x2000, 0xA800     # TOPCTRL occupe $2000 en mode KID
 PACKED, PACKED_KID = 0x9000, 0xC100       # écran relu, écrit après la dernière trame
 KID_TABLES = ["IMG.CHTAB1", "IMG.CHTAB2"]     # tables perso 0 et 1 (chtable1, chtable2)
@@ -64,6 +65,7 @@ KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "ba
                "checkpress", "checkspikes", "checkimpale", "checkslice", "shakeloose", "cutcheck",
                "PrepCut", "chgmeters", "KidLife", "KidStrength", "ChgOppStr",
                "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr"]
+OFF_KIDSTART = lvlmod.OFF_INFO + 0x40    # INFO : salle, case et sens de départ du prince
 LEVEL_ADDR = 0xB700
 HARNESS = 0x6000
 EXTRA_ADDR = 0xF9C0                       # mode KID : redémarrage et invite (après MISC)
@@ -83,13 +85,18 @@ def gfx_file(level_no):
     return "BGPAL.BIN" if room.Data().bgset1[level_no] == 1 else "BGDUN.BIN"
 
 
-def initialised_level(level_no):
-    """Niveau avec BLUESPEC après SETINITIALS (même règle que popdata.room)."""
+def initialised_level(level_no, start=None):
+    """Niveau avec BLUESPEC après SETINITIALS (même règle que popdata.room).
+
+    start (tests) : (salle, case 0-29, sens 'l' ou 'r') remplace le départ du prince."""
     data = room.Data()
     lvl = lvlmod.load(level_no)
     r = room.Room(data, lvl, level_no, 1)
     raw = bytearray(lvl.raw)
     raw[lvlmod.OFF_BLUESPEC:lvlmod.OFF_BLUESPEC + 720] = r.spec
+    if start:
+        scrn, block, face = start
+        raw[OFF_KIDSTART:OFF_KIDSTART + 3] = scrn, block, {"l": 0x00, "r": 0xFF}[face]
     return bytes(raw)
 
 
@@ -175,14 +182,18 @@ def expected_screen(lists, tables, char_tables=None, scr=None, msg=()):
 
 
 def decor_screen(level_no, scrn, mem):
-    """Décor de référence (0/1) avec l'état des torches et des fioles lu en mémoire : leur
-    image de départ est tirée au hasard."""
+    """Décor de référence (0/1) avec l'état des torches et des fioles lu en mémoire (leur
+    image de départ est tirée au hasard), et celui de l'épée (reflet, ramassage)."""
     data = room.Data()
     raw = bytearray(lvlmod.load(level_no).raw)
     animated = {lvlmod.PIECES.index(n) for n in ("torch", "flask")}
+    sword = lvlmod.PIECES.index("sword")
     for i in range(720):
-        if raw[lvlmod.OFF_BLUETYPE + i] & lvlmod.IDMASK in animated:
+        piece = raw[lvlmod.OFF_BLUETYPE + i] & lvlmod.IDMASK
+        if piece in animated or piece == sword:
             raw[lvlmod.OFF_BLUESPEC + i] = mem[LEVEL_ADDR + lvlmod.OFF_BLUESPEC + i]
+        if piece == sword:                    # une fois ramassée, la case devient du sol
+            raw[lvlmod.OFF_BLUETYPE + i] = mem[LEVEL_ADDR + lvlmod.OFF_BLUETYPE + i]
     lists = room.Room(data, lvlmod.parse(bytes(raw)), level_no, scrn).build()
     kind = "PAL" if data.bgset1[level_no] == 1 else "DUN"
     tables = [imgtab.load(f"IMG.BGTAB{n}.{kind}") for n in (1, 2)]
@@ -250,7 +261,7 @@ def build_misc(out, symbols):
 
 
 def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redraw=False,
-          strength=3):
+          strength=3, start=None):
     kid = kid or play
     if kid and not play and frames > 129:     # RECORDS ($A900) s'arrête aux listes d'images ($AC00)
         raise ValueError("128 trames animées au plus")
@@ -350,7 +361,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         blocks.append((KID_RAM_ADDR, out / "ramtable.bin"))
         blocks.append((low_addr, out / "ramlow.bin"))
     lpath = mdir / f"LEVEL{level_no}.bin"
-    lpath.write_bytes(initialised_level(level_no))
+    lpath.write_bytes(initialised_level(level_no, start))
     blocks.append((LEVEL_ADDR, lpath))
     if kid:                                   # rechargé à chaque redémarrage
         (storage / f"LEVEL{level_no}.BIN").write_bytes(lpath.read_bytes())

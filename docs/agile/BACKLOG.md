@@ -19,6 +19,8 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-040 | En tant que développeur, je veux une vraie HAL `drawall` (remplace GRAFIX.DRAWALL dans le binaire du jeu) et la boucle SURE/FAST. | P1 | 8 | En cours (sprint 6) : HAL branchée, retournement à la volée, tables perso et découpes, **prince affiché par le code d'origine** ; enchaînement des trames et fond restauré (v0.12.0) ; commandes du joueur et changement de salle (v0.13.0) ; reste msg, contours XOR, essai sur la carte |
 | US-042 | En tant que joueur, je veux perdre de la vie, mourir et recommencer le niveau sans relancer le programme. | P1 | 3 | Terminé (sprint 6, v0.14.0) dans l'émulateur ; messages en images à faire |
 | US-044 | En tant que développeur, je veux libérer assez de mémoire pour les images des gardes. | P1 | 3 | index de la HAL raccourcis puis compactés (v0.15.3), environ 9,1 Ko disponibles ; CHTAB4.GD et les images de combat de CHTAB5 sont chargées (v0.15.4). Terminé dans l'émulateur |
+| US-045 | En tant que joueur, je veux ramasser l'épée. | P1 | 2 | Terminé (sprint 6, v0.16.0) dans l'émulateur ; musique de l'épée à faire |
+| US-046 | En tant que joueur, je veux boire les fioles (défaut : images des postures 191-205 non chargées, prince invisible pendant la gorgée). | P2 | 3 | À faire ; mémoire des images pleine |
 | US-043 | En tant que joueur, je veux voir ma jauge de vie. | P1 | 2 | Terminé (sprint 6, v0.15.0) dans l'émulateur ; monochrome (couleurs : US-009) |
 
 ## Épopée E1 : Données

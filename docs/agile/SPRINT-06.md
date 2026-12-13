@@ -68,3 +68,10 @@
 - 51 images chargées, contrôlées une à une en mémoire après une chute et des changements de salle. Aucune n'est encore affichée : le garde n'est pas activé.
 - Restes : 9 octets en mémoire graphique, 7 octets après CHTAB3, 338 octets entre la HAL et les images.
 - Risque : le code du garde et de l'épée devra trouver sa place (bloc `$F9C0`, zone SOUND `$EA0C-$EDFF`, marge de la HAL), à vérifier zone par zone.
+
+## Revue (US-045 : l'épée, v0.16.0, 2026-12-13)
+- Ramassage joué par le code d'origine depuis les deux côtés de la salle 15 ; contrôle visuel : épée au sol, brandie, rengainée, puis case vide.
+- Éclairs blancs (épée) et rouge (blessure) par la palette.
+- Non vérifié : le trajet du joueur depuis le départ jusqu'à la salle 15 ; la carte réelle.
+- Trouvé : boire une fiole affiche un prince invisible (US-046, défaut antérieur).
+- Place restante : 217 octets dans le bloc `$F9C0`, 35 après MISC, 334 dans le banc de test.

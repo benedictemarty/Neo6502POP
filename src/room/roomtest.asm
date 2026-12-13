@@ -156,6 +156,7 @@ do_fast:
         jsr POP_addchars
         jsr POP_fast
         jsr POP_drawall
+        jsr flash
         jsr death_prompt
 frame_done:
 .if PLAY
@@ -593,6 +594,39 @@ restart:
         jsr api
         jsr level_start
         jmp frame_done
+
+; éclairs de l'original (flashon, TOPCTRL.S) : blanc au ramassage de l'épée, rouge quand le
+; prince est blessé. L'original montre une page basse résolution unie ; ici la couleur 0
+; (le noir du fond) change de teinte pendant la trame.
+flash:
+        ldy #0                ; rang de la teinte : 0 noir, 1 blanc, 2 rouge
+        lda POP_lightning
+        beq fl_hurt
+        dec POP_lightning
+        iny
+        bra fl_set
+fl_hurt:
+        lda POP_ChgKidStr
+        bpl fl_set
+        ldy #2
+fl_set:
+        cpy flashcol
+        beq fl_done
+        sty flashcol
+        stz P                 ; 5,32 : couleur 0
+        lda fl_red,y
+        sta P+1
+        lda fl_gb,y
+        sta P+2
+        sta P+3
+        lda #32
+        ldx #5
+        jsr api
+fl_done:
+        rts
+fl_red  .byte 0, 255, 255
+fl_gb   .byte 0, 255, 0
+flashcol .byte 0
 
 ; invite de l'original, en bas de la zone de jeu (les messages en images : à faire)
 death_prompt:

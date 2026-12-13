@@ -90,10 +90,10 @@ def package(out, level_no, scrn, name, emulator=True, **options):
 
 
 def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), redraw=False,
-        strength=3):
+        strength=3, start=None):
     out = Path(out)
     neo_file = package(out, level_no, scrn, "ROOMTEST.NEO", kid=kid, frames=frames,
-                       inputs=inputs, redraw=redraw, strength=strength)
+                       inputs=inputs, redraw=redraw, strength=strength, start=start)
     dump = out / "memory.dump"
     if dump.exists():
         dump.unlink()

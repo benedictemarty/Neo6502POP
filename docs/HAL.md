@@ -60,6 +60,11 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | `$F900` | MISC réduit (`src/game/misc.asm`) : `DECSTR` et marquage des jauges, le reste en rts |
 | `$F9C0` | début de niveau, redémarrage et invite (fin de `roomtest.asm`) |
 
+## Épée et éclairs (US-045)
+- `TryPickup`, `pickupsword` et `RemoveObj` d'origine sont utilisés tels quels ; `potioneffect` (`misc.asm`) pose `gotsword` et `lightning`. Les potions ne sont pas gérées.
+- L'original fait un éclair en montrant une page basse résolution unie ; le banc change la couleur 0 (le fond noir) par 5,32 pendant la trame : blanc tant que `lightning` n'est pas nul, rouge quand le prince perd de la vie. Le blanc et le décor se confondent alors.
+- Essais : `initialised_level(niveau, start=(salle, case, sens))` déplace le départ du prince.
+
 ## Mort et redémarrage (US-042)
 - Les chutes et les pics appellent `DECSTR` (`misc.asm`), puis `chgmeters` d'origine met à jour la force ; `ctrlplayer` d'origine détecte la mort.
 - L'invite « Press button to continue » est du texte Neo6502 (5,6). Les messages en images, le clignotement et le retour à la démo après un délai ne sont pas faits.

@@ -284,17 +284,8 @@ def fall(tmp_path_factory, name, start, held):
     """Le prince part en l'air à START ; HELD = commandes, une par trame."""
     if NEO is None:
         pytest.skip("émulateur absent")
-    original = roomtest_build.initialised_level
-
-    def moved(level_no):
-        raw = bytearray(original(level_no))
-        raw[level.OFF_INFO + 0x40:level.OFF_INFO + 0x43] = bytes([*start, 0])
-        return bytes(raw)
-
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(roomtest_build, "initialised_level", moved)
-        res = roomtest_run.run(1, 1, tmp_path_factory.mktemp(name), NEO, kid=True,
-                               frames=len(held) + 1, inputs=held)
+    res = roomtest_run.run(1, 1, tmp_path_factory.mktemp(name), NEO, kid=True,
+                           frames=len(held) + 1, inputs=held, start=(*start, "l"))
     out = res["out"]
     mem = (out / "memory.dump").read_bytes()
     inc = (out / "roomdata.inc").read_text()
@@ -458,3 +449,76 @@ def test_fight_images_loaded_and_intact(tmp_path_factory):
     end = int(re.search(r"^hal_end\s*=\s*\$(\w+)", sym, re.M)[1], 16)
     low = (out / "ramlow.bin").stat().st_size
     assert end <= 0x9000 - low                                  # la HAL ne les recouvre pas
+
+
+# ---------------------------------------------------------------------------
+# US-044 : l'épée de la salle 15 se ramasse (séquence, image et effet d'origine)
+# ---------------------------------------------------------------------------
+SWORD_ROOM, SWORD_BLOCK = 15, 22
+PICK = [0] * 30 + [16] * 6 + [0] * 60         # debout, on presse le bouton près de l'épée
+
+
+def pick_up(tmp_path_factory, block, face, frames):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(1, SWORD_ROOM, tmp_path_factory.mktemp("sword"), NEO, kid=True,
+                           frames=frames, inputs=PICK[:frames - 1],
+                           start=(SWORD_ROOM, block, face))
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
+    sym = (res["out"] / "roomtest.sym").read_text()
+    res["flash"] = mem[int(re.search(r"^flashcol\s*=\s*\$(\w+)", sym, re.M)[1], 16)]
+    cell = level.OFF_BLUETYPE + (SWORD_ROOM - 1) * 30 + SWORD_BLOCK
+    res["piece"] = mem[roomtest_build.LEVEL_ADDR + cell] & level.IDMASK
+    res["posns"] = [int(line.split()[1], 16) for line in res["journal"].splitlines()
+                    if line.startswith("F ")]
+    res["errors"] = {line.split()[5] + line.split()[6]
+                     for line in res["journal"].splitlines() if line.startswith("F ")}
+    return res
+
+
+def test_initialised_level_can_move_the_start():
+    raw = roomtest_build.initialised_level(1, start=(15, 23, "r"))
+    assert list(raw[level.OFF_INFO + 0x40:level.OFF_INFO + 0x43]) == [15, 23, 0xFF]
+
+
+@needs_neo
+@pytest.mark.parametrize("block, face", [(23, "l"), (21, "r")])
+def test_sword_is_picked_up_from_both_sides(tmp_path_factory, block, face):
+    res = pick_up(tmp_path_factory, block, face, len(PICK))
+    assert res["var"]("gotsword") == 1
+    assert res["piece"] == level.PIECES.index("floor")        # la case redevient du sol
+    assert set(range(229, 241)) <= set(res["posns"])          # brandie puis rengainée
+    assert res["posns"][-1] == 15                             # debout à la fin
+    assert res["errors"] == {"0000"}
+    assert res["pixels_diff_neo"] == 0
+    assert res["flash"] == 0                                  # les éclairs sont finis
+
+
+@needs_neo
+def test_sword_stays_without_the_button(tmp_path_factory):
+    res = pick_up(tmp_path_factory, 23, "l", 30)
+    assert res["var"]("gotsword") == 0
+    assert res["piece"] == level.PIECES.index("sword")
+
+
+@needs_neo
+def test_sword_pickup_flashes_white(tmp_path_factory):
+    posns = pick_up(tmp_path_factory, 23, "l", 64)["posns"]
+    effect = posns.index(229)                 # l'effet précède la première posture brandie
+    shown = [pick_up(tmp_path_factory, 23, "l", effect + 2 + k)["flash"] for k in (0, 1, 2, 3)]
+    assert shown == [1, 1, 1, 0]              # trois trames blanches puis le noir
+
+
+@needs_neo
+def test_hurt_flashes_red(tmp_path_factory):
+    flashes = []
+    for frames in range(8, 24):
+        res = fall(tmp_path_factory, f"red{frames}", MEDIUM_FALL, [0] * frames)
+        mem = (res["out"] / "memory.dump").read_bytes()
+        sym = (res["out"] / "roomtest.sym").read_text()
+        flashes.append(mem[int(re.search(r"^flashcol\s*=\s*\$(\w+)", sym, re.M)[1], 16)])
+        if flashes[-2:] == [2, 0]:
+            break
+    assert flashes.count(2) == 1, flashes     # une seule trame rouge, à la réception
