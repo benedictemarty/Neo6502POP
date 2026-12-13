@@ -54,3 +54,8 @@
 - Jauge illisible (rayures blanches sur sol blanc) : dessinée en orange plein. La v0.15.0 était validée par comparaison de pixels, sans contrôle de lisibilité.
 - Torches éteintes dans la salle de départ et après une mort : le démarrage passe par `PrepCut`, comme `FirstFrame` d'origine.
 - Vérifié, pas un défaut : le prince disparaît derrière le pilier de la salle de départ (case 3, étage du milieu) parce que l'original dessine la colonne avant des pilotis en mode opaque dans le donjon (`FRAMEADV.S`, lignes 803-804), sur 21 × 59 pixels. À cet endroit, « haut » fait sauter contre le plafond ; la prise est une case à gauche, face à droite.
+
+## Préparation des gardes (v0.15.2, 2026-12-13)
+- Niveau 1 : épée en salle 15, gardes en salles 3 et 21.
+- Mémoire : CHTAB4.GD demande 5134 octets ; libres : environ 3 Ko en RAM (après ce changement) et 3,5 Ko en mémoire graphique. La table devra être répartie entre les deux.
+- À établir : quelles autres tables d'images le combat exige.

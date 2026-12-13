@@ -662,6 +662,11 @@ op_mask:
 ; ------------------------------------------------------------------
 ; lookup : slot, eimg -> roff, rw, rh, rstride, rwreal0, rbytes ; C=1 si absente
 lookup:
+        ldx slot                      ; image au-delà de l'index de sa table : absente
+        lda eimg
+        and #$7F
+        cmp slot_count,x
+        bcs lk_none
         lda slot
         asl a
         tax

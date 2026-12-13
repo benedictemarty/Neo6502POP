@@ -34,12 +34,18 @@ def index_lines(where, slots, ram=None):
     ram = ram or {}
     lines = ["slot_page"]
     lines += [f"        .byte ${0 if slot in ram else 0x90:02x}" for slot in range(N_SLOTS)]
+    # un index s'arrête à la dernière image présente de sa table (la place manque)
+    count = {slot: max((i + 1 for i in range(128)
+                        if where.get((name, i, False, variant)) is not None), default=0)
+             for slot, (name, variant) in slots.items()}
+    lines.append("slot_count")
+    lines += [f"        .byte {count.get(slot, 0)}" for slot in range(N_SLOTS)]
     lines.append("idx_ptr")
     for slot in range(N_SLOTS):
         lines.append(f"        .word idx_{slot}" if slot in slots else "        .word 0")
     for slot, (name, variant) in sorted(slots.items()):
         lines.append(f"idx_{slot}                           ; {name} {variant}")
-        for idx in range(128):
+        for idx in range(count[slot]):
             p = where.get((name, idx, False, variant))
             if p is None or p.image.height == 0:
                 lines.append("        .byte $ff, 0, 0, 0, 0, 0, 0, 0")

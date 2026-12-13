@@ -411,3 +411,20 @@ def test_torches_burn_in_the_start_room(tmp_path_factory):
         for seen, x in zip(flames, (28, 56)):
             seen.add("".join(res["screen"][y][x:x + 21] for y in range(64, 84)))
     assert all(len(seen) > 1 for seen in flames), [len(f) for f in flames]
+
+
+# ---------------------------------------------------------------------------
+# US-044 : index d'images de la HAL réduits à la taille de chaque table
+# ---------------------------------------------------------------------------
+def test_hal_index_stops_at_last_image_of_each_table():
+    class Image:
+        height, width_px, stride = 4, 7, 1
+
+    class Placement:
+        image, offset = Image(), 0
+
+    where = {("T", i, False, "normal"): Placement() for i in (1, 3)}
+    lines = hal_build.index_lines(where, {0: ("T", "normal")})
+    entries = lines[lines.index(next(l for l in lines if l.startswith("idx_0 "))) + 1:]
+    assert len(entries) == 4                                  # images 0 à 3, pas 128
+    assert lines[lines.index("slot_count") + 1] == "        .byte 4"

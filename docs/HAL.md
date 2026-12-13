@@ -103,3 +103,6 @@ La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère
 - Elle n'est appelée par `FAST` que si les blocs 20 à 22 sont marqués : `MarkKidMeter` (`misc.asm`), appelé par `checkmeters` quand la force change, et par le banc de test après chaque décor neuf, comme `drawbg`.
 - Dernier point de vie : l'original ne dessine le triangle que sur une de ses deux pages, d'où le clignotement. La HAL n'a qu'un écran : le banc de test alterne `PAGE` et marque la jauge à chaque trame.
 - Jauge de l'adversaire : pas encore (aucun garde).
+
+## Index des images (US-044)
+L'index d'une table s'arrête à sa dernière image présente (`slot_count`, une entrée par emplacement) au lieu de 128 entrées. La HAL finit vers `$8212` au niveau 1, soit environ 3 Ko libérés avant le tampon de relecture (`$8E00`), pour les images des gardes.
