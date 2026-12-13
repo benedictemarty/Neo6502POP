@@ -40,6 +40,13 @@ recptr  = $FA                ; libre : la HAL n'utilise que $F0-$F7
         * = $6000
 
 start:
+        jmp boot
+.if KID
+        jmp restart           ; $6003 : cible du RESTART d'origine (mort du prince)
+.endif
+boot:
+        tsx
+        stx savesp
         sei
         cld                   ; pile conservée : retour à NeoDOS ou au chargeur
         lda #<JOURNAL
@@ -59,68 +66,12 @@ start:
         jsr cr
 
 .if KID
-        ; ---- prince : sous-ensemble de RESTART (TOPCTRL.S:256) sans matériel Apple
-        lda #LEVELNO
-        sta POP_level
-        lda #BGSET
-        sta POP_BGset1
-        stz POP_timebomb      ; decodeim fait « ora timebomb »
-        lda #86               ; pas d'adversaire
-        sta POP_ShadFace
-        stz POP_nummob
-        stz POP_createshad
-        stz POP_mergetimer
-        stz POP_backtolife
-        stz POP_ChgKidStr
-        stz POP_gotsword
-        ; variables remises à zéro par RESTART, et commandes au repos
-        stz POP_numtrans
-        stz POP_exitopen
-        stz POP_lightning
-        stz POP_EnemyAlert
-        stz POP_stunned
-        stz POP_heroic
-        stz POP_OppStrength
-        stz POP_msgtimer
-        stz POP_message
-        stz POP_vibes
-        stz POP_CUTTIMER
-        stz POP_cutplan
-        stz POP_joyon         ; clavier
-        stz POP_ManCtrl
-        stz POP_kbdX
-        stz POP_kbdY
-        stz POP_BTN0
-        stz POP_BTN1
-        ldx #4
--       stz POP_clrSEL,x
-        dex
-        bpl -
-        lda #3                ; initmaxstr
-        sta POP_origstrength
-        jsr POP_startkid
-        lda POP_KidScrn       ; FirstFrame : cutscrn <- KidScrn
-        sta POP_VisScrn
-        sta POP_SCRNUM
-        sta POP_cutscrn
-        jsr POP_GETSCRNS
-        ; DoSure : décor
-        jsr POP_ZEROLSTS
-        jsr POP_SURE
-        jsr POP_zeropeels
-        jsr POP_zerored
-        jsr POP_drawall
+        jsr level_start
         lda #'S'
         jsr wchar
         lda POP_KidScrn
         jsr hex8
         jsr cr
-        ; DoFast : personnages
-        jsr POP_ZEROLSTS
-        lda POP_VisScrn
-        sta POP_SCRNUM
-        jsr POP_addchars
-        jsr POP_fast
         lda #'L'
         jsr wchar
         lda POP_bgX
@@ -130,7 +81,6 @@ start:
         lda POP_fgX
         jsr hex8
         jsr cr
-        jsr POP_drawall
 
 .if PLAY || FRAMES > 1
         ; ---- trames suivantes : NextFrame d'origine sans gardes, sons ni messages
@@ -146,6 +96,9 @@ start:
 .endif
 anim_loop:
         jsr read_input
+        stz POP_ChgKidStr     ; MainLoop d'origine
+        stz POP_ChgOppStr
+        stz POP_SongCue       ; pas de son : la musique de mort est déjà « finie »
         jsr POP_animmobs
         jsr POP_animtrans
         ; DoKid
@@ -171,6 +124,7 @@ anim_loop:
         jsr POP_shakeloose
 kid_skip:
         jsr POP_SaveKid
+        jsr POP_chgmeters     ; applique les pertes de vie
         jsr POP_cutcheck      ; le prince a-t-il quitté la salle ?
         jsr POP_PrepCut
         lda #86               ; pas encore de gardes (tables CHTAB4 non chargées)
@@ -194,6 +148,8 @@ do_fast:
         jsr POP_addchars
         jsr POP_fast
         jsr POP_drawall
+        jsr death_prompt
+frame_done:
 .if PLAY
 -       jsr frame_count       ; 12 images/s : 5 retours de trame à 60 Hz
         sec
@@ -318,6 +274,75 @@ do_fast:
         jmp $FFFF
 .endif
         rts
+
+; ------------------------------------------------------------------
+; level_start : début du niveau (premier lancement et redémarrage après la mort)
+.if KID
+level_start:
+        ; ---- prince : sous-ensemble de RESTART (TOPCTRL.S:256) sans matériel Apple
+        lda #LEVELNO
+        sta POP_level
+        lda #BGSET
+        sta POP_BGset1
+        stz POP_timebomb      ; decodeim fait « ora timebomb »
+        lda #86               ; pas d'adversaire
+        sta POP_ShadFace
+        stz POP_nummob
+        stz POP_createshad
+        stz POP_mergetimer
+        stz POP_backtolife
+        stz POP_ChgKidStr
+        stz POP_gotsword
+        ; variables remises à zéro par RESTART, et commandes au repos
+        stz POP_numtrans
+        stz POP_exitopen
+        stz POP_lightning
+        stz POP_EnemyAlert
+        stz POP_stunned
+        stz POP_heroic
+        stz POP_OppStrength
+        stz POP_msgtimer
+        stz POP_message
+        stz POP_vibes
+        stz POP_CUTTIMER
+        stz POP_cutplan
+        stz POP_joyon         ; clavier
+        stz POP_ManCtrl
+        stz POP_kbdX
+        stz POP_kbdY
+        stz POP_BTN0
+        stz POP_BTN1
+        ldx #4
+-       stz POP_clrSEL,x
+        dex
+        bpl -
+        stz POP_SongCue
+        lda #$ff              ; initgame : pas de limite de temps
+        sta POP_MinLeft
+        sta POP_SecLeft
+        lda #3                ; initmaxstr
+        sta POP_origstrength
+        jsr POP_startkid
+        lda POP_KidScrn       ; FirstFrame : cutscrn <- KidScrn
+        sta POP_VisScrn
+        sta POP_SCRNUM
+        sta POP_cutscrn
+        jsr POP_GETSCRNS
+        ; DoSure : décor
+        jsr POP_ZEROLSTS
+        jsr POP_SURE
+        jsr POP_zeropeels
+        jsr POP_zerored
+        jsr POP_drawall
+        ; DoFast : personnages
+        jsr POP_ZEROLSTS
+        lda POP_VisScrn
+        sta POP_SCRNUM
+        jsr POP_addchars
+        jsr POP_fast
+        jsr POP_drawall
+        rts
+.endif
 
 ; ------------------------------------------------------------------
 ; read_input : manette (bits 0 gauche, 1 droite, 2 haut, 3 bas, 4-7 boutons)
@@ -520,8 +545,83 @@ s_end   .null "FIN"
 frameno  .byte 0
 lasttick .byte 0
 buttons  .byte 0
+savesp   .byte 0
         .include "inputs.inc"
         .cerror * > HAL_INIT, "banc de test trop grand"
 py       .byte 0
 acc      .byte 0
 addr     .fill 3, 0
+
+; ------------------------------------------------------------------
+; Redémarrage et invite, chargés en $F980 (après le MISC réduit, sous le noyau) :
+; assemblés à la suite du banc de test, puis séparés par tools/roomtest_run.py.
+extra_start
+.if KID
+        .logical $F980
+; ------------------------------------------------------------------
+; restart : remplace RESTART d'origine (ctrlplayer y saute quand le prince est mort et
+; qu'un bouton est enfoncé). Recharge le niveau depuis la clé, comme l'original depuis
+; la disquette, puis reprend la boucle.
+restart:
+.if PLAY || FRAMES > 1
+        ldx savesp            ; on sort de ctrlplayer sans y revenir
+        txs
+        lda #12               ; 2,12 : efface l'écran
+        ldx #2
+        jsr api
+        stz HAL_PEELN         ; fonds sauvegardés périmés
+        lda #<level_name      ; 3,2 : niveau neuf (portes, dalles, sol)
+        sta P
+        lda #>level_name
+        sta P+1
+        lda #<LEVEL_ADDR
+        sta P+2
+        lda #>LEVEL_ADDR
+        sta P+3
+        lda #2
+        ldx #3
+        jsr api
+        jsr level_start
+        jmp frame_done
+
+; invite de l'original, en bas de la zone de jeu (les messages en images : à faire)
+death_prompt:
+        lda POP_KidLife
+        bmi dp_done           ; vivant
+        lda POP_msgtimer
+        beq dp_done
+        lda POP_message
+        cmp #2                ; ContMsg
+        bne dp_done
+        lda #15               ; 5,64 couleur ; 5,65 fond opaque
+        sta P
+        lda #64
+        ldx #5
+        jsr api
+        lda #1
+        sta P
+        lda #65
+        ldx #5
+        jsr api
+        lda #PROMPT_X
+        sta P
+        stz P+1
+        lda #PROMPT_Y
+        sta P+2
+        stz P+3
+        lda #<prompt
+        sta P+4
+        lda #>prompt
+        sta P+5
+        lda #6                ; 5,6 texte
+        ldx #5
+        jsr api
+dp_done:
+        rts
+
+level_name  .ptext LEVELFILE                  ; chaînes préfixées par leur longueur
+prompt      .ptext "Press button to continue"
+.endif
+        .cerror * > $FC00, "redémarrage trop grand"
+        .here
+.endif

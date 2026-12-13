@@ -55,7 +55,15 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | `$A800`-`$A8FF` | journal (écrit aussi en jeu) |
 | `$A900`-`$ABFF` | enregistrements par trame (tests seulement) |
 | `$C100`-`$CFFF` | fonds sauvegardés sous le prince |
-| `$EA00`, `$F880`, `$F900` | rts à la place des modules son, MASTER et MISC |
+| `$B700` | niveau (rechargé depuis `LEVEL1.BIN` à chaque redémarrage) |
+| `$EA00`, `$F880` | rts à la place des modules son et MASTER |
+| `$F900` | MISC réduit (`src/game/misc.asm`) : `DECSTR`, le reste en rts |
+| `$F980` | redémarrage et invite (fin de `roomtest.asm`) |
+
+## Mort et redémarrage (US-042)
+- Les chutes et les pics appellent `DECSTR` (`misc.asm`), puis `chgmeters` d'origine met à jour la force ; `ctrlplayer` d'origine détecte la mort.
+- L'invite « Press button to continue » est du texte Neo6502 (5,6). Les messages en images, le clignotement et le retour à la démo après un délai ne sont pas faits.
+- `RESTART` d'origine (`sta ALTZPon`) est remplacé par un saut vers `$6003` : écran effacé, fonds oubliés, niveau rechargé depuis la clé, puis même initialisation qu'au premier départ.
 
 ## Trames et fond sous les personnages (peel)
 Le mode 0 n'a qu'une page : la restauration porte sur la trame **précédente** (et non deux trames avant, comme sur Apple II).

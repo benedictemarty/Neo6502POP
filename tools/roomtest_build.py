@@ -16,6 +16,7 @@ Produit dans DOSSIER :
 """
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -33,9 +34,12 @@ KID_MODULES = {"TOPCTRL": 0x2000, "FRAMEDEF": 0x2800, "SEQTABLE": 0x3000, "CTRL"
                "MOVER": 0xEE00}
 # MISC ($F900-$FE2B) chevauche le noyau Neo6502 ($FC00) : non chargé, sa table de sauts
 # (19 entrées, GAMEEQ « dum misc ») est remplacée par des rts (US-024 : le déplacer)
-MISC_ADDR, MISC_ENTRIES = 0xF900, 19
+MISC_ADDR = 0xF900
 # modules non chargés mais appelés : table de sauts remplacée par des rts
-STUBS = {"SOUND": (0xEA00, 4), "MASTER": (0xF880, 14), "MISC": (MISC_ADDR, MISC_ENTRIES)}
+STUBS = {"SOUND": (0xEA00, 4), "MASTER": (0xF880, 14)}
+# MISC : table de sauts réduite, avec DECSTR (src/game/misc.asm)
+RESTART_VEC = 0x6003                      # « jmp restart » du banc de test
+MISC_SYMBOLS = ["CharID", "KidStrength", "OppStrength", "ChgKidStr", "ChgOppStr"]
 JOURNAL, JOURNAL_KID = 0x2000, 0xA800     # TOPCTRL occupe $2000 en mode KID
 PACKED, PACKED_KID = 0x9000, 0xC100       # écran relu, écrit après la dernière trame
 KID_TABLES = ["IMG.CHTAB1", "IMG.CHTAB2"]     # tables perso 0 et 1 (chtable1, chtable2)
@@ -51,9 +55,11 @@ KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "ba
                "msgtimer", "message", "vibes", "joyon", "ManCtrl", "kbdX", "kbdY", "BTN0", "BTN1",
                "clrSEL", "ctrlplayer", "animmobs", "animtrans", "checkbarr", "collisions", "checkgate",
                "checkpress", "checkspikes", "checkimpale", "checkslice", "shakeloose", "cutcheck",
-               "PrepCut"]
+               "PrepCut", "chgmeters", "KidLife", "KidStrength", "ChgOppStr",
+               "SongCue", "MinLeft", "SecLeft"]
 LEVEL_ADDR = 0xB700
 HARNESS = 0x6000
+EXTRA_ADDR = 0xF980                       # mode KID : redémarrage et invite (après MISC)
 SCREEN_X0, SCREEN_Y0 = hal_build.SCREEN_X0, hal_build.SCREEN_Y0   # zone de jeu centrée
 # entrée retournée synthétique ajoutée à la liste mid (test du miroir à la volée) :
 # image 26 de BGTAB1 (pilier, asymétrique), STA + miroir, XCO 30, OFFSET 3, YCO 150
@@ -133,6 +139,18 @@ def expected_screen(lists, tables, char_tables=None, scr=None):
     return scr
 
 
+def build_misc(out, symbols):
+    """Assemble src/game/misc.asm (MISC réduit) ; renvoie le chemin du binaire."""
+    (out / "miscdata.inc").write_text("".join(f"POP_{n} = ${symbols[n]:04x}\n" for n in MISC_SYMBOLS))
+    src, binary = out / "misc.asm", out / "misc.bin"
+    src.write_text((ROOT / "src/game/misc.asm").read_text(encoding="utf-8"), encoding="utf-8")
+    r = subprocess.run(["64tass", "--mw65c02", "--nostart", "-q", "-o", str(binary), str(src)],
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError(f"assemblage de MISC :\n{r.stderr}")
+    return binary
+
+
 def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redraw=False):
     kid = kid or play
     if kid and not play and frames > 129:     # RECORDS ($A900) s'arrête aux listes d'images ($AC00)
@@ -180,6 +198,8 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}",
              f"HAL_INIT = ${hal_build.HAL_ADDR:04x}",
              f"HAL_ERRORS = ${hal_sym['hal_errors']:04x}", f"HAL_UNSUP = ${hal_sym['hal_unsup']:04x}",
+             f"HAL_PEELN = ${hal_sym['peel_n']:04x}", f"LEVEL_ADDR = ${LEVEL_ADDR:04x}",
+             f"LEVELFILE = \"LEVEL{level_no}.BIN\"", "PROMPT_X = 88", "PROMPT_Y = 206",
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
              f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}", f"FRAMES = {frames}",
@@ -205,6 +225,8 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         blob = mods[name].data
         if name == "GRAFIX":                  # « drawall » -> HAL
             blob = patches.patch_grafix_drawall(mods[name], hal_sym["hal_drawall"])
+        elif name == "TOPCTRL":               # « RESTART » -> banc de test
+            blob = patches.patch_topctrl_restart(mods[name], RESTART_VEC)
         path.write_bytes(blob)
         blocks.append((org, path))
     blocks.append((hal_build.HAL_ADDR, hal_bin))
@@ -213,10 +235,13 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
             stub = mdir / f"{name}_STUB.bin"
             stub.write_bytes(bytes([0x60, 0xEA, 0xEA]) * entries)
             blocks.append((addr, stub))
+        blocks.append((MISC_ADDR, build_misc(out, sym)))
         blocks.append((KID_RAM_ADDR, out / "ramtable.bin"))
     lpath = mdir / f"LEVEL{level_no}.bin"
     lpath.write_bytes(initialised_level(level_no))
     blocks.append((LEVEL_ADDR, lpath))
+    if kid:                                   # rechargé à chaque redémarrage
+        (storage / f"LEVEL{level_no}.BIN").write_bytes(lpath.read_bytes())
 
     lists = room.build_lists(level_no, scrn, data)
     if not kid:

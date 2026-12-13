@@ -16,7 +16,7 @@ import play as play_tool
 import roomtest_build
 import roomtest_run
 import run_neo
-from popdata import room
+from popdata import level, room
 
 NEO = run_neo.neo_binary()
 needs_neo = pytest.mark.skipif(NEO is None or shutil.which("64tass") is None,
@@ -272,3 +272,81 @@ def test_climb_leaves_hal_intact_and_reports_no_error(tmp_path_factory, side):
     mem = (out / "memory.dump").read_bytes()
     binary = (out / "hal/hal.bin").read_bytes()
     assert mem[start:end] == binary[start - hal_build.HAL_ADDR:end - hal_build.HAL_ADDR]
+
+
+# ---------------------------------------------------------------------------
+# US-042 : perte de vie, mort et redémarrage (chutes obtenues en déplaçant le départ)
+# ---------------------------------------------------------------------------
+MEDIUM_FALL, DEADLY_FALL = (15, 1), (22, 3)                  # (salle, bloc) du niveau 1
+
+
+def fall(tmp_path_factory, name, start, held):
+    """Le prince part en l'air à START ; HELD = commandes, une par trame."""
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    original = roomtest_build.initialised_level
+
+    def moved(level_no):
+        raw = bytearray(original(level_no))
+        raw[level.OFF_INFO + 0x40:level.OFF_INFO + 0x43] = bytes([*start, 0])
+        return bytes(raw)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(roomtest_build, "initialised_level", moved)
+        res = roomtest_run.run(1, 1, tmp_path_factory.mktemp(name), NEO, kid=True,
+                               frames=len(held) + 1, inputs=held)
+    out = res["out"]
+    mem = (out / "memory.dump").read_bytes()
+    inc = (out / "roomdata.inc").read_text()
+
+    def var(label):
+        return mem[int(re.search(rf"^POP_{label} = \$(\w+)", inc, re.M)[1], 16)]
+
+    frames = [[int(v, 16) for v in f] for f in frame_lines(res["journal"])]
+    assert len(frames) == len(held), res["journal"]
+    return dict(res, frames=frames, mem=mem, var=var)
+
+
+@pytest.fixture(scope="module")
+def dead(tmp_path_factory):
+    return fall(tmp_path_factory, "dead", DEADLY_FALL, [0] * 60)
+
+
+@pytest.fixture(scope="module")
+def reborn(tmp_path_factory):
+    return fall(tmp_path_factory, "reborn", DEADLY_FALL, [0] * 60 + [BUTTON] + [0] * 3)
+
+
+@needs_neo
+def test_medium_fall_costs_one_life_point(tmp_path_factory):
+    res = fall(tmp_path_factory, "medium", MEDIUM_FALL, [0] * 40)
+    assert res["var"]("KidLife") == 0xFF                      # vivant
+    assert res["var"]("KidStrength") == 2
+
+
+@needs_neo
+def test_deadly_fall_kills_and_asks_for_button(dead):
+    assert dead["var"]("KidStrength") == 0
+    assert dead["var"]("KidLife") < 0x80                      # mort
+    assert dead["var"]("message") == 2 and dead["var"]("msgtimer") > 0
+    # l'invite est écrite en bas de la zone de jeu, par-dessus le décor attendu
+    diff = sum(a != b for got, exp in zip(dead["screen"][182:190], dead["expected"]["screen"][182:190])
+               for a, b in zip(got[68:212], exp[68:212]))
+    assert diff > 150
+
+
+@needs_neo
+def test_button_restarts_the_level(tmp_path_factory, dead, reborn):
+    assert reborn["var"]("KidLife") == 0xFF and reborn["var"]("KidStrength") == 3
+    assert reborn["var"]("msgtimer") == 0
+    room_of = lambda f: f[3]
+    assert room_of(reborn["frames"][59]) != DEADLY_FALL[0]    # le corps est tombé plus bas
+    assert room_of(reborn["frames"][60]) == DEADLY_FALL[0]    # revenu au départ
+    out = reborn["out"]
+    # le niveau est rechargé depuis la clé : après 3 trames, même état qu'à un premier départ
+    fresh = fall(tmp_path_factory, "fresh", DEADLY_FALL, [0] * 3)
+    assert (out / "storage/LEVEL1.BIN").stat().st_size == 2304
+    assert reborn["mem"][0xB700:0xC000] == fresh["mem"][0xB700:0xC000]
+    extra = (out / "extra.bin").read_bytes()                  # code de redémarrage intact
+    addr = roomtest_build.EXTRA_ADDR
+    assert reborn["mem"][addr:addr + len(extra)] == extra

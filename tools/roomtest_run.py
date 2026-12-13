@@ -12,6 +12,7 @@ Compare :
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -68,12 +69,21 @@ def package(out, level_no, scrn, name, emulator=True, **options):
     (out / "roomtest.asm").write_text(src, encoding="utf-8")
     raw = out / "roomtest.bin"
     r = subprocess.run(["64tass", "--mw65c02", "--nostart", "-q", "-o", str(raw),
-                        "-L", str(out / "roomtest.lst"), str(out / "roomtest.asm")],
+                        "-L", str(out / "roomtest.lst"), "-l", str(out / "roomtest.sym"),
+                        str(out / "roomtest.asm")],
                        capture_output=True, text=True)
     if r.returncode:
         raise SystemExit(r.stderr)
     neo_file = out / name
-    args = [f"{org:x}:{path}" for org, path in blocks] + [f"6000:{raw}"]
+    # le code après « extra_start » est chargé à part, en EXTRA_ADDR
+    cut = int(re.search(r"^extra_start\s*=\s*\$(\w+)", (out / "roomtest.sym").read_text(), re.M)[1], 16)
+    whole = raw.read_bytes()
+    main_part, extra = whole[:cut - roomtest_build.HARNESS], whole[cut - roomtest_build.HARNESS:]
+    raw.write_bytes(main_part)
+    args = [f"{org:x}:{path}" for org, path in blocks] + [f"{roomtest_build.HARNESS:x}:{raw}"]
+    if extra:
+        (out / "extra.bin").write_bytes(extra)
+        args.append(f"{roomtest_build.EXTRA_ADDR:x}:{out / 'extra.bin'}")
     subprocess.run([sys.executable, str(HERE / "mkneo.py"), str(neo_file), *args,
                     "--exec", "6000"], check=True)
     return neo_file

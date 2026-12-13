@@ -25,3 +25,18 @@ def redirect_jump(module, entry, target):
 def patch_grafix_drawall(grafix, hal_drawall):
     """GRAFIX : « drawall » ($403) saute vers la HAL au lieu de DRAWALL (HIRES Apple)."""
     return redirect_jump(grafix, "drawall", hal_drawall)
+
+
+def patch_topctrl_restart(topctrl, target):
+    """TOPCTRL : « RESTART » (rechargement du niveau depuis la disquette) saute vers TARGET.
+
+    RESTART commence par « sta ALTZPon » (8D 09 C0), remplacé par « jmp TARGET ».
+    """
+    addr = topctrl.addr("RESTART")
+    old = topctrl.bytes_at(addr, 3)
+    if old != bytes([0x8D, 0x09, 0xC0]):
+        raise ValueError(f"TOPCTRL.RESTART (${addr:04X}) inattendu : {old.hex()}")
+    data = bytearray(topctrl.data)
+    off = addr - topctrl.start
+    data[off:off + 3] = bytes([JMP, target & 0xFF, target >> 8])
+    return bytes(data)

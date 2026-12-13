@@ -37,3 +37,9 @@
 - Cause : journal et enregistrements écrits par-dessus les index d'images de la HAL.
 - Rétrospective : les tests ne grimpaient jamais, et la limite `HAL_LIMIT` ne connaissait pas le journal. Un test d'escalade vérifie désormais les index en mémoire.
 - À vérifier contre le jeu d'origine : le prince est presque entièrement masqué par le pilier pendant la première partie de la montée.
+
+## Revue (US-042 : mort et redémarrage, v0.14.0, 2026-12-13)
+- Une chute moyenne retire un point, une grande chute tue ; un appui sur le bouton recharge le niveau.
+- Découverte : le prince ne pouvait pas mourir, `DECSTR` faisant partie du module MISC non chargé.
+- Rétrospective : `$5E00` semblait libre et ne l'était pas ; un test de l'invite trop faible laissait passer une chaîne vide. Les zones de code sont désormais comparées en mémoire après exécution.
+- Non vérifié : mort sur les pics, touches réelles, carte.
