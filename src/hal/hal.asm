@@ -166,17 +166,18 @@ save_under:
         bcc +
         jmp su_full
 +
-        lda rw
-        clc
-        adc #2
-        sta peel_w,x
-        clc
-        adc #7
+        lda rw                        ; largeur arrondie à l'octet supérieur : en 1 bit par
+        clc                           ; pixel, le blitter ne copie que des octets entiers
+        adc #2+7
         lsr a
         lsr a
         lsr a
         sta peel_stride
         sta peel_s,x
+        asl a
+        asl a
+        asl a
+        sta peel_w,x
         lda rows
         sta peel_h,x
         sta su_rows
@@ -238,20 +239,9 @@ su_line:
         lda peel_w-1,x
         sta P+6
         stz P+7
-        tax
         lda #2
-        phx
         ldx #12
         jsr api
-        plx
-        stz linebuf,x                 ; les bits au-delà de la largeur restent nuls
-        stz linebuf+1,x
-        stz linebuf+2,x
-        stz linebuf+3,x
-        stz linebuf+4,x
-        stz linebuf+5,x
-        stz linebuf+6,x
-        stz linebuf+7,x
         lda API_ERROR
         beq +
         lda #'R'
@@ -309,8 +299,6 @@ restore_under:
         sta rows
         lda peel_w,x
         sta rw
-        sta rwreal
-        stz rwreal+1
         lda peel_s,x
         sta rstride
         lda peel_lo,x
@@ -318,16 +306,40 @@ restore_under:
         lda peel_hi,x
         sta roff+1
         stz rpage
-        lda #0                        ; rectangle noir, puis les pixels allumés
-        jsr blit_ones
-        lda rstride                   ; en bits, la largeur est un multiple de 8 ; les bits
-        asl a                         ; au-delà du rectangle sont nuls, donc transparents
-        asl a
-        asl a
-        sta rw
+        ; deux passes sans état intermédiaire (l'écran n'a qu'une page) : les pixels allumés,
+        ; puis les éteints avec le tampon inversé. Un rectangle noir préalable se voyait.
         lda #COLOR
         jsr blit_img
+        jsr invert_saved
+        lda #0
+        jsr blit_img
         bra restore_under
+
+; invert_saved : inverse les rstride*rows octets à roff (le tampon n'est plus relu après)
+invert_saved:
+        lda roff
+        sta dptr
+        lda roff+1
+        sta dptr+1
+        ldx rows
+iv_line:
+        ldy rstride
+iv_byte:
+        dey
+        lda (dptr),y
+        eor #$FF
+        sta (dptr),y
+        cpy #0
+        bne iv_byte
+        clc
+        lda dptr
+        adc rstride
+        sta dptr
+        bcc +
+        inc dptr+1
++       dex
+        bne iv_line
+        rts
 
 ; clear_area : zone de jeu 280x192 en noir (rectangle STA plein)
 clear_area:

@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -629,3 +630,11 @@ def test_runner_accepts_a_finished_program_only(tmp_path):
         mem[start:start + len(text)] = text
         mem[0x1FFE:0x2000] = (start + len(text)).to_bytes(2, "little")
         assert roomtest_run.program_ended(bytes(mem), True) is ended
+
+
+def test_background_restore_draws_no_black_rectangle_first():
+    """La restauration du fond pose chaque pixel directement à sa valeur finale : un rectangle
+    noir préalable se voyait à l'écran (une seule page) pendant les sauts."""
+    source = (Path(__file__).resolve().parent.parent / "src/hal/hal.asm").read_text(encoding="utf-8")
+    body = source[source.index("\nrestore_under:"):source.index("\ninvert_saved:")]
+    assert "blit_ones" not in body and body.count("jsr blit_img") == 2

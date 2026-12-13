@@ -65,7 +65,7 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 ## Gardes et combat (US-047)
 - Boucle : `checkalert`, DoKid (avec `firstguard`), DoShad, `checkstrike`, `checkstab`, `chgmeters`, `cutcheck`, `PrepCut` (qui appelle `addguard`), `cutguard`. Au début du niveau, `initialguards`.
 - `MISC` ne peut pas être chargé à son adresse (noyau en `$FC00`). `tools/roomtest_build.py` découpe `VanishChar`, `firstguard`, `stabchar`, `unholy` et `checkalert` dans le source traduit, sans les retoucher, et les assemble en `$EA10` (zone du module son, remplacé par des `rts`) ; la table de sauts de `misc.asm` y renvoie.
-- Fond sous les personnages : une image à 1 bit par pixel, relue ligne par ligne (12,2), compactée par le 6502, reposée par un rectangle noir puis l'image en blanc. La couleur des jauges ne serait pas rétablie si un rectangle les recouvrait (non constaté).
+- Fond sous les personnages : une image à 1 bit par pixel, relue ligne par ligne (12,2), compactée par le 6502, sur une largeur multiple de 8 (le blitter ne copie que des octets entiers en 1 bit). Elle est reposée en deux passes masquées, les pixels blancs puis les noirs (tampon inversé) : pas de rectangle noir préalable, qui se verrait sur l'unique page d'écran. L'action 3 (table de traduction) le ferait en une passe, mais les anciens firmwares Trinity l'ignorent sans erreur. La couleur des jauges ne serait pas rétablie si un rectangle les recouvrait (non constaté).
 - Images : mémoire graphique, puis après `CHTAB3`, puis `$C500`-`$CFFF`, puis sous `$9000`.
 
 ## Épée et éclairs (US-045)

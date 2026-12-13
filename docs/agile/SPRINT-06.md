@@ -82,3 +82,7 @@
 - Trouvé en route : postures 180-210 absentes, tampon des fonds trop petit, largeur non multiple de 8 à la restauration.
 - L'émulateur ne se ferme pas toujours à la fin du programme (une fois sur une trentaine, cause inconnue) ; c'est probablement l'échec non identifié d'une suite de la v0.15.x, sans certitude.
 - Non vérifié : la carte réelle, la vitesse du jeu pendant un combat, le trajet à pied jusqu'aux salles 3, 15 et 21.
+
+## Retour d'essai (v0.17.1, 2026-12-14)
+- Signalé : zone noire en hauteur pendant un saut. Cause retenue : le rectangle noir dessiné avant la restauration du fond. Les comparaisons d'écran, faites en fin de trame, ne pouvaient pas le voir.
+- À confirmer par un essai à l'écran.
