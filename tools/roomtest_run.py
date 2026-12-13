@@ -59,11 +59,12 @@ def read_screen(mem, base=roomtest_build.PACKED):
     return rows
 
 
-def package(out, level_no, scrn, name, **options):
-    """Construit et assemble le banc de test (ou le jeu : play=True) en un .NEO dans OUT."""
+def package(out, level_no, scrn, name, emulator=True, **options):
+    """Construit et assemble le banc de test (ou le jeu : play=True) en un .NEO dans OUT.
+    emulator=False : variante pour la carte (NEO = 0)."""
     out = Path(out)
     blocks = roomtest_build.build(out, level_no, scrn, **options)
-    src = (ROOT / "src/room/roomtest.asm").read_text(encoding="utf-8").replace("NEO = 0", "NEO = 1", 1)
+    src = (ROOT / "src/room/roomtest.asm").read_text(encoding="utf-8").replace("NEO = 0", f"NEO = {int(emulator)}", 1)
     (out / "roomtest.asm").write_text(src, encoding="utf-8")
     raw = out / "roomtest.bin"
     r = subprocess.run(["64tass", "--mw65c02", "--nostart", "-q", "-o", str(raw),

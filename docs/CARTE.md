@@ -12,6 +12,7 @@ Copier **tout** le contenu de `build/carte/` à la racine de la clé :
 |---|---|
 | `BLITBNCH.NEO`, `CHTAB1.BIN` | prototype de rendu et mesures du blitter |
 | `S0105.NEO`, `S0402.NEO` | rendu de salle (niveau 1 salle 5, niveau 4 salle 2) avec le code d'origine |
+| `POP.NEO`, `KIDGFX.BIN` | jeu jouable au niveau 1 (jamais encore essayé sur la carte) |
 | `CHARGEUR.NEO` | chargeur résident piloté par la sonde SWD |
 | `BGDUN.BIN`, `BGPAL.BIN` | images du décor du donjon et du palais, pour le rendu de salle |
 
@@ -19,6 +20,11 @@ Copier **tout** le contenu de `build/carte/` à la racine de la clé :
 
 ## 2. Lancement manuel (sans sonde)
 Depuis NeoDOS (`CD \POP`), lancer `BLITBNCH`, puis relever à l'écran les lignes `US`, `BULK` et `M00` à `M02`.
+
+### Essayer le jeu (US-040)
+Depuis NeoDOS : `CD \POP`, puis `POP`. Flèches ou WASD pour courir, sauter et se baisser ; Z, X, C, V pour le bouton ; manette USB acceptée. Le programme ne rend pas la main : redémarrer la carte pour quitter.
+
+À relever : les touches répondent-elles, le prince se déplace-t-il, l'image laisse-t-elle des traînées, la vitesse paraît-elle normale, le passage à la salle suivante fonctionne-t-il ?
 
 ## 3. Pilotage par sonde SWD (méthode NeoDOS, recommandée)
 Même méthode que `firmware/scripts/neotests.py` de Trinity (T-98) :

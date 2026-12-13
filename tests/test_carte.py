@@ -192,3 +192,14 @@ def test_room_neo_names_are_8_3():
 
 def test_cli_requires_attribution_for_deposit(capsys):
     assert carte.main(["deposer"]) == 3
+
+
+@pytest.mark.skipif(shutil.which("64tass") is None, reason="64tass absent")
+def test_key_package_contains_playable_game(tmp_path):
+    import build_carte
+    build_carte.build(tmp_path / "carte")
+    assert (tmp_path / "carte/POP.NEO").stat().st_size > 0
+    assert (tmp_path / "carte/KIDGFX.BIN").stat().st_size > 0
+    # variante carte : pas de sortie réservée à l'émulateur
+    src = (tmp_path / "carte_work/play/roomtest.asm").read_text(encoding="utf-8")
+    assert "\nNEO = 0\n" in src
