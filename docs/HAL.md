@@ -49,7 +49,7 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | Zone | Contenu |
 |---|---|
 | `$6000` | banc de test et boucle de jeu |
-| `$6400`-`$8DFF` | HAL, ses tampons et les index d'images (fin à `$8D78`) |
+| `$6400`-`$8DFF` | HAL, ses tampons et les index d'images (fin à `$8212` au niveau 1) |
 | `$8E00` | tampon de relecture d'une ligne (tests seulement) |
 | `$9000`-`$A62D` | images `CHTAB3` (page blitter `$00`) |
 | `$A800`-`$A8FF` | journal (écrit aussi en jeu) |
@@ -82,7 +82,7 @@ La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère
 - Liste `wipe` : dessinée, mais aucun test ne la remplit encore.
 - Contours de l'ombre (XOR) calculés à la volée.
 - Couleurs : US-009.
-- Carte mémoire définitive du jeu complet : US-024. Aujourd'hui, la HAL occupe `$6400-$8D78`.
+- Carte mémoire définitive du jeu complet : US-024. Aujourd'hui, la HAL occupe `$6400-$8212`.
 
 ## Validation (prince)
 `tools/roomtest_run.py --prince 1 1` exécute `startkid`, puis `sure` et `drawall` pour le décor, puis `zerolsts`, `addchars`, `fast` et `drawall` pour le prince.
