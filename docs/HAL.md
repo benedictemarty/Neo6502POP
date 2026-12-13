@@ -41,12 +41,26 @@ Variables : `hal_errors` (nombre d'erreurs), `hal_unsup` (non nul si une liste n
 - **Coupe** : en haut seulement, comme FASTLAY.
 - **Zone de jeu** : 280×192, en (20, 24) dans l'écran 320×240. Rendu monochrome (couleur 15) pour l'instant.
 
+## Commandes et boucle de jeu (banc `src/room/roomtest.asm`, `tools/play.py`)
+La manette (7,1 : bits 0 gauche, 1 droite, 2 haut, 3 bas, 4-7 boutons) est recopiée dans `kbdX`, `kbdY` et `BTN0`, puis le `ctrlplayer` d'origine interprète la commande. Chaque trame reprend `NextFrame` sans gardes, sons ni messages.
+
+Carte mémoire du mode jeu (provisoire, US-024) :
+
+| Zone | Contenu |
+|---|---|
+| `$6000` | banc de test et boucle de jeu |
+| `$6400` | HAL |
+| `$8A00`-`$8DFF` | journal (tests seulement) |
+| `$9000` | images `CHTAB3` (page blitter `$00`) |
+| `$C100`-`$CFFF` | fonds sauvegardés sous le prince |
+| `$EA00`, `$F880`, `$F900` | rts à la place des modules son, MASTER et MISC |
+
 ## Trames et fond sous les personnages (peel)
 Le mode 0 n'a qu'une page : la restauration porte sur la trame **précédente** (et non deux trames avant, comme sur Apple II).
 
 1. `hal_drawall` attend le changement du compteur de trames (5,37).
 2. Les rectangles sauvegardés sont recopiés à l'écran (12,3), du dernier au premier. Si `genCLS`, ils sont abandonnés.
-3. Avant de dessiner une entrée mid `layrsave`, le rectangle (une colonne de plus de chaque côté, pour le halo du masque) est copié de l'écran vers `$C000-$CFFF`.
+3. Avant de dessiner une entrée mid `layrsave`, le rectangle (une colonne de plus de chaque côté, pour le halo du masque) est copié de l'écran vers `$C100-$CFFF`.
 
 Limites : 8 rectangles et 4 Ko par trame (au-delà : motif `P` dans `hal_lasterr`). La liste `peel` d'origine n'est pas utilisée. La durée du redessin par rapport au retour de trame (scintillement) n'est **pas mesurée** sur la carte.
 

@@ -15,6 +15,12 @@
 - Contrôle négatif : sans restauration, 707 pixels faux sur 6 images.
 - Reste : commandes du joueur (`ctrlplayer`), messages, contours XOR, essai sur la carte.
 
+## Revue (commandes du joueur, v0.13.0, 2026-12-13)
+- Le prince court, saute, se baisse et change de salle (1 vers 2), piloté par le `ctrlplayer` d'origine (émulateur).
+- L'écran mis à jour trame par trame est identique à un redessin complet, herse en mouvement comprise.
+- Manque : gardes (CHTAB4), épée (CHTAB5), son, messages et redémarrage après la mort, couleurs.
+- Non vérifié : touches réelles, carte Neo6502, cadence réelle.
+
 ## Notes
 - Correction binaire vérifiée (`patches.py`) : on n'écrit que sur un `jmp` d'origine.
 - Retournement fidèle à `MLAY`. Une entrée synthétique est retournée par le 6502 et comparée au pixel près à la référence, qui gère désormais `MLAY`.

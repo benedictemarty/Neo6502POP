@@ -388,7 +388,7 @@ def main(argv=None):
         print(carte.launch(name, wait=300), end="")
         mem = bytearray(0x10000)
         mem[0xAC00:0xB700] = carte.read(0xAC00, 0xB00)
-        mem[roomtest_run.PACKED:roomtest_run.PACKED + 192 * 35] = carte.read(roomtest_run.PACKED, 192 * 35)
+        mem[roomtest_build.PACKED:roomtest_build.PACKED + 192 * 35] = carte.read(roomtest_build.PACKED, 192 * 35)
         from popdata import asmbin
         sym = {}
         for mod in roomtest_run.roomtest_build.MODULES:

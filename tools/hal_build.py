@@ -29,8 +29,12 @@ def bg_slots(bg_names):
     return {0: (t1, "normal"), 1: (t1, "inverted"), 2: (t2, "normal"), 3: (t2, "inverted")}
 
 
-def index_lines(where, slots):
-    lines = ["idx_ptr"]
+def index_lines(where, slots, ram=None):
+    """RAM : {emplacement: adresse} des tables placées en RAM 6502 (page $00)."""
+    ram = ram or {}
+    lines = ["slot_page"]
+    lines += [f"        .byte ${0 if slot in ram else 0x90:02x}" for slot in range(N_SLOTS)]
+    lines.append("idx_ptr")
     for slot in range(N_SLOTS):
         lines.append(f"        .word idx_{slot}" if slot in slots else "        .word 0")
     for slot, (name, variant) in sorted(slots.items()):
@@ -41,13 +45,14 @@ def index_lines(where, slots):
                 lines.append("        .byte $ff, 0, 0, 0, 0, 0, 0, 0")
             else:
                 im = p.image
-                lines.append(f"        .byte 0, ${p.offset & 0xff:02x}, ${p.offset >> 8:02x}, "
+                off = p.offset + ram.get(slot, 0)
+                lines.append(f"        .byte 0, ${off & 0xff:02x}, ${off >> 8:02x}, "
                              f"{im.stride * 8}, {im.height}, {im.stride}, {im.width_px}, "
                              f"{im.width_px // 7}")
     return lines
 
 
-def build(out, symbols, where, slots, gfx_name):
+def build(out, symbols, where, slots, gfx_name, ram=None):
     """Écrit halcfg.inc et haldata.inc dans OUT, assemble la HAL. Renvoie (binaire, symboles)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -56,7 +61,7 @@ def build(out, symbols, where, slots, gfx_name):
     cfg += [f"POP_{s} = ${symbols[s]:04x}" for s in HAL_SYMBOLS]
     (out / "halcfg.inc").write_text("\n".join(cfg) + "\n")
     data = ["; Généré par tools/hal_build.py — ne pas modifier.", "gfx_name",
-            f"        .byte {len(gfx_name)}\n        .text \"{gfx_name}\""] + index_lines(where, slots)
+            f"        .byte {len(gfx_name)}\n        .text \"{gfx_name}\""] + index_lines(where, slots, ram)
     (out / "haldata.inc").write_text("\n".join(data) + "\n")
     src = out / "hal.asm"
     src.write_text((ROOT / "src/hal/hal.asm").read_text(encoding="utf-8"), encoding="utf-8")

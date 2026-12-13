@@ -9,8 +9,12 @@
 ;   3. ajoute une entrée retournée synthétique à la liste mid (test du miroir) ;
 ;   4. « jsr drawall » par la table de sauts de GRAFIX -> HAL ;
 ;   5. relit la zone de jeu (280x192) et la compacte en 1 bit/pixel en $9000.
-; Mode KID=1 : startkid, décor (DoSure), puis prince (addchars, fast, drawall).
-; Journal en $2000 (longueur en $1FFE). Données générées : roomdata.inc.
+; Mode KID=1 : startkid, décor (DoSure), puis prince (addchars, fast, drawall), puis
+; les trames suivantes avec les commandes du joueur (ctrlplayer d'origine) :
+;   PLAY=0 : FRAMES-1 trames, commandes prises dans « inputs » (inputs.inc) ;
+;   PLAY=1 : boucle sans fin à 12 images/s, clavier ou manette (7,1).
+; Journal en JOURNAL ($2000 ; $8A00 en mode KID car TOPCTRL occupe $2000), fin en $1FFE.
+; Données générées : roomdata.inc, inputs.inc.
 
 NEO = 0
 
@@ -20,7 +24,8 @@ API_ERROR      = $FF02
 P              = $FF04
 
 logLen  = $1FFE
-PACKED  = $9000               ; 192 lignes x 35 octets
+; PACKED (roomdata.inc) : 192 lignes x 35 octets. En mode KID, $C100 recouvre le
+; tampon peel et du code d'origine : sans effet, la relecture suit la dernière trame.
 LINEBUF = $8E00               ; une ligne relue (280 octets)
 
 ptr     = $F0
@@ -28,6 +33,7 @@ ptr2    = $F2
 tptr    = $F4
 pptr    = $F6
 jptr    = $F8
+recptr  = $FA                ; libre : la HAL n'utilise que $F0-$F7
 
         .include "roomdata.inc"
 
@@ -36,8 +42,9 @@ jptr    = $F8
 start:
         sei
         cld                   ; pile conservée : retour à NeoDOS ou au chargeur
-        stz logLen
-        lda #$20
+        lda #<JOURNAL
+        sta logLen
+        lda #>JOURNAL
         sta logLen+1
         ldx #<s_title
         ldy #>s_title
@@ -66,12 +73,36 @@ start:
         stz POP_backtolife
         stz POP_ChgKidStr
         stz POP_gotsword
+        ; variables remises à zéro par RESTART, et commandes au repos
+        stz POP_numtrans
+        stz POP_exitopen
+        stz POP_lightning
+        stz POP_EnemyAlert
+        stz POP_stunned
+        stz POP_heroic
+        stz POP_OppStrength
+        stz POP_msgtimer
+        stz POP_message
+        stz POP_vibes
+        stz POP_CUTTIMER
+        stz POP_cutplan
+        stz POP_joyon         ; clavier
+        stz POP_ManCtrl
+        stz POP_kbdX
+        stz POP_kbdY
+        stz POP_BTN0
+        stz POP_BTN1
+        ldx #4
+-       stz POP_clrSEL,x
+        dex
+        bpl -
         lda #3                ; initmaxstr
         sta POP_origstrength
         jsr POP_startkid
         lda POP_KidScrn       ; FirstFrame : cutscrn <- KidScrn
         sta POP_VisScrn
         sta POP_SCRNUM
+        sta POP_cutscrn
         jsr POP_GETSCRNS
         ; DoSure : décor
         jsr POP_ZEROLSTS
@@ -101,44 +132,125 @@ start:
         jsr cr
         jsr POP_drawall
 
-.if FRAMES > 1
-        ; ---- trames suivantes : DoKid sans les commandes du joueur, puis DoFast
-        lda #FRAMES-1
-        sta nframes
+.if PLAY || FRAMES > 1
+        ; ---- trames suivantes : NextFrame d'origine sans gardes, sons ni messages
+.if PLAY
+        jsr frame_count
+        sta lasttick
+.else
+        stz frameno
+        lda #<RECORDS
+        sta recptr
+        lda #>RECORDS
+        sta recptr+1
+.endif
 anim_loop:
+        jsr read_input
+        jsr POP_animmobs
+        jsr POP_animtrans
+        ; DoKid
         jsr POP_LoadKid
         jsr POP_rereadblocks
+        jsr POP_ctrlplayer
+        lda POP_CharScrn
+        beq kid_skip
         jsr POP_animchar
         jsr POP_gravity
         jsr POP_addfall
         jsr POP_setupchar
         jsr POP_rereadblocks
         jsr POP_getedges
+        jsr POP_checkbarr
+        jsr POP_collisions
+        jsr POP_checkgate
         jsr POP_checkfloor
+        jsr POP_checkpress
+        jsr POP_checkspikes
+        jsr POP_checkimpale
+        jsr POP_checkslice
+        jsr POP_shakeloose
+kid_skip:
         jsr POP_SaveKid
+        jsr POP_cutcheck      ; le prince a-t-il quitté la salle ?
+        jsr POP_PrepCut
+        lda #86               ; pas encore de gardes (tables CHTAB4 non chargées)
+        sta POP_ShadFace
+        lda POP_cutplan
+        beq do_fast
+        stz POP_cutplan       ; drawbg : décor de la nouvelle salle
+        lda #2
+        sta POP_CUTTIMER
+        lda POP_VisScrn
+        sta POP_SCRNUM
+        jsr POP_ZEROLSTS
+        jsr POP_SURE
+        jsr POP_zeropeels
+        jsr POP_zerored
+        jsr POP_drawall
+do_fast:
         jsr POP_ZEROLSTS
         lda POP_VisScrn
         sta POP_SCRNUM
         jsr POP_addchars
         jsr POP_fast
         jsr POP_drawall
-        lda #'F'              ; F posn y x erreurs non_gérées
-        jsr wchar
-        lda #' '
-        jsr wchar
+.if PLAY
+-       jsr frame_count       ; 12 images/s : 5 retours de trame à 60 Hz
+        sec
+        sbc lasttick
+        cmp #5
+        bcc -
+        jsr frame_count
+        sta lasttick
+        jmp anim_loop
+.else
+        ldy #0                ; enregistrement de 6 octets par trame (RECORDS)
         lda POP_CharPosn
-        jsr hex8sp
+        sta (recptr),y
+        iny
         lda POP_CharY
-        jsr hex8sp
+        sta (recptr),y
+        iny
         lda POP_CharX
-        jsr hex8sp
+        sta (recptr),y
+        iny
+        lda POP_VisScrn
+        sta (recptr),y
+        iny
         lda HAL_ERRORS
-        jsr hex8sp
+        sta (recptr),y
+        iny
         lda HAL_UNSUP
-        jsr hex8
-        jsr cr
-        dec nframes
-        bne anim_loop
+        sta (recptr),y
+        clc
+        lda recptr
+        adc #6
+        sta recptr
+        bcc +
+        inc recptr+1
++
+        inc frameno
+        lda frameno
+        cmp #FRAMES-1
+        beq +
+        jmp anim_loop
++
+.if REDRAW                    ; redessin complet (contrôle : même écran qu'en incrémental)
+        lda POP_VisScrn
+        sta POP_SCRNUM
+        jsr POP_ZEROLSTS
+        jsr POP_SURE
+        jsr POP_zeropeels
+        jsr POP_zerored
+        jsr POP_drawall
+        jsr POP_ZEROLSTS
+        lda POP_VisScrn
+        sta POP_SCRNUM
+        jsr POP_addchars
+        jsr POP_fast
+        jsr POP_drawall
+.endif
+.endif
 .endif
 .else
         lda #SCRN
@@ -206,6 +318,50 @@ anim_loop:
         jmp $FFFF
 .endif
         rts
+
+; ------------------------------------------------------------------
+; read_input : manette (bits 0 gauche, 1 droite, 2 haut, 3 bas, 4-7 boutons)
+; -> kbdX (-1 gauche, 1 droite), kbdY (-1 haut, 1 bas), BTN0 (bit 7 = enfoncé)
+.if KID && (PLAY || FRAMES > 1)
+read_input:
+.if PLAY
+        lda #1
+        ldx #7
+        jsr api
+        lda P
+.else
+        ldx frameno
+        lda inputs,x
+.endif
+        sta buttons
+        stz POP_kbdX
+        stz POP_kbdY
+        stz POP_BTN0
+        lsr buttons
+        bcc +
+        dec POP_kbdX
++       lsr buttons
+        bcc +
+        inc POP_kbdX
++       lsr buttons
+        bcc +
+        dec POP_kbdY
++       lsr buttons
+        bcc +
+        inc POP_kbdY
++       lda buttons
+        beq +
+        lda #$80
+        sta POP_BTN0
++       rts
+
+frame_count:                  ; 5,37
+        lda #37
+        ldx #5
+        jsr api
+        lda P
+        rts
+.endif
 
 ; ------------------------------------------------------------------
 ; readback : zone de jeu -> PACKED (bit 7 = pixel de gauche, 35 octets par ligne)
@@ -361,7 +517,11 @@ hex8sp:
 
 s_title .null "ROOMTEST 2"
 s_end   .null "FIN"
-nframes  .byte 0
+frameno  .byte 0
+lasttick .byte 0
+buttons  .byte 0
+        .include "inputs.inc"
+        .cerror * > HAL_INIT, "banc de test trop grand"
 py       .byte 0
 acc      .byte 0
 addr     .fill 3, 0

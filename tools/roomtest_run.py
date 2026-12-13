@@ -23,7 +23,6 @@ import roomtest_build  # noqa: E402
 import run_neo  # noqa: E402
 
 IMLISTS = 0xAC00
-PACKED = 0x9000
 
 
 MID_EXTRA = ["midTYP", "midTAB", "midCU", "midCD", "midCL", "midCR"]
@@ -51,18 +50,19 @@ def lists_from_mem(got):
     return lists
 
 
-def read_screen(mem):
+def read_screen(mem, base=roomtest_build.PACKED):
     rows = []
     for y in range(192):
-        line = mem[PACKED + y * 35: PACKED + (y + 1) * 35]
+        line = mem[base + y * 35: base + (y + 1) * 35]
         bits = "".join(f"{b:08b}" for b in line)[:280]
         rows.append(bits)
     return rows
 
 
-def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1):
+def package(out, level_no, scrn, name, **options):
+    """Construit et assemble le banc de test (ou le jeu : play=True) en un .NEO dans OUT."""
     out = Path(out)
-    blocks = roomtest_build.build(out, level_no, scrn, kid=kid, frames=frames)
+    blocks = roomtest_build.build(out, level_no, scrn, **options)
     src = (ROOT / "src/room/roomtest.asm").read_text(encoding="utf-8").replace("NEO = 0", "NEO = 1", 1)
     (out / "roomtest.asm").write_text(src, encoding="utf-8")
     raw = out / "roomtest.bin"
@@ -71,10 +71,17 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1):
                        capture_output=True, text=True)
     if r.returncode:
         raise SystemExit(r.stderr)
-    neo_file = out / "ROOMTEST.NEO"
+    neo_file = out / name
     args = [f"{org:x}:{path}" for org, path in blocks] + [f"6000:{raw}"]
     subprocess.run([sys.executable, str(HERE / "mkneo.py"), str(neo_file), *args,
                     "--exec", "6000"], check=True)
+    return neo_file
+
+
+def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), redraw=False):
+    out = Path(out)
+    neo_file = package(out, level_no, scrn, "ROOMTEST.NEO", kid=kid, frames=frames,
+                       inputs=inputs, redraw=redraw)
     dump = out / "memory.dump"
     if dump.exists():
         dump.unlink()
@@ -89,21 +96,26 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1):
         raise SystemExit("pas de memory.dump : le programme ne s'est pas terminé")
     mem = dump.read_bytes()
     end = mem[0x1FFE] | mem[0x1FFF] << 8
-    journal = mem[0x2000:end].decode("latin-1").replace("\r", "\n")
+    journal = mem[roomtest_build.JOURNAL_KID if kid else roomtest_build.JOURNAL:end].decode("latin-1").replace("\r", "\n")
+    if kid and frames > 1:          # enregistrements binaires -> lignes « F ... » du journal
+        lines = "".join("F " + " ".join(f"{v:02X}" for v in mem[a:a + 6]) + "\n"
+                        for a in range(roomtest_build.RECORDS,
+                                       roomtest_build.RECORDS + 6 * (frames - 1), 6))
+        journal = journal.replace("\nE", "\n" + lines + "E", 1)
     sym = {}
     for name in roomtest_build.MODULES:
         from popdata import asmbin
         sym.update(asmbin.load(name).symbols)
     exp = json.loads((out / "expected.json").read_text())
     got_lists = read_lists(mem, sym, extra=kid)
-    got_screen = read_screen(mem)
+    got_screen = read_screen(mem, roomtest_build.PACKED_KID if kid else roomtest_build.PACKED)
     if kid:
         # décor attendu (référence Python), puis listes de FAST produites par le 6502
         from popdata import imgtab
         base = [[int(c) for c in row] for row in exp["screen"]]
         kind = "PAL" if roomtest_build.room.Data().bgset1[level_no] == 1 else "DUN"
         tables = [imgtab.load(f"IMG.BGTAB1.{kind}"), imgtab.load(f"IMG.BGTAB2.{kind}")]
-        chars = [imgtab.load(n) for n in roomtest_build.KID_TABLES]
+        chars = [imgtab.load(n) for n in roomtest_build.KID_TABLES + [roomtest_build.KID_RAM_TABLE]]
         fast = lists_from_mem(got_lists)
         scr = roomtest_build.expected_screen(fast, tables, chars, scr=base)
         exp = dict(exp, screen=["".join(map(str, r)) for r in scr])

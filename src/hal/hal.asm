@@ -24,7 +24,7 @@ API_FUNCTION   = $FF01
 API_ERROR      = $FF02
 P              = $FF04
 COLOR          = 15                   ; rendu monochrome (couleurs : US-009)
-PEELBUF        = $C000                ; fonds sauvegardés sous les personnages (4 Ko)
+PEELBUF        = $C100                ; fonds sauvegardés ($C000-$C0FF : commutateurs Apple)
 PEELEND        = $D000
 PEELMAX        = 8                    ; nombre de rectangles sauvegardés par trame
 
@@ -681,7 +681,8 @@ lookup:
         iny
         lda (ptr),y
         sta rbytes
-        lda #$90                      ; source : mémoire graphique
+        ldx slot                      ; source : mémoire graphique ($90) ou RAM ($00)
+        lda slot_page,x
         sta rpage
         clc
         rts
@@ -704,7 +705,7 @@ copy_to_buf:
         inc tmp+1
 +       dex
         bne -
-        lda #$90                      ; 12,2 : $90:roff -> $00:mbuf
+        lda rpage                     ; 12,2 : rpage:roff -> $00:mbuf
         sta P
         lda roff
         sta P+1

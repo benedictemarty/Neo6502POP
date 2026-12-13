@@ -4,10 +4,13 @@ Le code 6502 d'origine (FRAMEADV.sure, traduit) tourne dans l'émulateur Trinity
 ses listes d'images doivent être identiques à celles du rendu de référence Python,
 et l'écran relu identique à l'écran attendu avec la sémantique de l'ADR-003.
 """
+import os
 import shutil
+import subprocess
 
 import pytest
 
+import play as play_tool
 import roomtest_build
 import roomtest_run
 import run_neo
@@ -144,7 +147,7 @@ def anim(tmp_path_factory):
 
 
 def frame_lines(journal):
-    """Lignes « F posn y x erreurs non_gérées » du journal."""
+    """Lignes « F posn y x salle erreurs non_gérées » du journal."""
     return [line.split()[1:] for line in journal.splitlines() if line.startswith("F ")]
 
 
@@ -152,7 +155,7 @@ def frame_lines(journal):
 def test_anim_runs_all_frames_without_error(anim):
     frames = frame_lines(anim["journal"])
     assert len(frames) == FRAMES - 1, anim["journal"]
-    assert all(f[3:] == ["00", "00"] for f in frames), anim["journal"]
+    assert all(f[4:] == ["00", "00"] for f in frames), anim["journal"]
     assert anim["journal"].rstrip().endswith("FIN")
 
 
@@ -166,3 +169,84 @@ def test_anim_prince_moves(anim):
 def test_anim_leaves_no_trail(anim):
     """Écran final = décor + listes de la dernière trame : rien ne reste des précédentes."""
     assert anim["pixels_diff_neo"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Commandes du joueur : ctrlplayer d'origine
+# ---------------------------------------------------------------------------
+
+LEFT, RIGHT, UP, DOWN, BUTTON = 1, 2, 4, 8, 16
+SETTLE = 24                      # trames sans commande : chute puis redressement
+NEXT_ROOM = [RIGHT] * 45 + [0] * 20 + [LEFT] * 35          # salle 1 -> salle 2
+
+
+def play(tmp_path_factory, name, held, count=0, redraw=False):
+    """HELD : une commande tenue COUNT trames, ou une liste de commandes."""
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    inputs = [0] * SETTLE + (held if isinstance(held, list) else [held] * count)
+    res = roomtest_run.run(1, 1, tmp_path_factory.mktemp(name), NEO, kid=True,
+                           frames=len(inputs) + 1, inputs=inputs, redraw=redraw)
+    frames = [[int(v, 16) for v in f] for f in frame_lines(res["journal"])]
+    assert len(frames) == len(inputs), res["journal"]
+    return res, frames
+
+
+@pytest.fixture(scope="module", params=[("rest", 0), ("left", LEFT), ("right", RIGHT),
+                                        ("up", UP), ("down", DOWN)], ids=lambda p: p[0])
+def played(request, tmp_path_factory):
+    name, held = request.param
+    return name, *play(tmp_path_factory, name, held, 14)
+
+
+@needs_neo
+def test_play_no_error(played):
+    _, res, frames = played
+    assert all(f[4:] == [0, 0] for f in frames), res["journal"]
+
+
+@needs_neo
+@pytest.mark.parametrize("held,count", [(0, 14), (LEFT, 14), (RIGHT, 14), (NEXT_ROOM, 0)],
+                         ids=["rest", "left", "right", "next-room"])
+def test_play_incremental_screen_equals_full_redraw(tmp_path_factory, held, count):
+    """Aucune traînée : l'écran mis à jour trame par trame est celui d'un redessin complet."""
+    inc, _ = play(tmp_path_factory, "inc", held, count)
+    full, _ = play(tmp_path_factory, "full", held, count, redraw=True)
+    diff = [(x, y) for y in range(192) for x in range(280) if inc["screen"][y][x] != full["screen"][y][x]]
+    assert not diff, (len(diff), min(diff), max(diff))
+
+
+@needs_neo
+def test_play_each_command_acts(played):
+    """Debout au repos sans commande ; chaque direction change la pose du prince."""
+    name, _, frames = played
+    poses = {f[0] for f in frames[SETTLE:]}
+    if name == "rest":
+        assert poses == {15}                        # 15 = debout immobile
+    else:
+        assert poses - {15}, (name, poses)
+
+
+@needs_neo
+@pytest.mark.parametrize("held,sign", [(LEFT, -1), (RIGHT, 1)], ids=["left", "right"])
+def test_play_runs_in_direction(tmp_path_factory, held, sign):
+    _, frames = play(tmp_path_factory, "run", held, 14)
+    assert sign * (frames[-1][2] - frames[SETTLE - 1][2]) > 5   # demi-tour compris à gauche
+
+
+@needs_neo
+def test_play_changes_room(tmp_path_factory):
+    res, frames = play(tmp_path_factory, "cut", NEXT_ROOM)
+    assert frames[SETTLE][3] == 1 and frames[-1][3] == 2, res["journal"]
+    assert all(f[4:] == [0, 0] for f in frames), res["journal"]
+
+
+@needs_neo
+def test_play_package_loops_until_closed(tmp_path):
+    """Le jeu jouable (tools/play.py) démarre et tourne sans rendre la main."""
+    neo_file = play_tool.build(tmp_path)
+    env = dict(os.environ, NEO_NO_HOST_INPUT="1")
+    with pytest.raises(subprocess.TimeoutExpired):
+        subprocess.run([str(NEO), neo_file.name], cwd=tmp_path, env=env, timeout=8,
+                       capture_output=True)
+    assert (tmp_path / "storage/KIDGFX.BIN").is_file()

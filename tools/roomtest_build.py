@@ -34,12 +34,24 @@ KID_MODULES = {"TOPCTRL": 0x2000, "FRAMEDEF": 0x2800, "SEQTABLE": 0x3000, "CTRL"
 # MISC ($F900-$FE2B) chevauche le noyau Neo6502 ($FC00) : non chargé, sa table de sauts
 # (19 entrées, GAMEEQ « dum misc ») est remplacée par des rts (US-024 : le déplacer)
 MISC_ADDR, MISC_ENTRIES = 0xF900, 19
+# modules non chargés mais appelés : table de sauts remplacée par des rts
+STUBS = {"SOUND": (0xEA00, 4), "MASTER": (0xF880, 14), "MISC": (MISC_ADDR, MISC_ENTRIES)}
+JOURNAL, JOURNAL_KID = 0x2000, 0x8A00     # TOPCTRL occupe $2000 en mode KID
+PACKED, PACKED_KID = 0x9000, 0xC100       # écran relu, écrit après la dernière trame
 KID_TABLES = ["IMG.CHTAB1", "IMG.CHTAB2"]     # tables perso 0 et 1 (chtable1, chtable2)
+# 3e table (CHTAB3) : la mémoire graphique est pleine, elle est chargée en RAM
+KID_RAM_TABLE, KID_RAM_ADDR = "IMG.CHTAB3", 0x9000
+RECORDS = 0x8B00               # mode KID : 6 octets par trame (posn, y, x, salle, erreurs, non gérées)
 KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "backtolife",
                "ChgKidStr", "origstrength", "gotsword", "zerored", "zeropeels",
                "startkid", "fast", "LoadKid", "SaveKid", "animchar", "gravity",
                "addfall", "setupchar", "rereadblocks", "getedges", "checkfloor",
-               "CharPosn", "CharY", "CharX"]
+               "CharPosn", "CharY", "CharX", "CharScrn", "cutscrn", "cutplan", "CUTTIMER",
+               "numtrans", "exitopen", "lightning", "EnemyAlert", "stunned", "heroic", "OppStrength",
+               "msgtimer", "message", "vibes", "joyon", "ManCtrl", "kbdX", "kbdY", "BTN0", "BTN1",
+               "clrSEL", "ctrlplayer", "animmobs", "animtrans", "checkbarr", "collisions", "checkgate",
+               "checkpress", "checkspikes", "checkimpale", "checkslice", "shakeloose", "cutcheck",
+               "PrepCut"]
 LEVEL_ADDR = 0xB700
 HARNESS = 0x6000
 SCREEN_X0, SCREEN_Y0 = hal_build.SCREEN_X0, hal_build.SCREEN_Y0   # zone de jeu centrée
@@ -121,7 +133,10 @@ def expected_screen(lists, tables, char_tables=None, scr=None):
     return scr
 
 
-def build(out, level_no, scrn, kid=False, frames=1):
+def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redraw=False):
+    kid = kid or play
+    if kid and not play and frames > 129:     # RECORDS ($8B00) s'arrête à LINEBUF ($8E00)
+        raise ValueError("128 trames animées au plus")
     out.mkdir(parents=True, exist_ok=True)
     modules = dict(MODULES, **(KID_MODULES if kid else {}))
     mods = {name: asmbin.load(name) for name in modules}
@@ -143,14 +158,21 @@ def build(out, level_no, scrn, kid=False, frames=1):
     gfx_name = "KIDGFX.BIN" if kid else gfx_file(level_no)
     (storage / gfx_name).write_bytes(bytes(bs.banks[0]))
     where = {p.image.key: p for p in bs.placements}
+    ram = {}
+    if kid:
+        rs = neogfx.build({KID_RAM_TABLE: imgtab.load(KID_RAM_TABLE)}, bank_size=neogfx.GFX_SIZE,
+                          max_banks=1, mirrors=False, eor=False)
+        where.update({p.image.key: p for p in rs.placements})
+        (out / "ramtable.bin").write_bytes(bytes(rs.banks[0]).rstrip(b"\0") + bytes(8))
+        ram = {4 + len(KID_TABLES): KID_RAM_ADDR}
 
     sym = {}
     for m in mods.values():
         sym.update(m.symbols)
     slots = hal_build.bg_slots(names)
     if kid:
-        slots.update({4 + i: (n, "normal") for i, n in enumerate(KID_TABLES)})
-    hal_bin, hal_sym = hal_build.build(out / "hal", sym, where, slots, gfx_name)
+        slots.update({4 + i: (n, "normal") for i, n in enumerate(KID_TABLES + [KID_RAM_TABLE])})
+    hal_bin, hal_sym = hal_build.build(out / "hal", sym, where, slots, gfx_name, ram)
     lines = ["; Généré par tools/roomtest_build.py — ne pas modifier.",
              f"LEVELNO = {level_no}", f"SCRN = {scrn}", f"BGSET = {data.bgset1[level_no]}",
              f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}",
@@ -159,6 +181,8 @@ def build(out, level_no, scrn, kid=False, frames=1):
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
              f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}", f"FRAMES = {frames}",
+             f"PLAY = {1 if play else 0}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
+             f"PACKED = ${PACKED_KID if kid else PACKED:04x}", f"RECORDS = ${RECORDS:04x}",
              f"POP_addchars = ${mods['TOPCTRL'].symbols['addchars']:04x}" if kid else "POP_addchars = 0"]
     if kid:
         lines += [f"POP_{k} = ${sym[k]:04x}" for k in KID_SYMBOLS]
@@ -167,6 +191,9 @@ def build(out, level_no, scrn, kid=False, frames=1):
     for r, mod in ROUTINES.items():
         lines.append(f"POP_{r} = ${mods[mod].symbols[r]:04x}")
     (out / "roomdata.inc").write_text("\n".join(lines) + "\n")
+    # une commande par trame animée (complétées par « rien »)
+    held = (list(inputs) + [0] * frames)[:max(frames - 1, 1)]
+    (out / "inputs.inc").write_text("inputs\n" + "".join(f"        .byte {v}\n" for v in held))
 
     mdir = out / "modules"
     mdir.mkdir(exist_ok=True)
@@ -180,9 +207,11 @@ def build(out, level_no, scrn, kid=False, frames=1):
         blocks.append((org, path))
     blocks.append((hal_build.HAL_ADDR, hal_bin))
     if kid:
-        stub = mdir / "MISC_STUB.bin"
-        stub.write_bytes(bytes([0x60, 0xEA, 0xEA]) * MISC_ENTRIES)
-        blocks.append((MISC_ADDR, stub))
+        for name, (addr, entries) in STUBS.items():
+            stub = mdir / f"{name}_STUB.bin"
+            stub.write_bytes(bytes([0x60, 0xEA, 0xEA]) * entries)
+            blocks.append((addr, stub))
+        blocks.append((KID_RAM_ADDR, out / "ramtable.bin"))
     lpath = mdir / f"LEVEL{level_no}.bin"
     lpath.write_bytes(initialised_level(level_no))
     blocks.append((LEVEL_ADDR, lpath))
