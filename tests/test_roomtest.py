@@ -421,10 +421,11 @@ def test_hal_index_stops_at_last_image_of_each_table():
         height, width_px, stride = 4, 7, 1
 
     class Placement:
-        image, offset = Image(), 0
+        image, offset = Image(), 0x1234
 
     where = {("T", i, False, "normal"): Placement() for i in (1, 3)}
     lines = hal_build.index_lines(where, {0: ("T", "normal")})
     entries = lines[lines.index(next(l for l in lines if l.startswith("idx_0 "))) + 1:]
     assert len(entries) == 4                                  # images 0 à 3, pas 128
+    assert entries[1] == "        .byte $90, $34, $12, 4, 1"  # page, adresse, hauteur, octets
     assert lines[lines.index("slot_count") + 1] == "        .byte 4"

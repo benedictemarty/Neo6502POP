@@ -2,16 +2,17 @@
 """Génère la configuration de la HAL Neo6502 (src/hal/hal.asm) et l'assemble.
 
 halcfg.inc  : adresse de la HAL, zone de jeu, symboles d'origine utilisés (équates)
-haldata.inc : nom du fichier d'images, index des images (8 octets par image) :
-              présence (0 ou $FF), offset en mémoire graphique (16 bits), largeur de blit
-              (px, multiple de 8), hauteur, stride, largeur réelle (px), largeur Apple (octets)
+haldata.inc : nom du fichier d'images, index des images (5 octets par image) :
+              page de la source ($90 mémoire graphique, $00 RAM, $FF image absente),
+              offset ou adresse (16 bits), hauteur, largeur Apple (octets) ; la HAL en
+              déduit largeur réelle, stride et largeur de blit
 """
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HAL_ADDR = 0x6400
-HAL_LIMIT = 0x8E00             # début du tampon de relecture du banc de test (roomtest.asm)
+HAL_LIMIT = 0x9000             # début de la table des personnages en RAM (CHTAB3)
 SCREEN_X0, SCREEN_Y0 = 20, 24
 HAL_SYMBOLS = ["genCLS", "bgX", "bgY", "bgIMG", "bgOP", "fgX", "fgY", "fgIMG", "fgOP",
                "midX", "midOFF", "midY", "midIMG", "midOP", "midTYP", "midTAB",
@@ -32,8 +33,7 @@ def bg_slots(bg_names):
 def index_lines(where, slots, ram=None):
     """RAM : {emplacement: adresse} des tables placées en RAM 6502 (page $00)."""
     ram = ram or {}
-    lines = ["slot_page"]
-    lines += [f"        .byte ${0 if slot in ram else 0x90:02x}" for slot in range(N_SLOTS)]
+    lines = []
     # un index s'arrête à la dernière image présente de sa table (la place manque)
     count = {slot: max((i + 1 for i in range(128)
                         if where.get((name, i, False, variant)) is not None), default=0)
@@ -48,13 +48,14 @@ def index_lines(where, slots, ram=None):
         for idx in range(count[slot]):
             p = where.get((name, idx, False, variant))
             if p is None or p.image.height == 0:
-                lines.append("        .byte $ff, 0, 0, 0, 0, 0, 0, 0")
+                lines.append("        .byte $ff, 0, 0, 0, 0")
             else:
                 im = p.image
-                off = p.offset + ram.get(slot, 0)
-                lines.append(f"        .byte 0, ${off & 0xff:02x}, ${off >> 8:02x}, "
-                             f"{im.stride * 8}, {im.height}, {im.stride}, {im.width_px}, "
-                             f"{im.width_px // 7}")
+                if im.stride != (im.width_px + 7) // 8 or im.width_px % 7:
+                    raise ValueError(f"image {name} {idx} : largeur non reconstructible")
+                page, off = (0 if slot in ram else 0x90), p.offset + ram.get(slot, 0)
+                lines.append(f"        .byte ${page:02x}, ${off & 0xff:02x}, ${off >> 8:02x}, "
+                             f"{im.height}, {im.width_px // 7}")
     return lines
 
 

@@ -49,8 +49,8 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | Zone | Contenu |
 |---|---|
 | `$6000` | banc de test et boucle de jeu |
-| `$6400`-`$8DFF` | HAL, ses tampons et les index d'images (fin à `$8212` au niveau 1) |
-| `$8E00` | tampon de relecture d'une ligne (tests seulement) |
+| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images (fin à `$7C06` au niveau 1) ; le reste est libre pour les images en RAM |
+| `$DB40` | tampon de relecture d'une ligne (tests seulement, après la dernière trame) |
 | `$9000`-`$A62D` | images `CHTAB3` (page blitter `$00`) |
 | `$A800`-`$A8FF` | journal (écrit aussi en jeu) |
 | `$A900`-`$ABFF` | enregistrements par trame (tests seulement) |
@@ -82,7 +82,7 @@ La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère
 - Liste `wipe` : dessinée, mais aucun test ne la remplit encore.
 - Contours de l'ombre (XOR) calculés à la volée.
 - Couleurs : US-009.
-- Carte mémoire définitive du jeu complet : US-024. Aujourd'hui, la HAL occupe `$6400-$8212`.
+- Carte mémoire définitive du jeu complet : US-024. Aujourd'hui, la HAL occupe `$6400-$7C06`.
 
 ## Validation (prince)
 `tools/roomtest_run.py --prince 1 1` exécute `startkid`, puis `sure` et `drawall` pour le décor, puis `zerolsts`, `addchars`, `fast` et `drawall` pour le prince.
@@ -105,4 +105,6 @@ La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère
 - Jauge de l'adversaire : pas encore (aucun garde).
 
 ## Index des images (US-044)
-L'index d'une table s'arrête à sa dernière image présente (`slot_count`, une entrée par emplacement) au lieu de 128 entrées. La HAL finit vers `$8212` au niveau 1, soit environ 3 Ko libérés avant le tampon de relecture (`$8E00`), pour les images des gardes.
+- L'index d'une table s'arrête à sa dernière image présente (`slot_count`, une entrée par emplacement) au lieu de 128 entrées.
+- Cinq octets par image : page de la source (`$90` mémoire graphique, `$00` RAM, `$FF` absente), adresse sur 16 bits, hauteur, largeur Apple en octets. La HAL en déduit la largeur en pixels, le stride et la largeur de blit.
+- La page étant notée par image, une table peut être répartie entre la mémoire graphique et la RAM.

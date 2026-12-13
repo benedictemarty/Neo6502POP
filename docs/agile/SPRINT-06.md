@@ -59,3 +59,7 @@
 - Niveau 1 : épée en salle 15, gardes en salles 3 et 21.
 - Mémoire : CHTAB4.GD demande 5134 octets ; libres : environ 3 Ko en RAM (après ce changement) et 3,5 Ko en mémoire graphique. La table devra être répartie entre les deux.
 - À établir : quelles autres tables d'images le combat exige.
+
+## Mémoire du combat (v0.15.3, 2026-12-13)
+- Le combat demande deux tables : CHTAB4.GD (garde, 5135 octets) et 19 images de CHTAB5 (prince l'épée à la main, images 150 à 179, 3277 octets). Les lames sont dans CHTAB3, déjà chargée.
+- Index à 5 octets par image avec la page de la source ; tampon de relecture déplacé ; HAL jusqu'à `$7C06`.

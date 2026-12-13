@@ -26,7 +26,7 @@ P              = $FF04
 logLen  = $1FFE
 ; PACKED (roomdata.inc) : 192 lignes x 35 octets. En mode KID, $C100 recouvre le
 ; tampon peel et du code d'origine : sans effet, la relecture suit la dernière trame.
-LINEBUF = $8E00               ; une ligne relue (280 octets)
+LINEBUF = $DB40               ; une ligne relue (280 octets), après PACKED en mode KID
 
 ptr     = $F0
 ptr2    = $F2

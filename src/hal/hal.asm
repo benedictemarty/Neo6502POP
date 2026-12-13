@@ -666,7 +666,9 @@ lookup:
         lda eimg
         and #$7F
         cmp slot_count,x
-        bcs lk_none
+        bcc +
+        jmp lk_none
++
         lda slot
         asl a
         tax
@@ -675,19 +677,23 @@ lookup:
         lda idx_ptr+1,x
         sta ptr+1
         ora ptr
-        bne +
-        sec                           ; table non chargée
-        rts
-+       lda eimg
+        beq lk_none                   ; table non chargée
+        lda eimg
         and #$7F
-        sta tmp                       ; + idx*8
+        sta tmp                       ; + idx*5
         stz tmp+1
-        ldx #3
--       asl tmp
+        asl tmp
         rol tmp+1
-        dex
-        bne -
+        asl tmp
+        rol tmp+1
+        lda eimg
+        and #$7F
         clc
+        adc tmp
+        sta tmp
+        bcc +
+        inc tmp+1
++       clc
         lda ptr
         adc tmp
         sta ptr
@@ -695,9 +701,10 @@ lookup:
         adc tmp+1
         sta ptr+1
         ldy #0
-        lda (ptr),y
+        lda (ptr),y                   ; page de la source : $90 (graphique), $00 (RAM)
         cmp #$FF
         beq lk_none
+        sta rpage
         iny
         lda (ptr),y
         sta roff
@@ -706,22 +713,26 @@ lookup:
         sta roff+1
         iny
         lda (ptr),y
-        sta rw
-        iny
-        lda (ptr),y
         sta rh
         iny
-        lda (ptr),y
-        sta rstride
-        iny
-        lda (ptr),y
-        sta rwreal0
-        iny
-        lda (ptr),y
+        lda (ptr),y                   ; largeur Apple en octets (8 au plus)
         sta rbytes
-        ldx slot                      ; source : mémoire graphique ($90) ou RAM ($00)
-        lda slot_page,x
-        sta rpage
+        asl a
+        asl a
+        asl a
+        sec
+        sbc rbytes                    ; *7 = largeur réelle en pixels
+        sta rwreal0
+        clc
+        adc #7
+        lsr a
+        lsr a
+        lsr a
+        sta rstride
+        asl a
+        asl a
+        asl a
+        sta rw                        ; largeur de blit, multiple de 8
         clc
         rts
 lk_none:
