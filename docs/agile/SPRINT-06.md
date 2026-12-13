@@ -53,4 +53,4 @@
 ## Retour d'essai (v0.15.1, 2026-12-13)
 - Jauge illisible (rayures blanches sur sol blanc) : dessinée en orange plein. La v0.15.0 était validée par comparaison de pixels, sans contrôle de lisibilité.
 - Torches éteintes dans la salle de départ et après une mort : le démarrage passe par `PrepCut`, comme `FirstFrame` d'origine.
-- Ouvert : le prince est presque entièrement caché derrière le pilier de la salle de départ (case 3, étage du milieu) ; à comparer avec l'original.
+- Vérifié, pas un défaut : le prince disparaît derrière le pilier de la salle de départ (case 3, étage du milieu) parce que l'original dessine la colonne avant des pilotis en mode opaque dans le donjon (`FRAMEADV.S`, lignes 803-804), sur 21 × 59 pixels. À cet endroit, « haut » fait sauter contre le plafond ; la prise est une case à gauche, face à droite.
