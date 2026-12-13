@@ -335,6 +335,16 @@ def test_deadly_fall_kills_and_asks_for_button(dead):
     assert diff > 150
 
 
+def level_without_animations(mem):
+    """Niveau en mémoire, sans l'image courante des flammes et des fioles (tirée au hasard)."""
+    data = bytearray(mem[0xB700:0xC000])
+    animated = {level.PIECES.index(n) for n in ("torch", "flask")}
+    for i in range(720):
+        if data[level.OFF_BLUETYPE + i] & level.IDMASK in animated:
+            data[level.OFF_BLUESPEC + i] = 0
+    return bytes(data)
+
+
 @needs_neo
 def test_button_restarts_the_level(tmp_path_factory, dead, reborn):
     assert reborn["var"]("KidLife") == 0xFF and reborn["var"]("KidStrength") == 3
@@ -346,7 +356,7 @@ def test_button_restarts_the_level(tmp_path_factory, dead, reborn):
     # le niveau est rechargé depuis la clé : après 3 trames, même état qu'à un premier départ
     fresh = fall(tmp_path_factory, "fresh", DEADLY_FALL, [0] * 3)
     assert (out / "storage/LEVEL1.BIN").stat().st_size == 2304
-    assert reborn["mem"][0xB700:0xC000] == fresh["mem"][0xB700:0xC000]
+    assert level_without_animations(reborn["mem"]) == level_without_animations(fresh["mem"])
     extra = (out / "extra.bin").read_bytes()                  # code de redémarrage intact
     addr = roomtest_build.EXTRA_ADDR
     assert reborn["mem"][addr:addr + len(extra)] == extra
@@ -355,7 +365,8 @@ def test_button_restarts_the_level(tmp_path_factory, dead, reborn):
 # ---------------------------------------------------------------------------
 # US-043 : jauge de vie du prince (bas gauche, un triangle tous les 8 pixels)
 # ---------------------------------------------------------------------------
-FULL_TRIANGLE = ["0101000", "0101010", "0101010", "0101000"]      # BGTAB2 $88, lignes 188-191
+# BGTAB2 $88, lignes 188-191, dessiné deux fois à un pixel d'écart (triangle plein)
+FULL_TRIANGLE = ["0111100", "0111111", "0111111", "0111100"]
 
 
 def full_triangles(screen):
@@ -389,3 +400,14 @@ def test_last_point_flashes(tmp_path_factory):
                                frames=frames, strength=1)
         shown.append(full_triangles(res["screen"]))
     assert shown in ([[0], [], [0], []], [[], [0], [], [0]])
+
+
+@needs_neo
+def test_torches_burn_in_the_start_room(tmp_path_factory):
+    """Les deux torches de la salle de départ changent de flamme d'une trame à l'autre."""
+    flames = [set(), set()]
+    for frames in (20, 21, 22, 23):
+        res = roomtest_run.run(1, 1, tmp_path_factory.mktemp("torch"), NEO, kid=True, frames=frames)
+        for seen, x in zip(flames, (28, 56)):
+            seen.add("".join(res["screen"][y][x:x + 21] for y in range(64, 84)))
+    assert all(len(seen) > 1 for seen in flames), [len(f) for f in flames]

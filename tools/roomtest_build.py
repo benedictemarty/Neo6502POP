@@ -157,6 +157,8 @@ def expected_screen(lists, tables, char_tables=None, scr=None, msg=()):
                 blit([[1] * len(r) if cu <= top + k <= cd - 1 else [0] * len(r)
                       for k, r in enumerate(rows)], x, top, 0)
                 blit(rows, x, top, 1)
+                if group == "msg":    # jauges : pleines, comme à l'écran couleur d'origine
+                    blit(rows, x + 1, top, 1)
             elif op == room.AND:
                 blit(opacity.variant_bitmap(rows, "inverted"), x, top, 0)
             elif op == room.MASK:
@@ -165,6 +167,21 @@ def expected_screen(lists, tables, char_tables=None, scr=None, msg=()):
                 if group == "mid":        # LayMask : masque puis image ; FASTMASK (fore) : masque seul
                     blit(rows, x, top, 1)
     return scr
+
+
+def decor_screen(level_no, scrn, mem):
+    """Décor de référence (0/1) avec l'état des torches et des fioles lu en mémoire : leur
+    image de départ est tirée au hasard."""
+    data = room.Data()
+    raw = bytearray(lvlmod.load(level_no).raw)
+    animated = {lvlmod.PIECES.index(n) for n in ("torch", "flask")}
+    for i in range(720):
+        if raw[lvlmod.OFF_BLUETYPE + i] & lvlmod.IDMASK in animated:
+            raw[lvlmod.OFF_BLUESPEC + i] = mem[LEVEL_ADDR + lvlmod.OFF_BLUESPEC + i]
+    lists = room.Room(data, lvlmod.parse(bytes(raw)), level_no, scrn).build()
+    kind = "PAL" if data.bgset1[level_no] == 1 else "DUN"
+    tables = [imgtab.load(f"IMG.BGTAB{n}.{kind}") for n in (1, 2)]
+    return expected_screen(lists, tables)
 
 
 def build_misc(out, symbols):

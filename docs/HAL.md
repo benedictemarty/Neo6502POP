@@ -98,6 +98,7 @@ La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère
 - listes identiques à la référence Python, écran exact au pixel près, et écart avec l'écran Apple limité aux liserés de l'ADR-003 (19 et 4 pixels).
 
 ## Jauge de vie (US-043)
+- Couleur orange (11) et triangles pleins : sur l'Apple II, les pixels alternés de ces images donnent de l'orange plein ; la HAL dessine donc deux fois la liste `msg`, à un pixel d'écart. En blanc rayé, la jauge était illisible sur le sol.
 - `DRAWKIDMETER` d'origine (GAMEBG) remplit la liste `msg` : images de BGTAB2 en `$88`-`$8C`, ligne 191.
 - Elle n'est appelée par `FAST` que si les blocs 20 à 22 sont marqués : `MarkKidMeter` (`misc.asm`), appelé par `checkmeters` quand la force change, et par le banc de test après chaque décor neuf, comme `drawbg`.
 - Dernier point de vie : l'original ne dessine le triangle que sur une de ses deux pages, d'où le clignotement. La HAL n'a qu'un écran : le banc de test alterne `PAGE` et marque la jauge à chaque trame.

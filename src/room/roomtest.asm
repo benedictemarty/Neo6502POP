@@ -545,11 +545,13 @@ level_start:
         lda #KIDSTR           ; initmaxstr : 3 points de vie (autre valeur : tests)
         sta POP_origstrength
         jsr POP_startkid
-        lda POP_KidScrn       ; FirstFrame : cutscrn <- KidScrn
-        sta POP_VisScrn
+        lda POP_KidScrn       ; FirstFrame : cutscrn <- KidScrn, puis PrepCut, qui allume
+        sta POP_cutscrn       ; les torches, active les pics et lames de la salle
+        stz POP_VisScrn       ; (PrepCut ne fait rien si VisScrn = cutscrn)
+        jsr POP_PrepCut
+        stz POP_cutplan       ; le décor est dessiné ci-dessous
+        lda POP_VisScrn
         sta POP_SCRNUM
-        sta POP_cutscrn
-        jsr POP_GETSCRNS
         ; DoSure : décor
         jsr POP_ZEROLSTS
         jsr POP_SURE

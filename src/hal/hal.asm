@@ -24,6 +24,7 @@ API_FUNCTION   = $FF01
 API_ERROR      = $FF02
 P              = $FF04
 COLOR          = 15                   ; rendu monochrome (couleurs : US-009)
+METER          = 11                   ; orange : jauges de vie (liste msg)
 PEELBUF        = $C100                ; fonds sauvegardés ($C000-$C0FF : commutateurs Apple)
 PEELEND        = $D000
 PEELMAX        = 8                    ; nombre de rectangles sauvegardés par trame
@@ -613,7 +614,20 @@ op_sta:
         stz rwreal+1
         lda #0
         jsr blit_ones
+        lda list
+        cmp #3
+        beq op_meter
         lda #COLOR
+        jmp blit_img
+op_meter:
+        ; jauges : l'Apple II rend ces pixels alternés en orange plein ; on les dessine
+        ; deux fois, à un pixel d'écart, sur le fond noir du rectangle
+        lda #METER
+        jsr blit_img
+        inc px
+        bne +
+        inc px+1
++       lda #METER
         jmp blit_img
 op_mask:
         lda px

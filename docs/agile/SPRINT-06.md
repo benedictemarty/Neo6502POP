@@ -49,3 +49,8 @@
 - Tests : 3 points au départ, 2 après une chute moyenne, 0 à la mort, 3 après redémarrage, clignotement à 1 point ; écran comparé à une référence Python de la jauge.
 - Défaut trouvé et corrigé : le banc de test pouvait dépasser `$6400` et écraser l'entrée de la HAL sans que la construction échoue (garde-fou placé avant les dernières variables). `level_start` déplacé en `$F9C0`.
 - Non vérifié : la carte réelle.
+
+## Retour d'essai (v0.15.1, 2026-12-13)
+- Jauge illisible (rayures blanches sur sol blanc) : dessinée en orange plein. La v0.15.0 était validée par comparaison de pixels, sans contrôle de lisibilité.
+- Torches éteintes dans la salle de départ et après une mort : le démarrage passe par `PrepCut`, comme `FirstFrame` d'origine.
+- Ouvert : le prince est presque entièrement caché derrière le pilier de la salle de départ (case 3, étage du milieu) ; à comparer avec l'original.

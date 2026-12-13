@@ -124,7 +124,7 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), 
     if kid:
         # décor attendu (référence Python), puis listes de FAST produites par le 6502
         from popdata import imgtab
-        base = [[int(c) for c in row] for row in exp["screen"]]
+        base = roomtest_build.decor_screen(level_no, scrn, mem)
         kind = "PAL" if roomtest_build.room.Data().bgset1[level_no] == 1 else "DUN"
         tables = [imgtab.load(f"IMG.BGTAB1.{kind}"), imgtab.load(f"IMG.BGTAB2.{kind}")]
         chars = [imgtab.load(n) for n in roomtest_build.KID_TABLES + [roomtest_build.KID_RAM_TABLE]]
