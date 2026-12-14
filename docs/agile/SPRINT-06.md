@@ -91,3 +91,7 @@
 - Signalé (capture) : le prince dessiné par-dessus le mur, dos au mur. Reproduit : 33 trames sur 112 d'un balayage ; aucune après correction.
 - Cause : appel à `HIRES`, absent, depuis la v0.12.0. Les tests comparaient l'écran à des listes produites par le même code : ils ne pouvaient pas voir une découpe fausse.
 - Marge mémoire restante : 87 octets entre la HAL et les images. La prochaine fonction devra d'abord libérer de la place.
+
+## Revue (US-046 : les potions, v0.18.0, 2026-12-14)
+- Routine d'origine ; contrôles : fiole bue depuis les deux côtés (1 point de vie rendu), grande potion forcée par un essai (vie maximale 4, éclairs orange), aucune erreur de la HAL.
+- Non vérifié : le trajet du joueur jusqu'aux fioles (salles 5, 14, 17, 22) ; la carte réelle ; les types 3 et 5 (aucun au niveau 1).

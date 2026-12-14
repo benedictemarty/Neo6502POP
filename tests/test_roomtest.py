@@ -665,3 +665,59 @@ def test_wall_hides_the_prince_who_backs_into_it(tmp_path_factory):
              if int(res["screen"][y][x]) != decor[y][x]]
     assert wrong == []
     assert res["lists"]["fore"]                              # la face du mur est redessinée
+
+
+# ---------------------------------------------------------------------------
+# US-046 : fioles (POTIONEFFECT d'origine)
+# ---------------------------------------------------------------------------
+FLASK_ROOM, FLASK_BLOCK = 17, 23
+DRINK = [0] * 30 + [16] * 6 + [0] * 70
+
+
+def drink(tmp_path_factory, block, face, frames=len(DRINK), **options):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(1, FLASK_ROOM, tmp_path_factory.mktemp("flask"), NEO, kid=True,
+                           frames=frames, inputs=DRINK[:frames - 1],
+                           start=(FLASK_ROOM, block, face), **options)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
+    sym = (res["out"] / "roomtest.sym").read_text()
+    res["flash"] = mem[int(re.search(r"^flashcol\s*=\s*\$(\w+)", sym, re.M)[1], 16)]
+    res["piece"] = mem[roomtest_build.LEVEL_ADDR + level.OFF_BLUETYPE
+                       + (FLASK_ROOM - 1) * 30 + FLASK_BLOCK] & level.IDMASK
+    res["posns"] = [int(line.split()[1], 16) for line in res["journal"].splitlines()
+                    if line.startswith("F ")]
+    res["errors"] = {line.split()[5] + line.split()[6]
+                     for line in res["journal"].splitlines() if line.startswith("F ")}
+    return res
+
+
+def test_potion_type_can_be_forced_for_tests():
+    raw = roomtest_build.initialised_level(1, potion=2)
+    cell = (FLASK_ROOM - 1) * 30 + FLASK_BLOCK
+    assert raw[level.OFF_BLUESPEC + cell] == 2 << 5
+
+
+@needs_neo
+@pytest.mark.parametrize("block,face", [(FLASK_BLOCK - 1, "r"), (FLASK_BLOCK + 1, "l")])
+def test_potion_gives_back_a_life_point(tmp_path_factory, block, face):
+    res = drink(tmp_path_factory, block, face, hurt=2)
+    assert res["piece"] == level.PIECES.index("floor")        # la fiole a été prise
+    assert set(range(191, 206)) <= set(res["posns"])          # il boit
+    assert res["var"]("KidStrength") == 2                     # 1 + 1
+    assert res["var"]("MaxKidStr") == 3
+    assert res["errors"] == {"0000"}
+    assert res["pixels_diff_neo"] == 0
+    assert res["flash"] == 0
+
+
+@needs_neo
+def test_big_potion_adds_a_life_and_flashes_orange(tmp_path_factory):
+    res = drink(tmp_path_factory, FLASK_BLOCK - 1, "r", potion=2, hurt=1)
+    assert res["var"]("MaxKidStr") == 4 and res["var"]("KidStrength") == 4
+    assert res["errors"] == {"0000"}
+    seen = {drink(tmp_path_factory, FLASK_BLOCK - 1, "r", frames=n, potion=2)["flash"]
+            for n in range(res["posns"].index(205) + 2, res["posns"].index(205) + 12, 2)}
+    assert 3 in seen                                          # orange

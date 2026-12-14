@@ -72,7 +72,8 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 - Images : mémoire graphique, puis après `CHTAB3`, puis `$C500`-`$CFFF`, puis sous `$9000`.
 
 ## Épée et éclairs (US-045)
-- `TryPickup`, `pickupsword` et `RemoveObj` d'origine sont utilisés tels quels ; `potioneffect` (`misc.asm`) pose `gotsword` et `lightning`. Les potions ne sont pas gérées.
+- `TryPickup`, `pickupsword` et `RemoveObj` d'origine sont utilisés tels quels ; `POTIONEFFECT` d'origine, découpé avec les routines de combat, pose `gotsword` et `lightning`.
+- Potions (US-046) : la même routine traite le type de fiole (`lightcolor` `$99` = éclairs orange). Manquent l'écran retourné (`inverty` est un `rts`) et `wtlessflash` (fin de l'apesanteur).
 - L'original fait un éclair en montrant une page basse résolution unie ; le banc change la couleur 0 (le fond noir) par 5,32 pendant la trame : blanc tant que `lightning` n'est pas nul, rouge quand le prince perd de la vie. Le blanc et le décor se confondent alors.
 - Essais : `initialised_level(niveau, start=(salle, case, sens))` déplace le départ du prince.
 

@@ -116,10 +116,11 @@ def program_ended(mem, kid):
 
 
 def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), redraw=False,
-        strength=3, start=None, sword=False):
+        strength=3, start=None, sword=False, hurt=0, potion=None):
     out = Path(out)
     neo_file = package(out, level_no, scrn, "ROOMTEST.NEO", kid=kid, frames=frames,
-                       inputs=inputs, redraw=redraw, strength=strength, start=start, sword=sword)
+                       inputs=inputs, redraw=redraw, strength=strength, start=start, sword=sword,
+                       hurt=hurt, potion=potion)
     dump = out / "memory.dump"
     if dump.exists():
         dump.unlink()

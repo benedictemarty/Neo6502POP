@@ -44,14 +44,14 @@ MARKMETERS, MARKKIDMETER, MARKOPPMETER = (MISC_ADDR + 3 * n for n in (4, 10, 11)
 FIRSTGUARD, UNHOLY, CHECKALERT = (MISC_ADDR + 3 * n for n in (3, 8, 16))
 # routines de combat de MISC, assemblées à part dans la zone des sons (stubs en $EA00)
 COMBAT_ADDR, COMBAT_END = 0xEA10, 0xEE00
-COMBAT_ENTRIES = ["VANISHCHAR", "FIRSTGUARD", "STABCHAR", "UNHOLY", "CHECKALERT"]
+COMBAT_ENTRIES = ["VANISHCHAR", "FIRSTGUARD", "STABCHAR", "UNHOLY", "CHECKALERT", "POTIONEFFECT"]
 # tranches du MISC traduit : (première ligne, début de la ligne qui suit la tranche)
 COMBAT_SLICES = [("VANISHCHAR", "V_rts_1499 rts"), ("FIRSTGUARD", " ;  Mark strength meters"),
+                 ("V_rts_1665 rts", " ;  Mouse rescues you"),     # fioles
                  ("STABCHAR", " ;   R E F L E C T I O N"), ("gfightthres", "DISPVERSION")]
 RESTART_VEC = 0x6003                      # « jmp restart » du banc de test
 MISC_SYMBOLS = ["CharID", "KidStrength", "OppStrength", "ChgKidStr", "ChgOppStr",
-                "height", "markred", "markwipe",
-                "lastpotion", "gotsword", "lightning", "lightcolor"]
+                "height", "markred", "markwipe"]
 JOURNAL, JOURNAL_KID = 0x2000, 0xA800     # TOPCTRL occupe $2000 en mode KID
 PACKED, PACKED_KID = 0x9000, 0x2000       # écran relu, écrit après la dernière trame
 PEEL_IMG, PEEL_IMG_END = 0xC500, 0xD000   # images de combat, après le tampon des fonds
@@ -75,7 +75,7 @@ KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "ba
                "PrepCut", "chgmeters", "KidLife", "KidStrength", "ChgOppStr",
                "LoadKidwOp", "LoadShadwOp", "SaveShad", "ShadCtrl", "checkslice2", "enemycoll",
                "checkstrike", "checkstab", "cutguard", "initialguards", "ShadID",
-               "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr"]
+               "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr", "lightcolor"]
 OFF_KIDSTART = lvlmod.OFF_INFO + 0x40    # INFO : salle, case et sens de départ du prince
 LEVEL_ADDR = 0xB700
 HARNESS = 0x6000
@@ -96,15 +96,21 @@ def gfx_file(level_no):
     return "BGPAL.BIN" if room.Data().bgset1[level_no] == 1 else "BGDUN.BIN"
 
 
-def initialised_level(level_no, start=None):
+def initialised_level(level_no, start=None, potion=None):
     """Niveau avec BLUESPEC après SETINITIALS (même règle que popdata.room).
 
-    start (tests) : (salle, case 0-29, sens 'l' ou 'r') remplace le départ du prince."""
+    start (tests) : (salle, case 0-29, sens 'l' ou 'r') remplace le départ du prince ;
+    potion (tests) : type donné à toutes les fioles du niveau."""
     data = room.Data()
     lvl = lvlmod.load(level_no)
     r = room.Room(data, lvl, level_no, 1)
     raw = bytearray(lvl.raw)
     raw[lvlmod.OFF_BLUESPEC:lvlmod.OFF_BLUESPEC + 720] = r.spec
+    if potion is not None:
+        flask = lvlmod.PIECES.index("flask")
+        for i in range(720):
+            if raw[lvlmod.OFF_BLUETYPE + i] & lvlmod.IDMASK == flask:
+                raw[lvlmod.OFF_BLUESPEC + i] = potion << 5
     if start:
         scrn, block, face = start
         raw[OFF_KIDSTART:OFF_KIDSTART + 3] = scrn, block, {"l": 0x00, "r": 0xFF}[face]
@@ -211,16 +217,17 @@ def expected_screen(lists, tables, char_tables=None, scr=None, msg=()):
 
 def decor_screen(level_no, scrn, mem):
     """Décor de référence (0/1) avec l'état des torches et des fioles lu en mémoire (leur
-    image de départ est tirée au hasard), et celui de l'épée (reflet, ramassage)."""
+    image de départ est tirée au hasard), et celui de l'épée (reflet). Une case vidée (épée ou
+    fiole ramassée) devient du sol."""
     data = room.Data()
     raw = bytearray(lvlmod.load(level_no).raw)
     animated = {lvlmod.PIECES.index(n) for n in ("torch", "flask")}
-    sword = lvlmod.PIECES.index("sword")
+    sword, flask = (lvlmod.PIECES.index(n) for n in ("sword", "flask"))
     for i in range(720):
         piece = raw[lvlmod.OFF_BLUETYPE + i] & lvlmod.IDMASK
         if piece in animated or piece == sword:
             raw[lvlmod.OFF_BLUESPEC + i] = mem[LEVEL_ADDR + lvlmod.OFF_BLUESPEC + i]
-        if piece == sword:                    # une fois ramassée, la case devient du sol
+        if piece in (sword, flask):           # une fois ramassé, la case devient du sol
             raw[lvlmod.OFF_BLUETYPE + i] = mem[LEVEL_ADDR + lvlmod.OFF_BLUETYPE + i]
     lists = room.Room(data, lvlmod.parse(bytes(raw)), level_no, scrn).build()
     kind = "PAL" if data.bgset1[level_no] == 1 else "DUN"
@@ -333,7 +340,7 @@ def build_misc(out, symbols, combat):
 
 
 def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redraw=False,
-          strength=3, start=None, sword=False):
+          strength=3, start=None, sword=False, hurt=0, potion=None):
     kid = kid or play
     if kid and not play and frames > 129:     # RECORDS ($A900) s'arrête aux listes d'images ($AC00)
         raise ValueError("128 trames animées au plus")
@@ -397,7 +404,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
              f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}", f"FRAMES = {frames}",
-             f"PLAY = {1 if play else 0}", f"KIDSTR = {strength}", f"KIDSWORD = {int(sword)}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
+             f"PLAY = {1 if play else 0}", f"KIDSTR = {strength}", f"KIDSWORD = {int(sword)}", f"KIDHURT = {hurt}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
              f"PACKED = ${PACKED_KID if kid else PACKED:04x}", f"RECORDS = ${RECORDS:04x}",
              f"POP_addchars = ${mods['TOPCTRL'].symbols['addchars']:04x}" if kid else "POP_addchars = 0"]
     if kid:
@@ -441,7 +448,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         blocks.append((low_addr, out / "ramlow.bin"))
         blocks.append((PEEL_IMG, out / "rampeel.bin"))
     lpath = mdir / f"LEVEL{level_no}.bin"
-    lpath.write_bytes(initialised_level(level_no, start))
+    lpath.write_bytes(initialised_level(level_no, start, potion))
     blocks.append((LEVEL_ADDR, lpath))
     if kid:                                   # rechargé à chaque redémarrage
         (storage / f"LEVEL{level_no}.BIN").write_bytes(lpath.read_bytes())

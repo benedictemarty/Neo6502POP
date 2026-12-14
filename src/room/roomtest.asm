@@ -596,6 +596,12 @@ level_start:
         lda #KIDSTR           ; initmaxstr : 3 points de vie (autre valeur : tests)
         sta POP_origstrength
         jsr POP_startkid
+.if KIDHURT > 0
+        lda POP_KidStrength   ; essais : points de vie déjà perdus
+        sec
+        sbc #KIDHURT
+        sta POP_KidStrength
+.endif
         lda POP_KidScrn       ; FirstFrame : cutscrn <- KidScrn, puis PrepCut, qui allume
         sta POP_cutscrn       ; les torches, active les pics et lames de la salle
         stz POP_VisScrn       ; (PrepCut ne fait rien si VisScrn = cutscrn)
@@ -645,15 +651,19 @@ restart:
         jsr level_start
         jmp frame_done
 
-; éclairs de l'original (flashon, TOPCTRL.S) : blanc au ramassage de l'épée, rouge quand le
-; prince est blessé. L'original montre une page basse résolution unie ; ici la couleur 0
+; éclairs de l'original (flashon, TOPCTRL.S) : blanc au ramassage de l'épée, orange après une
+; potion, rouge quand le prince est blessé. L'original montre une page basse résolution unie ; ici la couleur 0
 ; (le noir du fond) change de teinte pendant la trame.
 flash:
         ldy #0                ; rang de la teinte : 0 noir, 1 blanc, 2 rouge
         lda POP_lightning
         beq fl_hurt
         dec POP_lightning
-        iny
+        iny                   ; blanc
+        lda POP_lightcolor
+        cmp #$99              ; orange des potions
+        bne fl_set
+        ldy #3
         bra fl_set
 fl_hurt:
         lda POP_ChgKidStr
@@ -666,16 +676,18 @@ fl_set:
         stz P                 ; 5,32 : couleur 0
         lda fl_red,y
         sta P+1
-        lda fl_gb,y
+        lda fl_green,y
         sta P+2
+        lda fl_blue,y
         sta P+3
         lda #32
         ldx #5
         jsr api
 fl_done:
         rts
-fl_red  .byte 0, 255, 255
-fl_gb   .byte 0, 255, 0
+fl_red    .byte 0, 255, 255, 255
+fl_green  .byte 0, 255, 0, 160
+fl_blue   .byte 0, 255, 0, 0
 flashcol .byte 0
 
 ; invite de l'original, en bas de la zone de jeu (les messages en images : à faire)
