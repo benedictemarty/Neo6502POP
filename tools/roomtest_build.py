@@ -422,6 +422,8 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         blob = mods[name].data
         if name == "GRAFIX":                  # « drawall » -> HAL
             blob = patches.patch_grafix_drawall(mods[name], hal_sym["hal_drawall"])
+            blob = patches.patch_grafix_hires(mods[name], blob, hal_sym["hal_dimchar"],
+                                              hal_sym["hal_nohires"])
         elif name == "TOPCTRL":               # « RESTART » -> banc de test
             blob = patches.patch_topctrl_restart(mods[name], RESTART_VEC)
         path.write_bytes(blob)

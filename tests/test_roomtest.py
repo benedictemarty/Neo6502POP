@@ -638,3 +638,30 @@ def test_background_restore_draws_no_black_rectangle_first():
     source = (Path(__file__).resolve().parent.parent / "src/hal/hal.asm").read_text(encoding="utf-8")
     body = source[source.index("\nrestore_under:"):source.index("\ninvert_saved:")]
     assert "blit_ones" not in body and body.count("jsr blit_img") == 2
+
+
+# ---------------------------------------------------------------------------
+# Taille des images : DIMCHAR d'origine passe par HIRES, absent (MOVER est à sa place)
+# ---------------------------------------------------------------------------
+def test_grafix_never_calls_the_missing_hires_module():
+    from popdata import asmbin, patches
+    grafix = asmbin.load("GRAFIX")
+    data = patches.patch_grafix_hires(grafix, grafix.data, 0x6438, 0x6488)
+    targets = {a for n, a in grafix.symbols.items() if n.startswith("u_") and 0xEE00 <= a < 0xEE30}
+    calls = [data[i + 1] | data[i + 2] << 8 for i in range(len(data) - 2) if data[i] in (0x20, 0x4C)]
+    assert not targets & set(calls)
+    entry = grafix.addr("dimchar") - grafix.start
+    assert data[entry:entry + 3] == bytes([0x4C, 0x38, 0x64])
+
+
+@needs_neo
+def test_wall_hides_the_prince_who_backs_into_it(tmp_path_factory):
+    """Dos au mur de droite, en prenant son élan pour sauter : le mur reste devant le prince."""
+    res = roomtest_run.run(1, 1, tmp_path_factory.mktemp("wall"), NEO, kid=True, frames=38,
+                           inputs=([0] * 30 + [4] * 3 + [0] * 4), start=(1, 7, "l"))
+    mem = (res["out"] / "memory.dump").read_bytes()
+    decor = roomtest_build.decor_screen(1, 1, mem)
+    wrong = [(x, y) for y in range(8, 62) for x in range(225, 280)
+             if int(res["screen"][y][x]) != decor[y][x]]
+    assert wrong == []
+    assert res["lists"]["fore"]                              # la face du mur est redessinée

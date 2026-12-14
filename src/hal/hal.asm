@@ -9,6 +9,9 @@
 ;   HAL+0  hal_init     charge le fichier d'images (3,2 vers $FFFF), passe en mode 0 ;
 ;                       A = erreur de chargement
 ;   HAL+3  hal_drawall  remplace DRAWALL
+;   HAL+6  hal_dimchar  remplace DIMCHAR : A = image, X = table perso -> A = largeur en
+;                       octets Apple, X = hauteur (0, 0 si l'image est absente)
+;   HAL+9  hal_nohires  appel au module HIRES, absent : erreur « H »
 ; Variables publiques : hal_errors (compteur), hal_unsup (listes non gérées non vides),
 ; hal_lasterr (motif, liste, entrée, image, opération de la dernière erreur).
 ;
@@ -40,6 +43,8 @@ dptr    = $F6
 
         jmp hal_init
         jmp hal_drawall
+        jmp hal_dimchar
+        jmp hal_nohires
 
 ; ------------------------------------------------------------------
 hal_init:
@@ -61,6 +66,61 @@ hal_init:
         jsr api
         lda API_ERROR
         rts
+
+; ------------------------------------------------------------------
+; DIMCHAR d'origine lit l'en-tête de l'image dans les tables à leurs adresses Apple, par le
+; module HIRES : les deux sont absents. La taille est dans l'index des images (octets 3, 4).
+; Appelée par la logique du jeu : la page zéro utilisée est rendue intacte.
+hal_dimchar:
+        and #$7F
+        sta dim_img
+        cmp slot_count+4,x
+        bcs dim_none
+        lda ptr
+        pha
+        lda ptr+1
+        pha
+        txa                           ; emplacement 4 + table
+        clc
+        adc #4
+        asl a
+        tax
+        lda dim_img                   ; + image*5
+        stz dim_hi
+        asl a
+        rol dim_hi
+        asl a
+        rol dim_hi
+        clc
+        adc dim_img
+        bcc +
+        inc dim_hi
++       clc
+        adc idx_ptr,x
+        sta ptr
+        lda dim_hi
+        adc idx_ptr+1,x
+        sta ptr+1
+        ldy #3
+        lda (ptr),y
+        tax                           ; hauteur
+        iny
+        lda (ptr),y                   ; largeur
+        ply
+        sty ptr+1
+        ply
+        sty ptr
+        rts
+dim_none:
+        lda #0
+        tax
+        rts
+dim_img .byte 0
+dim_hi  .byte 0
+
+hal_nohires:
+        lda #'H'
+        jmp report
 
 ; ------------------------------------------------------------------
 hal_drawall:

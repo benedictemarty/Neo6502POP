@@ -22,6 +22,30 @@ def redirect_jump(module, entry, target):
     return bytes(data)
 
 
+def patch_grafix_hires(grafix, data, hal_dimchar, hal_nohires):
+    """GRAFIX : le module HIRES n'est pas chargé, et MOVER occupe ses adresses. « dimchar »
+    saute vers la HAL ; tout autre appel à HIRES (« jsr u_... » en $EExx) vers une erreur.
+
+    DATA : octets du module, déjà corrigés ; renvoie les nouveaux."""
+    targets = {a for n, a in grafix.symbols.items() if n.startswith("u_") and 0xEE00 <= a < 0xEE30}
+    if not targets:
+        raise ValueError("GRAFIX : aucun appel à HIRES trouvé")
+    out = bytearray(data)
+    found = set()
+    for i in range(len(out) - 2):
+        addr = out[i + 1] | out[i + 2] << 8
+        if out[i] in (0x20, JMP) and addr in targets:
+            out[i + 1:i + 3] = hal_nohires & 0xFF, hal_nohires >> 8
+            found.add(addr)
+    if grafix.symbols["u_getwidth"] not in found:     # certaines entrées ne sont pas appelées
+        raise ValueError("GRAFIX : appel à u_getwidth introuvable")
+    entry = grafix.addr("dimchar") - grafix.start
+    if out[entry] != JMP:
+        raise ValueError("GRAFIX.dimchar n'est pas un jmp")
+    out[entry + 1:entry + 3] = hal_dimchar & 0xFF, hal_dimchar >> 8
+    return bytes(out)
+
+
 def patch_grafix_drawall(grafix, hal_drawall):
     """GRAFIX : « drawall » ($403) saute vers la HAL au lieu de DRAWALL (HIRES Apple)."""
     return redirect_jump(grafix, "drawall", hal_drawall)

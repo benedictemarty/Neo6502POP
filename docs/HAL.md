@@ -49,7 +49,7 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | Zone | Contenu |
 |---|---|
 | `$6000` | banc de test et boucle de jeu |
-| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images (fin à `$7E64` au niveau 1), puis images de combat en RAM jusqu'à `$8FFF` (305 octets libres entre les deux) |
+| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images (fin à `$7ECC` au niveau 1), puis images de combat en RAM jusqu'à `$8FFF` (87 octets libres entre les deux) |
 | `$DB40` | tampon de relecture d'une ligne (tests seulement, après la dernière trame) |
 | `$9000`-`$A7FF` | images `CHTAB3` puis images de combat (page blitter `$00`) |
 | `$A800`-`$A8FF` | journal (écrit aussi en jeu) |
@@ -61,6 +61,9 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | `$EA00`, `$F880` | rts à la place des modules son et MASTER |
 | `$F900` | MISC réduit (`src/game/misc.asm`) : `DECSTR` et marquage des jauges, le reste en rts |
 | `$F9C0` | début de niveau, redémarrage et invite (fin de `roomtest.asm`) |
+
+## Appels au module HIRES
+`GRAFIX` confie une partie de son travail à `HIRES` (mémoire auxiliaire Apple, `$EE00`), qui n'est pas chargé : `MOVER` occupe ces adresses. `patches.patch_grafix_hires` envoie `dimchar` (largeur et hauteur d'une image du prince ou du garde) vers `hal_dimchar`, et tous les autres appels vers `hal_nohires`, qui compte une erreur « H ».
 
 ## Gardes et combat (US-047)
 - Boucle : `checkalert`, DoKid (avec `firstguard`), DoShad, `checkstrike`, `checkstab`, `chgmeters`, `cutcheck`, `PrepCut` (qui appelle `addguard`), `cutguard`. Au début du niveau, `initialguards`.

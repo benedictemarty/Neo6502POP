@@ -86,3 +86,8 @@
 ## Retour d'essai (v0.17.1, 2026-12-14)
 - Signalé : zone noire en hauteur pendant un saut. Cause retenue : le rectangle noir dessiné avant la restauration du fond. Les comparaisons d'écran, faites en fin de trame, ne pouvaient pas le voir.
 - À confirmer par un essai à l'écran.
+
+## Retour d'essai (v0.17.2, 2026-12-14)
+- Signalé (capture) : le prince dessiné par-dessus le mur, dos au mur. Reproduit : 33 trames sur 112 d'un balayage ; aucune après correction.
+- Cause : appel à `HIRES`, absent, depuis la v0.12.0. Les tests comparaient l'écran à des listes produites par le même code : ils ne pouvaient pas voir une découpe fausse.
+- Marge mémoire restante : 87 octets entre la HAL et les images. La prochaine fonction devra d'abord libérer de la place.
