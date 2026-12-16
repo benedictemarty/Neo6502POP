@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lance le prince jouable au niveau 1 dans l'émulateur Trinity.
 
-Usage : tools/play.py [--no-run] [--neo CHEMIN]
+Usage : tools/play.py [--level 1|2] [--no-run] [--neo CHEMIN]
 
 Commandes : flèches ou WASD (courir, sauter, se baisser), Z/X/C/V ou O/P/K/L (bouton),
 ou une manette USB. Fermer la fenêtre pour quitter.
@@ -18,18 +18,22 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import roomtest_run  # noqa: E402
 import run_neo  # noqa: E402
+from popdata import level  # noqa: E402
+from roomtest_build import PLAYABLE_LEVELS  # noqa: E402
 
 
-def build(out=ROOT / "build/play"):
-    return roomtest_run.package(out, 1, 1, "POP.NEO", play=True)
+def build(out=ROOT / "build/play", level_no=1):
+    start_room = level.load(level_no).kid_room
+    return roomtest_run.package(out, level_no, start_room, "POP.NEO", play=True)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--no-run", action="store_true", help="construire sans lancer")
     ap.add_argument("--neo")
+    ap.add_argument("--level", type=int, default=1, choices=PLAYABLE_LEVELS)
     args = ap.parse_args(argv)
-    neo_file = build()
+    neo_file = build(level_no=args.level)
     print(neo_file)
     if args.no_run:
         return 0

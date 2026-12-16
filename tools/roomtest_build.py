@@ -75,9 +75,11 @@ KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "ba
                "PrepCut", "chgmeters", "KidLife", "KidStrength", "ChgOppStr",
                "LoadKidwOp", "LoadShadwOp", "SaveShad", "ShadCtrl", "checkslice2", "enemycoll",
                "checkstrike", "checkstab", "cutguard", "initialguards", "ShadID",
-               "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr", "lightcolor"]
+               "NextLevel", "entrance", "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr", "lightcolor"]
 OFF_KIDSTART = lvlmod.OFF_INFO + 0x40    # INFO : salle, case et sens de départ du prince
 LEVEL_ADDR = 0xB700
+PLAYABLE_LEVELS = (1, 2)                  # donjon, gardes CHTAB4.GD : les images chargées
+EXIT_OPEN = 43 * 4                        # MOVER « emaxval » : sortie grande ouverte
 HARNESS = 0x6000
 EXTRA_ADDR = 0xF9C0                       # mode KID : redémarrage et invite (après MISC)
 SCREEN_X0, SCREEN_Y0 = hal_build.SCREEN_X0, hal_build.SCREEN_Y0   # zone de jeu centrée
@@ -96,11 +98,12 @@ def gfx_file(level_no):
     return "BGPAL.BIN" if room.Data().bgset1[level_no] == 1 else "BGDUN.BIN"
 
 
-def initialised_level(level_no, start=None, potion=None):
+def initialised_level(level_no, start=None, potion=None, exit_open=False):
     """Niveau avec BLUESPEC après SETINITIALS (même règle que popdata.room).
 
     start (tests) : (salle, case 0-29, sens 'l' ou 'r') remplace le départ du prince ;
-    potion (tests) : type donné à toutes les fioles du niveau."""
+    potion (tests) : type donné à toutes les fioles du niveau ;
+    exit_open (tests) : sortie ouverte sans passer par la dalle."""
     data = room.Data()
     lvl = lvlmod.load(level_no)
     r = room.Room(data, lvl, level_no, 1)
@@ -111,6 +114,11 @@ def initialised_level(level_no, start=None, potion=None):
         for i in range(720):
             if raw[lvlmod.OFF_BLUETYPE + i] & lvlmod.IDMASK == flask:
                 raw[lvlmod.OFF_BLUESPEC + i] = potion << 5
+    if exit_open:
+        door = lvlmod.PIECES.index("exit")
+        for i in range(720):
+            if raw[lvlmod.OFF_BLUETYPE + i] & lvlmod.IDMASK == door:
+                raw[lvlmod.OFF_BLUESPEC + i] = EXIT_OPEN
     if start:
         scrn, block, face = start
         raw[OFF_KIDSTART:OFF_KIDSTART + 3] = scrn, block, {"l": 0x00, "r": 0xFF}[face]
@@ -221,7 +229,7 @@ def decor_screen(level_no, scrn, mem):
     fiole ramassée) devient du sol."""
     data = room.Data()
     raw = bytearray(lvlmod.load(level_no).raw)
-    animated = {lvlmod.PIECES.index(n) for n in ("torch", "flask")}
+    animated = {lvlmod.PIECES.index(n) for n in ("torch", "flask", "exit")}
     sword, flask = (lvlmod.PIECES.index(n) for n in ("sword", "flask"))
     for i in range(720):
         piece = raw[lvlmod.OFF_BLUETYPE + i] & lvlmod.IDMASK
@@ -340,7 +348,7 @@ def build_misc(out, symbols, combat):
 
 
 def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redraw=False,
-          strength=3, start=None, sword=False, hurt=0, potion=None):
+          strength=3, start=None, sword=False, hurt=0, potion=None, exit_open=False):
     kid = kid or play
     if kid and not play and frames > 129:     # RECORDS ($A900) s'arrête aux listes d'images ($AC00)
         raise ValueError("128 trames animées au plus")
@@ -400,11 +408,12 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"HAL_INIT = ${hal_build.HAL_ADDR:04x}",
              f"HAL_ERRORS = ${hal_sym['hal_errors']:04x}", f"HAL_UNSUP = ${hal_sym['hal_unsup']:04x}",
              f"HAL_PEELN = ${hal_sym['peel_n']:04x}", f"LEVEL_ADDR = ${LEVEL_ADDR:04x}",
-             f"LEVELFILE = \"LEVEL{level_no}.BIN\"", "PROMPT_X = 88", "PROMPT_Y = 206",
+             f"LEVELFILE = \"LEVEL{level_no}.BIN\"",
+             f"LASTLEVEL = {max(PLAYABLE_LEVELS) if level_no in PLAYABLE_LEVELS else level_no}", "PROMPT_X = 88", "PROMPT_Y = 206",
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
              f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}", f"FRAMES = {frames}",
-             f"PLAY = {1 if play else 0}", f"KIDSTR = {strength}", f"KIDSWORD = {int(sword)}", f"KIDHURT = {hurt}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
+             f"PLAY = {1 if play else 0}", f"ENTRANCE = {int(start is None)}", f"KIDSTR = {strength}", f"KIDSWORD = {int(sword)}", f"KIDHURT = {hurt}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
              f"PACKED = ${PACKED_KID if kid else PACKED:04x}", f"RECORDS = ${RECORDS:04x}",
              f"POP_addchars = ${mods['TOPCTRL'].symbols['addchars']:04x}" if kid else "POP_addchars = 0"]
     if kid:
@@ -448,10 +457,13 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         blocks.append((low_addr, out / "ramlow.bin"))
         blocks.append((PEEL_IMG, out / "rampeel.bin"))
     lpath = mdir / f"LEVEL{level_no}.bin"
-    lpath.write_bytes(initialised_level(level_no, start, potion))
+    lpath.write_bytes(initialised_level(level_no, start, potion, exit_open))
     blocks.append((LEVEL_ADDR, lpath))
     if kid:                                   # rechargé à chaque redémarrage
         (storage / f"LEVEL{level_no}.BIN").write_bytes(lpath.read_bytes())
+        if level_no in PLAYABLE_LEVELS:       # niveaux suivants, chargés à la sortie
+            for other in (n for n in PLAYABLE_LEVELS if n > level_no):
+                (storage / f"LEVEL{other}.BIN").write_bytes(initialised_level(other))
 
     lists = room.build_lists(level_no, scrn, data)
     if not kid:

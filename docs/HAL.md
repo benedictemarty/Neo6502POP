@@ -77,6 +77,14 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 - L'original fait un éclair en montrant une page basse résolution unie ; le banc change la couleur 0 (le fond noir) par 5,32 pendant la trame : blanc tant que `lightning` n'est pas nul, rouge quand le prince perd de la vie. Le blanc et le décor se confondent alors.
 - Essais : `initialised_level(niveau, start=(salle, case, sens))` déplace le départ du prince.
 
+## Fin de niveau (US-049)
+- `ctrlplayer`, la séquence `climbstairs` et la dalle de sortie sont ceux d'origine. La séquence incrémente `NextLevel` ; `check_level` (`roomtest.asm`, bloc `$F9C0`) reprend le test de `MainLoop`.
+- Le niveau suivant passe par le même chemin que la mort : `LEVELn.BIN` est relu depuis la clé, puis `level_start`. La force maximale atteinte est conservée, et l'épée est donnée à partir du niveau 2.
+- `entrance` (TOPCTRL) referme la porte d'arrivée. Un essai qui déplace le départ ne l'appelle pas : il refermerait la sortie de la salle choisie.
+- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 et 2 : ils partagent le décor du donjon et les gardes `CHTAB4.GD`. Au-delà, le niveau courant recommence.
+- Les images de la montée (postures 217 à 228) sont dans `CHTAB1`, déjà chargée.
+- Non repris : `yellowcheck` (protection contre la copie), écrans de la princesse, messages et musiques.
+
 ## Mort et redémarrage (US-042)
 - Les chutes et les pics appellent `DECSTR` (`misc.asm`), puis `chgmeters` d'origine met à jour la force ; `ctrlplayer` d'origine détecte la mort.
 - L'invite « Press button to continue » est du texte Neo6502 (5,6). Les messages en images, le clignotement et le retour à la démo après un délai ne sont pas faits.

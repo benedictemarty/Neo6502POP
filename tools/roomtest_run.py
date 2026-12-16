@@ -116,11 +116,12 @@ def program_ended(mem, kid):
 
 
 def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), redraw=False,
-        strength=3, start=None, sword=False, hurt=0, potion=None):
+        strength=3, start=None, sword=False, hurt=0, potion=None, exit_open=False, view=None):
+    """view : (niveau, salle) affichés à la fin, s'ils diffèrent de ceux de la construction."""
     out = Path(out)
     neo_file = package(out, level_no, scrn, "ROOMTEST.NEO", kid=kid, frames=frames,
                        inputs=inputs, redraw=redraw, strength=strength, start=start, sword=sword,
-                       hurt=hurt, potion=potion)
+                       hurt=hurt, potion=potion, exit_open=exit_open)
     dump = out / "memory.dump"
     if dump.exists():
         dump.unlink()
@@ -149,7 +150,7 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), 
     if kid:
         # décor attendu (référence Python), puis listes de FAST produites par le 6502
         from popdata import imgtab
-        base = roomtest_build.decor_screen(level_no, scrn, mem)
+        base = roomtest_build.decor_screen(*(view or (level_no, scrn)), mem)
         kind = "PAL" if roomtest_build.room.Data().bgset1[level_no] == 1 else "DUN"
         tables = [imgtab.load(f"IMG.BGTAB1.{kind}"), imgtab.load(f"IMG.BGTAB2.{kind}")]
         chars = [imgtab.load(n) for n in roomtest_build.KID_TABLES + [roomtest_build.KID_RAM_TABLE]

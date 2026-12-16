@@ -95,3 +95,9 @@
 ## Revue (US-046 : les potions, v0.18.0, 2026-12-14)
 - Routine d'origine ; contrôles : fiole bue depuis les deux côtés (1 point de vie rendu), grande potion forcée par un essai (vie maximale 4, éclairs orange), aucune erreur de la HAL.
 - Non vérifié : le trajet du joueur jusqu'aux fioles (salles 5, 14, 17, 22) ; la carte réelle ; les types 3 et 5 (aucun au niveau 1).
+
+## Revue (US-049 : fin de niveau, v0.19.0, 2026-12-16)
+- Critères : la sortie ouverte mène au niveau 2 ; fermée, rien ne se passe ; la porte d'entrée du niveau 2 se referme ; la sortie du niveau 2 le recommence.
+- Aucune mémoire d'images supplémentaire : la montée utilise `CHTAB1`. La HAL n'est pas modifiée.
+- Contrôle visuel : montée découpée par le cadre de la porte, arrivée devant la porte close.
+- Non vérifié : le trajet à pied jusqu'à la dalle et à la sortie (les essais déplacent le départ et ouvrent la porte), la carte réelle.

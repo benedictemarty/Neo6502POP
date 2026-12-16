@@ -721,3 +721,100 @@ def test_big_potion_adds_a_life_and_flashes_orange(tmp_path_factory):
     seen = {drink(tmp_path_factory, FLASK_BLOCK - 1, "r", frames=n, potion=2)["flash"]
             for n in range(res["posns"].index(205) + 2, res["posns"].index(205) + 12, 2)}
     assert 3 in seen                                          # orange
+
+
+# ---------------------------------------------------------------------------
+# US-049 : escaliers et passage au niveau 2
+# ---------------------------------------------------------------------------
+EXIT_ROOM, EXIT_BLOCK = 9, 13                # sortie du niveau 1
+CLIMB = [0] * SETTLE + [UP] * 3 + [0] * 90
+STAIR_POSNS = range(217, 229)                # trames « climbstairs »
+
+
+def stairs(tmp_path_factory, name, level_no, room, block, view, exit_open=True):
+    """Le prince part à côté de la sortie et pousse vers le haut. VIEW = (niveau, salle) finaux."""
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(level_no, room, tmp_path_factory.mktemp(name), NEO, kid=True,
+                           frames=len(CLIMB) + 1, inputs=CLIMB, start=(room, block, "r"),
+                           exit_open=exit_open, view=view)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
+    res["frames"] = [[int(v, 16) for v in f] for f in frame_lines(res["journal"])]
+    assert len(res["frames"]) == len(CLIMB), res["journal"]
+    assert all(f[4:] == [0, 0] for f in res["frames"]), res["journal"]
+    return res
+
+
+@pytest.fixture(scope="module")
+def upstairs(tmp_path_factory):
+    return stairs(tmp_path_factory, "upstairs", 1, EXIT_ROOM, EXIT_BLOCK, (2, 5))
+
+
+@needs_neo
+def test_stairs_load_the_next_level(upstairs):
+    var = upstairs["var"]
+    assert any(f[0] in STAIR_POSNS for f in upstairs["frames"])
+    assert var("level") == var("NextLevel") == 2
+    assert var("KidScrn") == level.load(2).kid_room == 5
+    assert var("gotsword") == 1                       # épée dès le niveau 2
+    assert var("KidStrength") == var("MaxKidStr") == 3
+    assert (upstairs["out"] / "storage/LEVEL2.BIN").stat().st_size == 2304
+
+
+@needs_neo
+def test_next_level_screen_matches_reference(upstairs):
+    assert differences_outside_flames(upstairs) == []
+
+
+@needs_neo
+def test_closed_exit_keeps_the_level(tmp_path_factory):
+    res = stairs(tmp_path_factory, "closed", 1, EXIT_ROOM, EXIT_BLOCK, (1, EXIT_ROOM),
+                 exit_open=False)
+    assert res["var"]("level") == 1 and res["var"]("KidScrn") == EXIT_ROOM
+    assert not any(f[0] in STAIR_POSNS for f in res["frames"])
+
+
+@needs_neo
+def test_last_level_starts_again(tmp_path_factory):
+    """Le niveau 3 demande des images non chargées : la sortie du niveau 2 le recommence."""
+    room, block = next((r.number, i) for r in level.load(2).rooms for i, t in enumerate(r.tiles)
+                       if level.PIECES[t.piece] == "exit" and r.number != level.load(2).kid_room)
+    res = stairs(tmp_path_factory, "last", 2, room, block, (2, room))
+    assert res["var"]("level") == res["var"]("NextLevel") == 2
+    posns = [f[0] for f in res["frames"]]
+    climbed = next(i for i, p in enumerate(posns) if p in STAIR_POSNS)
+    gone = next(i for i in range(climbed, len(posns)) if posns[i] == 0)     # sorti
+    assert posns[-1] != 0 and any(posns[gone:])                             # revenu
+
+
+@needs_neo
+def test_entrance_slams_shut_on_level_2(tmp_path_factory):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    start = level.load(2).kid_room
+    res = roomtest_run.run(2, start, tmp_path_factory.mktemp("entrance"), NEO, kid=True,
+                           frames=60, inputs=[0] * 59)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    spec = [mem[0xB700 + level.OFF_BLUESPEC + (start - 1) * 30 + i]
+            for i, t in enumerate(level.load(2).rooms[start - 1].tiles)
+            if level.PIECES[t.piece] == "exit"]
+    assert spec == [0]
+    assert differences_outside_flames(res) == []
+
+
+@needs_neo
+def test_level_2_guard_without_hal_error(tmp_path_factory):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    guard_room = next(r for r in level.load(2).rooms if r.guard)
+    res = roomtest_run.run(2, guard_room.number, tmp_path_factory.mktemp("guard2"), NEO,
+                           kid=True, frames=80, inputs=IDLE[:79],
+                           start=(guard_room.number, guard_room.guard.block // 10 * 10 + 1, "r"),
+                           sword=True)
+    assert all(line.split()[5:] == ["00", "00"]
+               for line in res["journal"].splitlines() if line.startswith("F "))
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    assert mem[int(re.search(r"^POP_ShadFace = \$(\w+)", inc, re.M)[1], 16)] != 86

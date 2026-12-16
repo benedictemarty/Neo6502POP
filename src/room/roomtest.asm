@@ -167,6 +167,7 @@ do_fast:
         jsr POP_drawall
         jsr flash
         jsr death_prompt
+        jsr check_level       ; escaliers gravis : niveau suivant
 frame_done:
 .if PLAY
 -       jsr frame_count       ; 12 images/s : 5 retours de trame à 60 Hz
@@ -549,8 +550,9 @@ extra_start
 ; level_start : début du niveau (premier lancement et redémarrage après la mort)
 level_start:
         ; ---- prince : sous-ensemble de RESTART (TOPCTRL.S:256) sans matériel Apple
-        lda #LEVELNO
+        lda curlevel
         sta POP_level
+        sta POP_NextLevel
         lda #BGSET
         sta POP_BGset1
         stz POP_timebomb      ; decodeim fait « ora timebomb »
@@ -561,8 +563,12 @@ level_start:
         stz POP_mergetimer
         stz POP_backtolife
         stz POP_ChgKidStr
-        lda #KIDSWORD         ; niveau 1 : sans épée (1 : essais)
-        sta POP_gotsword
+        lda #1                ; niveau 1 : sans épée (KIDSWORD = 1 : essais)
+        ldx curlevel
+        cpx #1
+        bne +
+        lda #KIDSWORD
++       sta POP_gotsword
         lda #2                ; adversaire par défaut : un garde
         sta POP_ShadID
         jsr POP_initialguards
@@ -593,7 +599,7 @@ level_start:
         lda #$ff              ; initgame : pas de limite de temps
         sta POP_MinLeft
         sta POP_SecLeft
-        lda #KIDSTR           ; initmaxstr : 3 points de vie (autre valeur : tests)
+        lda savedstr          ; force gagnée dans les niveaux précédents
         sta POP_origstrength
         jsr POP_startkid
 .if KIDHURT > 0
@@ -601,6 +607,9 @@ level_start:
         sec
         sbc #KIDHURT
         sta POP_KidStrength
+.endif
+.if ENTRANCE
+        jsr POP_entrance      ; la porte d'entrée du niveau se referme
 .endif
         lda POP_KidScrn       ; FirstFrame : cutscrn <- KidScrn, puis PrepCut, qui allume
         sta POP_cutscrn       ; les torches, active les pics et lames de la salle
@@ -637,6 +646,9 @@ restart:
         ldx #2
         jsr api
         stz HAL_PEELN         ; fonds sauvegardés périmés
+        lda curlevel
+        ora #'0'
+        sta level_name+6      ; « LEVELn.BIN »
         lda #<level_name      ; 3,2 : niveau neuf (portes, dalles, sol)
         sta P
         lda #>level_name
@@ -650,6 +662,23 @@ restart:
         jsr api
         jsr level_start
         jmp frame_done
+
+; fin de niveau (MainLoop d'origine) : la séquence d'escalier incrémente NextLevel. Au-delà
+; de LASTLEVEL (images non chargées), le niveau courant recommence. initmaxstr : 3 points de
+; vie au départ (autre valeur : tests), puis le maximum atteint.
+check_level:
+        lda POP_NextLevel
+        cmp POP_level
+        beq cl_done
+        cmp #LASTLEVEL+1
+        bcs cl_load
+        sta curlevel
+        lda POP_MaxKidStr
+        sta savedstr
+cl_load:
+        jmp restart           ; rétablit la pile
+cl_done:
+        rts
 
 ; éclairs de l'original (flashon, TOPCTRL.S) : blanc au ramassage de l'épée, orange après une
 ; potion, rouge quand le prince est blessé. L'original montre une page basse résolution unie ; ici la couleur 0
@@ -725,6 +754,10 @@ death_prompt:
 dp_done:
         rts
 
+.endif
+curlevel  .byte LEVELNO             ; aussi en mode une trame (level_start)
+savedstr  .byte KIDSTR
+.if PLAY || FRAMES > 1
 level_name  .ptext LEVELFILE                  ; chaînes préfixées par leur longueur
 prompt      .ptext "Press button to continue"
 .endif
