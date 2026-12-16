@@ -60,7 +60,7 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | `$B700` | niveau (rechargé depuis `LEVEL1.BIN` à chaque redémarrage) |
 | `$EA00`, `$F880` | rts à la place des modules son et MASTER |
 | `$F900` | MISC réduit (`src/game/misc.asm`) : `DECSTR` et marquage des jauges, le reste en rts |
-| `$F9C0` | début de niveau, redémarrage et invite (fin de `roomtest.asm`) |
+| `$F990` | début de niveau, redémarrage et invite (fin de `roomtest.asm`) |
 
 ## Appels au module HIRES
 `GRAFIX` confie une partie de son travail à `HIRES` (mémoire auxiliaire Apple, `$EE00`), qui n'est pas chargé : `MOVER` occupe ces adresses. `patches.patch_grafix_hires` envoie `dimchar` (largeur et hauteur d'une image du prince ou du garde) vers `hal_dimchar`, et tous les autres appels vers `hal_nohires`, qui compte une erreur « H ».
@@ -77,8 +77,16 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 - L'original fait un éclair en montrant une page basse résolution unie ; le banc change la couleur 0 (le fond noir) par 5,32 pendant la trame : blanc tant que `lightning` n'est pas nul, rouge quand le prince perd de la vie. Le blanc et le décor se confondent alors.
 - Essais : `initialised_level(niveau, start=(salle, case, sens))` déplace le départ du prince.
 
+## Images selon le niveau (US-051)
+L'adversaire change selon le niveau (table `chset` de `MISC.S`) : garde aux niveaux 1 et 2, squelette au niveau 3 (`LEVEL_CHSET`, `tools/roomtest_build.py`). La mémoire ne tient qu'un jeu à la fois.
+- `place_sets` place d'abord les images communes (le prince au combat), aux mêmes adresses pour tous les jeux, puis celles de l'adversaire à leur suite dans chaque zone.
+- Fichiers de la clé, pour le jeu `n` : `CHSnG.BIN` (mémoire graphique), `CHSnA.BIN` (après CHTAB3), `CHSnB.BIN` (bloc `$C500`), `CHSnC.BIN` (bloc bas), `CHSnI.BIN` (index `idx_7` de la HAL). Une partie vide n'a pas de fichier.
+- La mémoire graphique ne se charge que depuis son début (3,2 vers `$FFFF`) : `CHSnG.BIN` est le bloc complet, jusqu'à 32 Ko.
+- `load_chset` (`roomtest.asm`) recharge ces fichiers au début d'un niveau, seulement si le jeu change. Le programme lancé contient déjà le jeu de son premier niveau.
+- Les jeux de `chset` 2 et au-delà (gros garde, vizir, ombre) et le palais ne sont pas traités.
+
 ## Fin de niveau (US-049)
-- `ctrlplayer`, la séquence `climbstairs` et la dalle de sortie sont ceux d'origine. La séquence incrémente `NextLevel` ; `check_level` (`roomtest.asm`, bloc `$F9C0`) reprend le test de `MainLoop`.
+- `ctrlplayer`, la séquence `climbstairs` et la dalle de sortie sont ceux d'origine. La séquence incrémente `NextLevel` ; `check_level` (`roomtest.asm`, bloc `$F990`) reprend le test de `MainLoop`.
 - Le niveau suivant passe par le même chemin que la mort : `LEVELn.BIN` est relu depuis la clé, puis `level_start`. La force maximale atteinte est conservée, et l'épée est donnée à partir du niveau 2.
 - `entrance` (TOPCTRL) referme la porte d'arrivée. Un essai qui déplace le départ ne l'appelle pas : il refermerait la sortie de la salle choisie.
 - `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 et 2 : ils partagent le décor du donjon et les gardes `CHTAB4.GD`. Au-delà, le niveau courant recommence.

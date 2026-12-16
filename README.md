@@ -6,7 +6,7 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ## État
 
-Version `0.19.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502, puis chargées depuis la clé USB en mémoire graphique, **sans jamais écrire dans la flash** (ADR-004). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity. Les modes de dessin d'origine (AND, OR, STA, XOR, masque) sont traduits en suites d'appels au blitter (ADR-003). **Le code 6502 d'origine dessine une salle complète sur Neo6502, et y place le prince**, identique au pixel près au rendu attendu, **dans l'émulateur et sur la carte réelle** (monochrome pour l'instant). Les trames s'enchaînent : le prince tombe puis se réceptionne, avec restauration du fond (validé dans l'émulateur seulement).
+Version `0.20.0` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502, puis chargées depuis la clé USB en mémoire graphique, **sans jamais écrire dans la flash** (ADR-004). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity. Les modes de dessin d'origine (AND, OR, STA, XOR, masque) sont traduits en suites d'appels au blitter (ADR-003). **Le code 6502 d'origine dessine une salle complète sur Neo6502, et y place le prince**, identique au pixel près au rendu attendu, **dans l'émulateur et sur la carte réelle** (monochrome pour l'instant). Les trames s'enchaînent : le prince tombe puis se réceptionne, avec restauration du fond (validé dans l'émulateur seulement).
 
 **Jouer** (niveaux 1 et 2, sans sons ni messages) : `python3 tools/play.py` (`--level 2` pour commencer au niveau 2). Flèches ou WASD pour courir, sauter et se baisser ; Z, X, C, V pour le bouton ; manette USB acceptée. La jauge de vie (trois triangles en bas à gauche) diminue à chaque chute ; le dernier point clignote ; à la mort, un appui sur le bouton recommence le niveau. L'épée se ramasse par un appui sur le bouton à côté d'elle (salle 15). Des gardes attendent salles 3 et 21 : face à eux, le prince dégaine ; bouton pour frapper, haut pour parer, gauche et droite pour avancer ou reculer, bas pour rengainer. Sans épée, il meurt au premier coup ou presque. La jauge du garde est en bas à droite. Les fioles (salles 5, 14, 17 et 22) se boivent par un appui sur le bouton à côté d'elles et rendent un point de vie. La dalle de la sortie ouvre la porte (salle 9 au niveau 1) : devant elle, haut pour monter l'escalier et passer au niveau suivant. La sortie du niveau 2 le fait recommencer : le niveau 3 n'est pas encore porté.
 
@@ -37,7 +37,7 @@ git clone --recurse-submodules <url-du-dépôt>
 # ou, après un clone simple :
 git submodule update --init
 
-python3 -m pytest tests/
+python3 -m pytest tests/       # émulateur sans fenêtre ; NEO_SHOW=1 pour la voir
 
 # Extraire les données d'origine dans build/
 python3 tools/level2json.py          # build/levels/levelNN.json

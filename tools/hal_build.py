@@ -30,6 +30,22 @@ def bg_slots(bg_names):
     return {0: (t1, "normal"), 1: (t1, "inverted"), 2: (t2, "normal"), 3: (t2, "inverted")}
 
 
+def index_entry(p, slot, ram=None):
+    """Les 5 octets d'index d'une image (P : placement, None si absente)."""
+    ram = ram or {}
+    if p is None or p.image.height == 0:
+        return 0xFF, 0, 0, 0, 0
+    im = p.image
+    if im.stride != (im.width_px + 7) // 8 or im.width_px % 7:
+        raise ValueError(f"image {im.key} : largeur non reconstructible")
+    page = getattr(p, "page", None)       # image placée individuellement
+    if page is None:
+        page, off = (0 if slot in ram else 0x90), p.offset + ram.get(slot, 0)
+    else:
+        off = p.offset
+    return page, off & 0xFF, off >> 8, im.height, im.width_px // 7
+
+
 def index_lines(where, slots, ram=None):
     """RAM : {emplacement: adresse} des tables placées en RAM 6502 (page $00)."""
     ram = ram or {}
@@ -47,19 +63,8 @@ def index_lines(where, slots, ram=None):
         lines.append(f"idx_{slot}                           ; {name} {variant}")
         for idx in range(count[slot]):
             p = where.get((name, idx, False, variant))
-            if p is None or p.image.height == 0:
-                lines.append("        .byte $ff, 0, 0, 0, 0")
-            else:
-                im = p.image
-                if im.stride != (im.width_px + 7) // 8 or im.width_px % 7:
-                    raise ValueError(f"image {name} {idx} : largeur non reconstructible")
-                page = getattr(p, "page", None)       # image placée individuellement
-                if page is None:
-                    page, off = (0 if slot in ram else 0x90), p.offset + ram.get(slot, 0)
-                else:
-                    off = p.offset
-                lines.append(f"        .byte ${page:02x}, ${off & 0xff:02x}, ${off >> 8:02x}, "
-                             f"{im.height}, {im.width_px // 7}")
+            page, lo, hi, height, width = index_entry(p, slot, ram)
+            lines.append(f"        .byte ${page:02x}, ${lo:02x}, ${hi:02x}, {height}, {width}")
     return lines
 
 

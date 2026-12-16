@@ -116,12 +116,14 @@ def program_ended(mem, kid):
 
 
 def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), redraw=False,
-        strength=3, start=None, sword=False, hurt=0, potion=None, exit_open=False, view=None):
+        strength=3, start=None, sword=False, hurt=0, potion=None, exit_open=False, view=None,
+        last_level=None, boot_set=None):
     """view : (niveau, salle) affichés à la fin, s'ils diffèrent de ceux de la construction."""
     out = Path(out)
     neo_file = package(out, level_no, scrn, "ROOMTEST.NEO", kid=kid, frames=frames,
                        inputs=inputs, redraw=redraw, strength=strength, start=start, sword=sword,
-                       hurt=hurt, potion=potion, exit_open=exit_open)
+                       hurt=hurt, potion=potion, exit_open=exit_open, last_level=last_level,
+                       boot_set=boot_set)
     dump = out / "memory.dump"
     if dump.exists():
         dump.unlink()
@@ -154,7 +156,9 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), 
         kind = "PAL" if roomtest_build.room.Data().bgset1[level_no] == 1 else "DUN"
         tables = [imgtab.load(f"IMG.BGTAB1.{kind}"), imgtab.load(f"IMG.BGTAB2.{kind}")]
         chars = [imgtab.load(n) for n in roomtest_build.KID_TABLES + [roomtest_build.KID_RAM_TABLE]
-                 + [name for name, _ in roomtest_build.FIGHT_TABLES.values()]]
+                 + [name if frames else roomtest_build.CHSETS[
+                     roomtest_build.LEVEL_CHSET.get((view or (level_no,))[0], 0)]
+                    for name, frames in roomtest_build.FIGHT_TABLES.values()]]
         fast = lists_from_mem(got_lists)
         inc = (out / "roomdata.inc").read_text()
         var = {k: mem[int(re.search(rf"^POP_{k} = \$(\w+)", inc, re.M)[1], 16)]

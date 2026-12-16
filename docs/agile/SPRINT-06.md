@@ -101,3 +101,10 @@
 - Aucune mémoire d'images supplémentaire : la montée utilise `CHTAB1`. La HAL n'est pas modifiée.
 - Contrôle visuel : montée découpée par le cadre de la porte, arrivée devant la porte close.
 - Non vérifié : le trajet à pied jusqu'à la dalle et à la sortie (les essais déplacent le départ et ouvrent la porte), la carte réelle.
+
+## Revue (US-051 : images par niveau, v0.20.0, 2026-12-17)
+- Critères : le jeu présent au lancement est remplacé depuis la clé quand le niveau en demande un autre ; le combat s'affiche alors comme la référence ; le passage au niveau 3 (autorisé par l'essai) charge le squelette.
+- Contrôle en mémoire des zones RAM et de l'index ; la mémoire graphique n'est contrôlée que par l'affichage du garde. Les images du squelette ne sont encore jamais affichées.
+- Bloc haut plein à l'octet près (découvert par la suite : 3 essais ne s'assemblaient plus) ; déplacé en `$F990`.
+- La fenêtre de l'émulateur prenait le focus pendant les tests : pilote vidéo factice dans `conftest.py`.
+- Non vérifié : la carte réelle, dont la durée de chargement des fichiers (jusqu'à 32 Ko).

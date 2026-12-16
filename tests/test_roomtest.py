@@ -818,3 +818,72 @@ def test_level_2_guard_without_hal_error(tmp_path_factory):
     mem = (res["out"] / "memory.dump").read_bytes()
     inc = (res["out"] / "roomdata.inc").read_text()
     assert mem[int(re.search(r"^POP_ShadFace = \$(\w+)", inc, re.M)[1], 16)] != 86
+
+
+# ---------------------------------------------------------------------------
+# US-051 : images de l'adversaire chargées selon le niveau
+# ---------------------------------------------------------------------------
+def chset_files(out, n):
+    paths = {part: out / f"storage/CHS{n}{part}.BIN" for part in roomtest_build.CHSET_PARTS}
+    return {part: path.read_bytes() if path.exists() else b"" for part, path in paths.items()}
+
+
+def chset_addresses(out, n):
+    """Adresses de chargement du jeu N (chsets.inc), une par partie ; 0 : partie vide."""
+    lines = (out / "chsets.inc").read_text().splitlines()
+    words = lines[lines.index("set_addr") + 1 + n].split(".word")[1].split(",")
+    return dict(zip(roomtest_build.CHSET_PARTS, (int(w.strip()[1:], 16) for w in words)))
+
+
+def assert_chset_in_memory(out, n):
+    mem = (out / "memory.dump").read_bytes()
+    files, addr = chset_files(out, n), chset_addresses(out, n)
+    for part in "ABCI":                        # « G » : mémoire graphique, hors image mémoire
+        if addr[part]:
+            assert mem[addr[part]:addr[part] + len(files[part])] == files[part], part
+    assert addr["C"] and addr["I"]
+
+
+def test_character_sets_fit_in_memory(tmp_path):
+    from popdata import imgtab
+    roomtest_build.build(tmp_path, 1, 1, kid=True)
+    for n, name in enumerate(roomtest_build.CHSETS):
+        files, addr = chset_files(tmp_path, n), chset_addresses(tmp_path, n)
+        assert len(files["G"]) <= 32768 and addr["G"] == 0xFFFF
+        assert addr["A"] == 0 or addr["A"] + len(files["A"]) <= roomtest_build.JOURNAL_KID
+        assert addr["B"] == 0 or addr["B"] + len(files["B"]) <= roomtest_build.PEEL_IMG_END
+        assert len(files["I"]) == 5 * (len(imgtab.load(name)) + 1)
+
+
+@needs_neo
+def test_other_set_is_loaded_from_the_key(tmp_path_factory):
+    """Lancé avec les images du squelette, le niveau 1 recharge celles du garde : le combat
+    s'affiche comme la référence."""
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(1, GUARD_ROOM, tmp_path_factory.mktemp("boot1"), NEO, kid=True,
+                           frames=101, inputs=ATTACK[:100], start=(GUARD_ROOM, 12, "r"),
+                           sword=True, boot_set=1)
+    assert all(line.split()[5:] == ["00", "00"]
+               for line in res["journal"].splitlines() if line.startswith("F "))
+    assert differences_outside_flames(res) == []
+    assert_chset_in_memory(res["out"], 0)
+
+
+@needs_neo
+def test_level_3_loads_the_skeleton_set(tmp_path_factory):
+    """Sortie du niveau 2, niveau 3 autorisé par l'essai : les images changent."""
+    room, block = next((r.number, i) for r in level.load(2).rooms for i, t in enumerate(r.tiles)
+                       if level.PIECES[t.piece] == "exit" and r.number != level.load(2).kid_room)
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(2, room, tmp_path_factory.mktemp("level3"), NEO, kid=True,
+                           frames=len(CLIMB) + 1, inputs=CLIMB, start=(room, block, "r"),
+                           exit_open=True, last_level=3, view=(3, level.load(3).kid_room))
+    assert all(line.split()[5:] == ["00", "00"]
+               for line in res["journal"].splitlines() if line.startswith("F "))
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    assert mem[int(re.search(r"^POP_level = \$(\w+)", inc, re.M)[1], 16)] == 3
+    assert_chset_in_memory(res["out"], 1)
+    assert differences_outside_flames(res) == []

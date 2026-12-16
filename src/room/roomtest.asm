@@ -541,15 +541,16 @@ addr     .fill 3, 0
         .cerror * > HAL_INIT, "banc de test trop grand"
 
 ; ------------------------------------------------------------------
-; Début de niveau, redémarrage et invite, chargés en $F9C0 (après le MISC réduit, sous le noyau) :
+; Début de niveau, redémarrage et invite, chargés en $F990 (après le MISC réduit, sous le noyau) :
 ; assemblés à la suite du banc de test, puis séparés par tools/roomtest_run.py.
 extra_start
 .if KID
-        .logical $F9C0
+        .logical $F990
 ; ------------------------------------------------------------------
 ; level_start : début du niveau (premier lancement et redémarrage après la mort)
 level_start:
         ; ---- prince : sous-ensemble de RESTART (TOPCTRL.S:256) sans matériel Apple
+        jsr load_chset        ; images de l'adversaire de ce niveau
         lda curlevel
         sta POP_level
         sta POP_NextLevel
@@ -633,6 +634,65 @@ level_start:
         jsr POP_fast
         jsr POP_drawall
         rts
+
+; ------------------------------------------------------------------
+; load_chset : recharge depuis la clé les images de l'adversaire si le niveau en change
+; (LOADLEVELX d'origine, « rdch4 ») : mémoire graphique, trois zones de RAM et index de la HAL,
+; dans les fichiers CHSnG/A/B/C/I.BIN (n : jeu). Une adresse nulle : partie vide.
+load_chset:
+        ldx curlevel
+        lda level_sets-1,x
+        cmp loadedset
+        beq lc_done
+        sta loadedset
+        ora #'0'
+        sta set_name+4
+        lda loadedset         ; rang dans set_addr : jeu x 10 octets
+        asl a
+        sta lc_tmp
+        asl a
+        asl a
+        clc
+        adc lc_tmp
+        tax
+        ldy #0
+lc_part:
+        lda set_addr,x
+        ora set_addr+1,x
+        beq lc_next
+        lda set_parts,y
+        sta set_name+5
+        lda #<set_name
+        sta P
+        lda #>set_name
+        sta P+1
+        lda set_addr,x        ; $FFFF : mémoire graphique
+        sta P+2
+        lda set_addr+1,x
+        sta P+3
+        phx
+        phy
+        lda #2                ; 3,2
+        ldx #3
+        jsr api
+        ply
+        plx
+        lda API_ERROR
+        beq lc_next
+        inc HAL_ERRORS
+lc_next:
+        inx
+        inx
+        iny
+        cpy #5
+        bne lc_part
+lc_done:
+        rts
+lc_tmp    .byte 0
+loadedset .byte BOOTSET
+set_parts .text "GABCI"
+set_name  .ptext "CHS0G.BIN"
+        .include "chsets.inc"         ; level_sets, set_addr (générés)
 
 ; ------------------------------------------------------------------
 ; restart : remplace RESTART d'origine (ctrlplayer y saute quand le prince est mort et
