@@ -15,3 +15,6 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 
 ## Revue (US-060, v0.29.0, 2026-12-17)
 - Marges : HAL 3 457 / 4 228 / 2 353 octets. Le format à 3 octets envisagé est abandonné : il ne rapportait qu'environ 150 octets de plus.
+
+## Revue (US-061, v0.30.0, 2026-12-17)
+- Essayé dans l'émulateur seulement ; la mesure sur la carte reste à faire. La durée d'une trame de jeu n'est pas mesurée par ce banc.

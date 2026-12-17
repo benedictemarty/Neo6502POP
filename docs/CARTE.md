@@ -68,3 +68,14 @@ python3 tools/carte.py --carte-attribuee ecran capture.png # copie de la mémoir
 - Dans l'émulateur, le chargeur lance BLITBENCH puis le rendu de salle et reprend la main (`tests/test_carte.py`).
 - `carte.py` est testé face à un OpenOCD simulé en mémoire : déroulement complet, refus des commandes interdites, zone protégée, mauvaise signature.
 - **Pas encore essayé sur la carte.**
+
+## Banc de lecture de la clé (US-061)
+
+À lancer une fois pour mesurer les temps réels, que l'émulateur ne reproduit pas.
+
+1. `python3 tools/banc.py` prépare `build/banc/`.
+2. Copier `BANC.NEO`, `BANC32.BIN`, `BANC4.BIN` et `BANC1.BIN` dans un même dossier de la clé.
+3. Lancer `BANC.NEO` ; il écrit `BANC.TXT` à côté.
+4. `python3 tools/banc.py BANC.TXT` donne les millisecondes par lecture.
+
+La suite du plan mémoire (chargement par `3,27`, images chargées en cours de jeu) attend ces chiffres.
