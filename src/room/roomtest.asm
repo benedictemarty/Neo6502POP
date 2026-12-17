@@ -122,6 +122,14 @@ anim_loop:
         jsr POP_rereadblocks
         jsr POP_unholy
         jsr POP_ctrlplayer
+        lda POP_invert        ; DoKid : mort, l'écran revient à l'endroit
+        beq +
+        lda POP_CharLife
+        bmi +
+        lda #2
+        sta POP_redrawflg
+        stz POP_invert
++
         jsr POP_wtlessflash   ; DoKid : l'apesanteur d'une fiole prend fin
         lda POP_CharScrn
         beq kid_skip
@@ -164,10 +172,15 @@ kid_skip:
         inc POP_NextLevel
 +
         lda POP_cutplan
-        beq do_fast
+        beq +
         stz POP_cutplan       ; drawbg : décor de la nouvelle salle
         lda #2
         sta POP_CUTTIMER
+        bra bg_draw
++       lda POP_redrawflg     ; « develpatch » d'origine : redessin forcé (écran retourné)
+        beq do_fast
+        dec POP_redrawflg
+bg_draw:
         lda POP_VisScrn
         sta POP_SCRNUM
         jsr POP_ZEROLSTS
@@ -780,6 +793,8 @@ level_start:
         stz POP_msgtimer
         stz POP_message
         stz POP_vibes
+        stz POP_redrawflg
+        stz POP_invert        ; MASTER d'origine : écran à l'endroit au chargement
         stz POP_cutplan
         stz POP_joyon         ; clavier
         stz POP_ManCtrl

@@ -48,6 +48,7 @@ dptr    = $F6
 ; ------------------------------------------------------------------
 hal_init:
         stz peel_n
+        stz POP_invert
         lda #0                        ; mode 0
         sta P
         lda #9
@@ -1226,11 +1227,26 @@ blit_common:
 
 ; calc_vaddr : tgtrect (24 bits, page $80) = py*320 + px
 calc_vaddr:
-        lda py                        ; cible = py*320 + px
-        sta tgtrect+1
+        lda POP_invert                ; écran retourné (potion) : ligne en miroir dans la fenêtre,
+        beq cv_up                     ; et pas négatif (les blits remontent)
+        lda #<-320
+        sta tgtrect+4
+        lda #>-320
+        sta tgtrect+5
+        lda #SY0*2+191
+        sec
+        sbc py
+        bra cv_row
+cv_up:  lda #<320
+        sta tgtrect+4
+        lda #>320
+        sta tgtrect+5
+        lda py
+cv_row: pha
+        sta tgtrect+1                 ; cible = ligne*320 + px
         stz tgtrect
         stz tgtrect+2
-        lda py
+        pla
         sta ptr
         stz ptr+1
         ldx #6

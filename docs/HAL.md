@@ -97,7 +97,7 @@ Entre `$DE26` et `$DFD7`, et après le code du niveau jusqu'à `$EDFF`, des imag
 
 ## Épée et éclairs (US-045)
 - `TryPickup`, `pickupsword` et `RemoveObj` d'origine sont utilisés tels quels ; `POTIONEFFECT` d'origine, découpé avec les routines de combat, pose `gotsword` et `lightning`.
-- Potions (US-046) : la même routine traite le type de fiole (`lightcolor` `$99` = éclairs orange). Manquent l'écran retourné (`inverty` est un `rts`) et `wtlessflash` (fin de l'apesanteur).
+- Potions (US-046) : la même routine traite le type de fiole (`lightcolor` `$99` = éclairs orange). L'écran retourné et `wtlessflash` sont portés (US-077, US-072).
 - L'original fait un éclair en montrant une page basse résolution unie ; le banc change la couleur 0 (le fond noir) par 5,32 pendant la trame : blanc tant que `lightning` n'est pas nul, rouge quand le prince perd de la vie. Le blanc et le décor se confondent alors.
 - Essais : `initialised_level(niveau, start=(salle, case, sens))` déplace le départ du prince.
 
@@ -280,4 +280,10 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 ## Niveau 9 (US-076)
 - Donjon et garde : jeu d'images 0. Aucun code propre au niveau trouvé.
 - Types de fioles dans le fichier de niveau (`BLUESPEC`, avant décalage au chargement) : 1 soin, 2 vie en plus, 3 apesanteur, 4 écran retourné, 5 poison.
-- Salles 7 et 10 : type 4. `inverty` est un `rts` : la potion est bue, sans effet visible. Retournement à porter (US-077).
+- Salles 7 et 10 : type 4, écran retourné (US-077).
+
+## Écran retourné (US-077)
+- La HAL lit la variable d'origine `invert` : `calc_vaddr` met la ligne en miroir dans la fenêtre de 192 lignes (`239 - y`) et donne à la cible un pas de -320. Le pas du blitter est signé (`int16_t`). `inverty` (tables Apple) reste sans effet.
+- La boucle du portage exécute le redessin forcé de l'original (`develpatch`, `redrawflg`), demandé par `POTIONEFFECT`.
+- Écran remis à l'endroit à la mort du prince (`DoKid`) et au chargement d'un niveau (`MASTER`). Ces deux retours ne sont pas couverts par un essai.
+- Non essayé sur la carte.

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HAL_ADDR = memmap.HAL
 HAL_LIMIT = memmap.CHTAB3
 SCREEN_X0, SCREEN_Y0 = 20, 24
-HAL_SYMBOLS = ["genCLS", "bgX", "bgY", "bgIMG", "bgOP", "fgX", "fgY", "fgIMG", "fgOP",
+HAL_SYMBOLS = ["invert", "genCLS", "bgX", "bgY", "bgIMG", "bgOP", "fgX", "fgY", "fgIMG", "fgOP",
                "midX", "midOFF", "midY", "midIMG", "midOP", "midTYP", "midTAB",
                "midCU", "midCD", "midCL", "midCR", "wipeX", "wipeY", "wipeH", "wipeW", "wipeCOL",
                "objX", "msgX", "msgOFF", "msgY", "msgIMG", "msgOP"]

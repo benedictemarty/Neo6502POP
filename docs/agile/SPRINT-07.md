@@ -65,3 +65,6 @@ Niveau 8 porté (MOUSERESCUE). 368 tests passent. Non essayé sur la carte. Limi
 
 ## Revue (US-076, v0.42.0, 2026-12-18)
 Niveau 9 porté. 370 tests passent. Non essayé sur la carte. Retournement d'écran à porter (US-077).
+
+## Revue (US-077, v0.43.0, 2026-12-18)
+Retournement porté (calc_vaddr de la HAL, redrawflg). 371 tests passent. Retours à l'endroit à la mort et au chargement non couverts. Non essayé sur la carte.

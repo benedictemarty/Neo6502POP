@@ -1428,3 +1428,18 @@ def test_level_9_has_two_upside_down_potions():
     rooms = [r.number for r in level.load(9).rooms for t in r.tiles
              if level.PIECES[t.piece] == "flask" and t.spec == 4]
     assert rooms == [7, 10]
+
+
+# ---------------------------------------------------------------------------
+# US-077 : la potion qui retourne l'écran
+# ---------------------------------------------------------------------------
+@needs_neo
+def test_upside_down_potion_turns_the_screen(tmp_path_factory):
+    res = drink(tmp_path_factory, FLASK_BLOCK - 1, "r", potion=4)
+    assert res["var"]("invert") == 0xFF
+    assert res["errors"] == {"0000"}
+    want = res["expected"]["screen"][::-1]                  # la référence, tête en bas
+    diff = [(x, y) for y, (got, row) in enumerate(zip(res["screen"], want))
+            for x, (a, b) in enumerate(zip(got, row))
+            if a != b and (191 - y) % 63 not in (4, 5, 6, 7, 8) and 191 - y < 184]
+    assert diff == []
