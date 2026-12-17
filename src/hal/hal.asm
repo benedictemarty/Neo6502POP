@@ -614,6 +614,11 @@ dt_go:  sta slot
         beq +
         jsr copy_to_buf
         jsr mirror_buf
+        bra ++
++       lda eop                       ; ombre : contours calculés dans le tampon
+        cmp #3
+        bne +
+        jsr copy_to_buf
 +       ; découpe horizontale (fenêtre ecl..ecr en octets)
         jsr hcrop
         bcc +
@@ -717,8 +722,16 @@ skip_done:
         beq op_and
         cmp #4
         beq op_mask
+        cmp #3
+        beq op_eor
         lda #'O'
         jmp report
+op_eor:                               ; ombre (DrawEored), ADR-003 : image en noir,
+        lda #0                        ; puis son contour
+        jsr blit_img
+        jsr contour
+        lda #COLOR
+        jmp blit_img
 op_ora:
         lda #COLOR
         jmp blit_img
@@ -960,6 +973,37 @@ mm_copy:
 +       plx
         dex
         bne mm_row
+        rts
+
+; contour : chaque ligne devient ligne XOR ligne décalée d'un pixel à droite (rows lignes de
+; rstride octets à roff, dans le tampon)
+contour:
+        lda roff
+        sta dptr
+        lda roff+1
+        sta dptr+1
+        ldx rows
+ct_line:
+        ldy #0
+        clc                           ; pixel sorti de l'octet précédent
+ct_byte:
+        lda (dptr),y
+        sta tmp
+        ror a                         ; décalée ; C <- dernier pixel de l'octet
+        eor tmp
+        sta (dptr),y
+        iny
+        tya
+        eor rstride                   ; C intact
+        bne ct_byte
+        clc
+        lda dptr
+        adc rstride
+        sta dptr
+        bcc +
+        inc dptr+1
++       dex
+        bne ct_line
         rts
 
 ; hcrop : efface dans le tampon les colonnes hors de la fenêtre [ecl*7, ecr*7) ;

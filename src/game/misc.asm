@@ -24,6 +24,7 @@ MARKOPP = 11
 SLOT    = 13                          ; DECSTR
 ALERT   = 16
 BONES   = 12
+REFLECT = 9
 
         * = $F900
 
@@ -44,6 +45,8 @@ BONES   = 12
         jmp CMB_CHECKALERT
         .elsif i == BONES
         jmp CMB_BONESRISE
+        .elsif i == REFLECT
+        jmp CMB_REFLECTION
         .elsif i == POTION
         jmp CMB_POTIONEFFECT
         .elsif i == MARKKID

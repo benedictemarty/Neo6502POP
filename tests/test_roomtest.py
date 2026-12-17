@@ -1033,3 +1033,60 @@ def test_palace_guard_without_hal_error(tmp_path_factory, number):
     assert all(line.split()[5:] == ["00", "00"]
                for line in res["journal"].splitlines() if line.startswith("F "))
     assert_chset_in_memory(res["out"], PALACE_SET)          # intact après la partie
+
+
+# ---------------------------------------------------------------------------
+# US-055 : miroir du niveau 4, reflet et ombre
+# ---------------------------------------------------------------------------
+MIRROR_ROOM, MIRROR_BLOCK, EXIT_PLATE, SHADOW = 4, 4, 17, 1
+WITH_MIRROR = {(MIRROR_ROOM, MIRROR_BLOCK): "mirror"}
+JUMP = [0] * SETTLE + [LEFT] * 9 + [LEFT | UP] * 14 + [0] * 30
+
+
+def mirror_room(tmp_path_factory, name, held, block, **options):
+    """Le miroir est posé d'avance, sauf si PIECES est donné."""
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    options.setdefault("pieces", WITH_MIRROR)
+    res = roomtest_run.run(4, MIRROR_ROOM, tmp_path_factory.mktemp(name), NEO, kid=True,
+                           frames=len(held) + 1, inputs=held, sword=True,
+                           start=(MIRROR_ROOM, block, "r"), **options)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
+    res["piece"] = level.PIECES[mem[0xB700 + level.OFF_BLUETYPE
+                                    + (MIRROR_ROOM - 1) * 30 + MIRROR_BLOCK] & level.IDMASK]
+    res["chars"] = [e for e in res["fast_lists"]["mid"] if e[5] & 0x80]
+    assert all(line.split()[5:] == ["00", "00"]
+               for line in res["journal"].splitlines() if line.startswith("F "))
+    return res
+
+
+def outside_meter(res):
+    """Écarts hors flammes (au palais, dès la ligne 4) et hors la jauge, qui clignote."""
+    return [(x, y) for x, y in differences_outside_flames(res)
+            if y % 63 not in (4, 5) and y < 184]
+
+
+@needs_neo
+def test_mirror_shows_the_reflection(tmp_path_factory):
+    res = mirror_room(tmp_path_factory, "reflect", ([0] * SETTLE + [LEFT] * 16 + [0] * 22)[:55], 6)
+    assert len(res["chars"]) == 2                       # le prince et son reflet
+    assert res["var"]("ShadFace") == 86                 # pas encore d'ombre
+    assert outside_meter(res) == []
+
+
+@needs_neo
+def test_running_jump_through_the_mirror_frees_the_shadow(tmp_path_factory):
+    res = mirror_room(tmp_path_factory, "jump", JUMP[:47], 9)
+    assert res["var"]("ShadID") == SHADOW and res["var"]("ShadFace") != 86
+    assert res["var"]("KidStrength") == 1               # l'ombre emporte sa force
+    assert any(e[4] & 0x7F == 3 for e in res["chars"])  # ombre dessinée en contours
+    assert outside_meter(res) == []
+
+
+@needs_neo
+def test_mirror_appears_when_the_exit_opens(tmp_path_factory):
+    held = [0] * SETTLE + [LEFT] * 6 + [0] * 90         # un pas sur la dalle de sortie
+    res = mirror_room(tmp_path_factory, "appear", held, EXIT_PLATE + 1, pieces=None)
+    assert res["var"]("exitopen") and res["piece"] == "mirror"

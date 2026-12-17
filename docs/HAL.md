@@ -49,7 +49,7 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | Zone | Contenu |
 |---|---|
 | `$6000` | banc de test et boucle de jeu |
-| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images, puis images de combat en RAM jusqu'à `$8FFF` ; la limite dépend du jeu d'images (environ 300 octets libres au plus juste, v0.23.0) |
+| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images, puis images de combat en RAM jusqu'à `$8FFF` ; la limite dépend du jeu d'images (100 octets libres au plus juste, au palais, v0.24.0) |
 | `$DB40` | tampon de relecture d'une ligne (tests seulement, après la dernière trame) |
 | `$9000`-`$A7FF` | images `CHTAB3` puis images de combat (page blitter `$00`) |
 | `$A800`-`$A8FF` | journal (écrit aussi en jeu) |
@@ -113,7 +113,8 @@ Chaque jeu est indépendant : `place_images` répartit ses images de combat dans
 
 ## Palais (US-054)
 - Le banc de jeu pose `BGset1` selon le niveau (`level_bgset`).
-- Le miroir du niveau 4 et son ombre ne sont pas faits (US-055).
+- Miroir (US-055) : `MIRAPPEAR` (`SUBS`) le pose quand la sortie s'ouvre ; comme à l'origine, il ne se dessine qu'au redessin suivant de la salle. `COLL` le laisse traverser par un saut avec élan, et `REFLECTION` (`MISC`, rang 9 de la table de sauts) dessine le reflet puis fait naître l'ombre.
+- Ombre : entrée mid en mode `eor`. La HAL écrit l'image en noir, remplace dans son tampon chaque ligne par `ligne XOR ligne décalée d'un pixel`, puis l'écrit en couleur (ADR-003). Une image de 56 pixels de large (8 octets Apple) perd le pixel de contour à sa droite.
 
 ## Fin de niveau (US-049)
 - `ctrlplayer`, la séquence `climbstairs` et la dalle de sortie sont ceux d'origine. La séquence incrémente `NextLevel` ; `check_level` (`roomtest.asm`, bloc `$F990`) reprend le test de `MainLoop`.
@@ -143,7 +144,6 @@ La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère
 ## Pas encore géré
 - Liste `msg` : dessinée en dernier avec les images du décor et le décalage en pixels ; le bit 6 de l'opération (fond sauvegardé sous un message) n'est pas géré et serait signalé en erreur `O`.
 - Liste `wipe` : dessinée, mais aucun test ne la remplit encore.
-- Contours de l'ombre (XOR) calculés à la volée.
 - Couleurs : US-009.
 - Carte mémoire définitive du jeu complet : US-024. Aujourd'hui, la HAL occupe `$6400-$7D78`.
 

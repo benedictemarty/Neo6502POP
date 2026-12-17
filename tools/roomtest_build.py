@@ -45,12 +45,14 @@ FIRSTGUARD, UNHOLY, CHECKALERT, BONESRISE = (MISC_ADDR + 3 * n for n in (3, 8, 1
 # routines de combat de MISC, assemblées à part dans la zone des sons (stubs en $EA00)
 COMBAT_ADDR, COMBAT_END = 0xEA10, 0xEE00
 COMBAT_ENTRIES = ["VANISHCHAR", "FIRSTGUARD", "STABCHAR", "UNHOLY", "CHECKALERT", "POTIONEFFECT",
-                  "BONESRISE"]
+                  "BONESRISE",
+                  "REFLECTION"]
 # tranches du MISC traduit : (première ligne, début de la ligne qui suit la tranche)
 COMBAT_SLICES = [("VANISHCHAR", "V_rts_1499 rts"), ("FIRSTGUARD", " ;  Mark strength meters"),
                  ("V_rts_1665 rts", " ;  Mouse rescues you"),     # fioles
                  ("STABCHAR", " ;   R E F L E C T I O N"), ("gfightthres", "DISPVERSION"),
-                 ("skelscrn", "        .endif")]                # réveil du squelette
+                 ("skelscrn", "        .endif"),                 # réveil du squelette
+                 ("REFLECTION", "skelscrn")]                   # miroir et naissance de l'ombre
 RESTART_VEC = 0x6003                      # « jmp restart » du banc de test
 MISC_SYMBOLS = ["CharID", "KidStrength", "OppStrength", "ChgKidStr", "ChgOppStr",
                 "height", "markred", "markwipe"]
@@ -233,6 +235,10 @@ def expected_screen(lists, tables, char_tables=None, scr=None, msg=()):
                     blit(rows, x + 1, top, 1)
             elif op == room.AND:
                 blit(opacity.variant_bitmap(rows, "inverted"), x, top, 0)
+            elif op == 3:             # ombre : image en noir, puis son contour
+                blit(rows, x, top, 0)
+                blit([[a ^ b for a, b in zip((r + [0])[:(len(r) + 7) // 8 * 8],
+                                             [0] + r)] for r in rows], x, top, 1)
             elif op == room.MASK:
                 for dx in (-1, 1, 0):
                     blit(rows, x + dx, top, 0)
@@ -249,10 +255,13 @@ def decor_screen(level_no, scrn, mem):
     raw = bytearray(lvlmod.load(level_no).raw)
     animated = {lvlmod.PIECES.index(n) for n in ("torch", "flask", "exit", "slicer")}
     sword, flask, bones = (lvlmod.PIECES.index(n) for n in ("sword", "flask", "bones"))
+    mirror = lvlmod.PIECES.index("mirror")    # posé en cours de partie (MIRAPPEAR)
     for i in range(720):
         piece = raw[lvlmod.OFF_BLUETYPE + i] & lvlmod.IDMASK
         if piece in animated or piece == sword:
             raw[lvlmod.OFF_BLUESPEC + i] = mem[LEVEL_ADDR + lvlmod.OFF_BLUESPEC + i]
+        if mem[LEVEL_ADDR + lvlmod.OFF_BLUETYPE + i] & lvlmod.IDMASK == mirror:
+            raw[lvlmod.OFF_BLUETYPE + i] = mem[LEVEL_ADDR + lvlmod.OFF_BLUETYPE + i]
         if piece in (sword, flask, bones):    # ramassé ou relevé, la case devient du sol
             raw[lvlmod.OFF_BLUETYPE + i] = mem[LEVEL_ADDR + lvlmod.OFF_BLUETYPE + i]
     lists = room.Room(data, lvlmod.parse(bytes(raw)), level_no, scrn).build()
@@ -323,21 +332,23 @@ def combat_source(text):
     preamble = lines[:origin] + lines[table_end + 1:start]
     slices = []
     for first, stop in COMBAT_SLICES:
-        a = next(i for i, l in enumerate(lines) if l == first or l.startswith(first + " "))
+        # la dernière occurrence : la première est celle de la version de démonstration
+        a = max(i for i, l in enumerate(lines) if l == first or l.startswith(first + " "))
         b = next(i for i in range(a, len(lines)) if lines[i].startswith(stop))
         if stop.startswith("V_rts"):                  # le « rts » final fait partie de la tranche
             b += 1
         slices.append(lines[a:b])
-    # les « ]rts » de Merlin visent le rts précédent, parfois dans une routine non reprise : il
-    # est replacé juste avant la tranche qui l'emploie (un branchement porte à 127 octets)
-    defined = set(re.findall(r"^(V_rts_\d+)\b", "\n".join(sum(slices, [])), re.M))
+    # les « ]rts » de Merlin visent le rts précédent, parfois dans une routine non reprise :
+    # une tranche qui ne contient pas le sien reçoit un rts à elle, placé juste avant (un
+    # branchement porte à 127 octets)
     body = []
-    for part in slices:
-        used = set(re.findall(r"\bV_rts_\d+\b", "\n".join(part)))
-        for label in sorted(used - defined):
-            body.append(f"{label} rts")
-            defined.add(label)
-        body += part
+    for n, part in enumerate(slices):
+        text = "\n".join(part)
+        defined = set(re.findall(r"^(V_rts_\d+)\b", text, re.M))
+        for label in sorted(set(re.findall(r"\bV_rts_\d+\b", text)) - defined):
+            body.append(f"{label}_{n} rts")
+            text = re.sub(rf"\b{label}\b", f"{label}_{n}", text)
+        body += text.split("\n")
     return "\n".join(preamble + [f"        * = ${COMBAT_ADDR:04x}"] + body) + "\n"
 
 

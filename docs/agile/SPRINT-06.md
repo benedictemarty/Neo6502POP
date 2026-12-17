@@ -125,3 +125,8 @@
 - La pointe des flammes (US-048) remonte de deux lignes de plus au palais.
 - Images du garde reprises pour le jeu `chset` 2, sans certitude.
 - Non vérifié : le niveau à pied, les arches en mouvement, la carte réelle. Sans miroir, je ne sais pas si la sortie reste atteignable.
+
+## Revue (US-055 : miroir et ombre, v0.24.0, 2026-12-17)
+- Critères : le miroir apparaît quand la dalle ouvre la sortie ; le reflet s'affiche ; le saut avec élan libère l'ombre, dessinée en contours ; aucune erreur de la HAL ; écran conforme (hors flammes et jauge clignotante).
+- L'ADR-003 prévoyait des contours précalculés en flash : ils sont calculés à la volée (ADR-004).
+- Les essais posent le miroir ou ouvrent la sortie depuis la salle 4. Non vérifié : le niveau à pied, la carte réelle.
