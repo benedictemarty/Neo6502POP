@@ -26,7 +26,7 @@ P              = $FF04
 logLen  = $1FFE
 ; PACKED (roomdata.inc) : 192 lignes x 35 octets. En mode KID, $C100 recouvre le
 ; tampon peel et du code d'origine : sans effet, la relecture suit la dernière trame.
-LINEBUF = $DB40               ; une ligne relue (280 octets), après PACKED en mode KID
+; LINEBUF (roomdata.inc) : une ligne relue (280 octets), après PACKED en mode KID
 
 ptr     = $F0
 ptr2    = $F2
@@ -37,7 +37,7 @@ recptr  = $FA                ; libre : la HAL n'utilise que $F0-$F7
 
         .include "roomdata.inc"
 
-        * = $6000
+        * = HARNESS
 
 start:
         jmp boot
@@ -577,7 +577,7 @@ ovl_name  .ptext "OVL0.BIN"
 ; assemblés à la suite du banc de test, puis séparés par tools/roomtest_run.py.
 extra_start
 .if KID
-        .logical $F990
+        .logical HIGH
 ; ------------------------------------------------------------------
 ; level_start : début du niveau (premier lancement et redémarrage après la mort)
 level_start:
@@ -856,6 +856,6 @@ curlevel  .byte LEVELNO             ; aussi en mode une trame (level_start)
 level_name  .ptext LEVELFILE                  ; chaînes préfixées par leur longueur
 prompt      .ptext "Press button to continue"
 .endif
-        .cerror * > $FC00, "bloc haut trop grand"
+        .cerror * > KERNEL, "bloc haut trop grand"
         .here
 .endif

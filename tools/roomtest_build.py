@@ -25,7 +25,7 @@ from types import SimpleNamespace
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-from popdata import asmbin, imgtab, level as lvlmod, neogfx, opacity, patches, room  # noqa: E402
+from popdata import asmbin, imgtab, level as lvlmod, memmap, neogfx, opacity, patches, room  # noqa: E402
 import hal_build  # noqa: E402
 
 MODULES = {"GRAFIX": 0x0400, "TABLES": 0x0E00, "FRAMEADV": 0x1290, "GAMEBG": 0x4C00,
@@ -36,14 +36,14 @@ KID_MODULES = {"TOPCTRL": 0x2000, "FRAMEDEF": 0x2800, "SEQTABLE": 0x3000, "CTRL"
                "MOVER": 0xEE00}
 # MISC ($F900-$FE2B) chevauche le noyau Neo6502 ($FC00) : non chargé, sa table de sauts
 # (19 entrées, GAMEEQ « dum misc ») est remplacée par des rts (US-024 : le déplacer)
-MISC_ADDR = 0xF900
+MISC_ADDR = memmap.MISC
 # modules non chargés mais appelés : table de sauts remplacée par des rts
-STUBS = {"SOUND": (0xEA00, 4), "MASTER": (0xF880, 14)}
+STUBS = {"SOUND": (memmap.SOUND_STUB, 4), "MASTER": (memmap.MASTER_STUB, 14)}
 # MISC : table de sauts réduite, avec DECSTR et les jauges (src/game/misc.asm)
 MARKMETERS, MARKKIDMETER, MARKOPPMETER = (MISC_ADDR + 3 * n for n in (4, 10, 11))
 FIRSTGUARD, UNHOLY, CHECKALERT, BONESRISE = (MISC_ADDR + 3 * n for n in (3, 8, 16, 12))
 # routines de combat de MISC, assemblées à part dans la zone des sons (stubs en $EA00)
-COMBAT_ADDR, COMBAT_END = 0xEA10, 0xEE00
+COMBAT_ADDR, COMBAT_END = memmap.COMBAT, memmap.MOVER
 COMBAT_ENTRIES = ["VANISHCHAR", "FIRSTGUARD", "STABCHAR", "UNHOLY", "CHECKALERT", "POTIONEFFECT"]
 # tranches du MISC traduit : (première ligne, début de la ligne qui suit la tranche)
 COMBAT_SLICES = [("VANISHCHAR", "V_rts_1499 rts"), ("FIRSTGUARD", " ;  Mark strength meters"),
@@ -58,13 +58,13 @@ OVERLAYS = {0: [], 3: [("skelscrn", "        .endif")],     # réveil du squelet
 RESTART_VEC = 0x6003                      # « jmp restart » du banc de test
 MISC_SYMBOLS = ["CharID", "KidStrength", "OppStrength", "ChgKidStr", "ChgOppStr",
                 "height", "markred", "markwipe"]
-JOURNAL, JOURNAL_KID = 0x2000, 0xA800     # TOPCTRL occupe $2000 en mode KID
+JOURNAL, JOURNAL_KID = 0x2000, memmap.JOURNAL    # TOPCTRL occupe $2000 en mode KID
 PACKED, PACKED_KID = 0x9000, 0x2000       # écran relu, écrit après la dernière trame
-INPUTS_ADDR = 0x5220                      # commandes des essais : trou entre GAMEBG et AUTO
-PEEL_IMG, PEEL_IMG_END = 0xC500, 0xD000   # images de combat, après le tampon des fonds
+INPUTS_ADDR = memmap.INPUTS
+PEEL_IMG, PEEL_IMG_END = memmap.PEEL_IMG, memmap.zone("images").end  # images de combat, après le tampon des fonds
 KID_TABLES = ["IMG.CHTAB1", "IMG.CHTAB2"]     # tables perso 0 et 1 (chtable1, chtable2)
 # 3e table (CHTAB3) : la mémoire graphique est pleine, elle est chargée en RAM
-KID_RAM_TABLE, KID_RAM_ADDR = "IMG.CHTAB3", 0x9000
+KID_RAM_TABLE, KID_RAM_ADDR = "IMG.CHTAB3", memmap.CHTAB3
 # combat (US-044) : chtable4 (garde) et chtable5 (prince l'épée à la main), réparties entre
 # la fin de la mémoire graphique et la RAM libre. Emplacement HAL -> (table, images de jeu
 # de FRAMEDEF qui l'utilisent : jeu de postures, première image, liste)
@@ -79,8 +79,8 @@ LEVEL_SET = {1: 0, 2: 0, 3: 1, 4: 2}
 # parties d'un jeu : mémoire graphique, après CHTAB3, bloc $C500, bloc bas, après SPECIALK,
 # après les routines de combat, index de la HAL
 CHSET_PARTS = "GABCDEI"
-TEXTLINE = 0xDFD8                          # GAMEEQ : fin de la zone libre après SPECIALK
-RECORDS = 0xA900               # mode KID : 6 octets par trame (posn, y, x, salle, erreurs, non gérées)
+TEXTLINE = memmap.TEXTLINE
+RECORDS = memmap.RECORDS             # mode KID : 6 octets par trame (posn, y, x, salle, erreurs, non gérées)
 KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "backtolife",
                "ChgKidStr", "origstrength", "gotsword", "zerored", "zeropeels",
                "startkid", "fast", "LoadKid", "SaveKid", "animchar", "gravity",
@@ -95,11 +95,11 @@ KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "ba
                "checkstrike", "checkstab", "cutguard", "initialguards", "ShadID",
                "NextLevel", "entrance", "milestone", "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr", "lightcolor"]
 OFF_KIDSTART = lvlmod.OFF_INFO + 0x40    # INFO : salle, case et sens de départ du prince
-LEVEL_ADDR = 0xB700
+LEVEL_ADDR = memmap.LEVEL
 PLAYABLE_LEVELS = (1, 2, 3, 4)            # au niveau 4, sans le miroir
 EXIT_OPEN = 43 * 4                        # MOVER « emaxval » : sortie grande ouverte
-HARNESS = 0x6000
-EXTRA_ADDR = 0xF990                       # mode KID : redémarrage et invite (après MISC)
+HARNESS = memmap.HARNESS
+EXTRA_ADDR = memmap.HIGH
 SCREEN_X0, SCREEN_Y0 = hal_build.SCREEN_X0, hal_build.SCREEN_Y0   # zone de jeu centrée
 # entrée retournée synthétique ajoutée à la liste mid (test du miroir à la volée) :
 # image 26 de BGTAB1 (pilier, asymétrique), STA + miroir, XCO 30, OFFSET 3, YCO 150
@@ -498,7 +498,9 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
     lines = ["; Généré par tools/roomtest_build.py — ne pas modifier.",
              f"LEVELNO = {level_no}", f"SCRN = {scrn}", f"BGSET = {data.bgset1[level_no]}",
              f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}",
-             f"HAL_INIT = ${hal_build.HAL_ADDR:04x}",
+             f"HAL_INIT = ${hal_build.HAL_ADDR:04x}", f"HARNESS = ${HARNESS:04x}",
+             f"HIGH = ${EXTRA_ADDR:04x}", f"KERNEL = ${memmap.KERNEL:04x}",
+             f"LINEBUF = ${memmap.LINEBUF:04x}",
              f"HAL_ERRORS = ${hal_sym['hal_errors']:04x}", f"HAL_UNSUP = ${hal_sym['hal_unsup']:04x}",
              f"HAL_PEELN = ${hal_sym['peel_n']:04x}", f"LEVEL_ADDR = ${LEVEL_ADDR:04x}",
              f"LEVELFILE = \"LEVEL{level_no}.BIN\"",

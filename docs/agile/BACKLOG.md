@@ -31,6 +31,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-056 | En tant que développeur, je veux charger depuis la clé le code propre à un niveau. | P1 | 3 | Terminé (sprint 6, v0.25.0) dans l'émulateur |
 | US-048 | Défaut : la pointe des flammes des torches laisse jusqu'à 3 pixels d'une trame à l'autre. | P3 | 1 | À faire |
 | US-043 | En tant que joueur, je veux voir ma jauge de vie. | P1 | 2 | Terminé (sprint 6, v0.15.0) dans l'émulateur ; monochrome (couleurs : US-009) |
+| US-057 | En tant que développeur, je veux une carte mémoire unique et contrôlée. | P1 | 3 | Terminé (sprint 7, v0.26.0) dans l'émulateur |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |

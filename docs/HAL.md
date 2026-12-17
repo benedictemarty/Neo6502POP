@@ -44,26 +44,45 @@ Variables : `hal_errors` (nombre d'erreurs), `hal_unsup` (toujours 0 depuis la v
 ## Commandes et boucle de jeu (banc `src/room/roomtest.asm`, `tools/play.py`)
 La manette (7,1 : bits 0 gauche, 1 droite, 2 haut, 3 bas, 4-7 boutons) est recopiée dans `kbdX`, `kbdY` et `BTN0`, puis le `ctrlplayer` d'origine interprète la commande. Chaque trame reprend `NextFrame` sans gardes, sons ni messages.
 
-Carte mémoire du mode jeu (provisoire, US-024) :
+## Carte mémoire
 
-| Zone | Contenu |
-|---|---|
-| `$6000` | banc de test et boucle de jeu |
-| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images, puis images de combat en RAM jusqu'à `$8FFF` ; la limite dépend du jeu d'images (229 octets libres au plus juste, au palais, v0.25.0) |
-| `$DB40` | tampon de relecture d'une ligne (tests seulement, après la dernière trame) |
-| `$9000`-`$A7FF` | images `CHTAB3` puis images de combat (page blitter `$00`) |
-| `$A800`-`$A8FF` | journal (écrit aussi en jeu) |
-| `$5220`-`$53FF` | commandes enregistrées (tests seulement) ; trou entre `GAMEBG` et `AUTO` |
-| `$A900`-`$ABFF` | enregistrements par trame (tests seulement) |
-| `$C100`-`$C4FF` | fonds sauvegardés sous les personnages (1 bit par pixel) |
-| `$DE26`-`$DFD7` | images de combat (après `SPECIALK` ; le tampon de relecture des essais s'écrit ailleurs) |
-| `$ECD6`-`$EDFF` | images de combat (après les routines de combat ; bornes calculées à la construction) |
-| `$C500`-`$CFFF` | images de combat |
-| `$EA10`-`$EDFF` | routines de combat de `MISC` |
-| `$B700` | niveau (rechargé depuis `LEVEL1.BIN` à chaque redémarrage) |
-| `$EA00`, `$F880` | rts à la place des modules son et MASTER |
-| `$F900` | MISC réduit (`src/game/misc.asm`) : `DECSTR` et marquage des jauges, le reste en rts |
-| `$F990` | début de niveau, redémarrage et invite (fin de `roomtest.asm`) |
+Source unique : `tools/popdata/memmap.py`. Le tableau est produit par `python3 tools/memoire.py --doc` ; `python3 tools/memoire.py` affiche les marges. À la construction, deux blocs chargés qui se recouvrent sont refusés.
+
+<!-- carte : début -->
+| Zone | Octets | Contenu |
+|---|---|---|
+| `$0400`-`$0DD2` | 2515 | module d'origine `GRAFIX` |
+| `$0E00`-`$1288` | 1161 | module d'origine `TABLES` |
+| `$1290`-`$1FA9` | 3354 | module d'origine `FRAMEADV` |
+| `$2000`-`$27F8` | 2041 | module d'origine `TOPCTRL` |
+| `$2800`-`$2FD0` | 2001 | module d'origine `FRAMEDEF` |
+| `$3000`-`$39F1` | 2546 | module d'origine `SEQTABLE` |
+| `$3A00`-`$44FE` | 2815 | module d'origine `CTRL` |
+| `$4500`-`$4BF1` | 1778 | module d'origine `COLL` |
+| `$4C00`-`$5215` | 1558 | module d'origine `GAMEBG` |
+| `$5220`-`$53FF` | 480 | commandes enregistrées (essais seulement) |
+| `$5400`-`$5DC0` | 2497 | module d'origine `AUTO` |
+| `$6000`-`$63FF` | 1024 | boucle de jeu (`src/room/roomtest.asm`) |
+| `$6400`-`$8FFF` | 11264 | couche matérielle, index, puis images de combat |
+| `$9000`-`$A7FF` | 6144 | table `CHTAB3`, puis images de combat |
+| `$A800`-`$A8FF` | 256 | journal |
+| `$A900`-`$ABFF` | 768 | un enregistrement par trame (essais seulement) |
+| `$AC00`-`$B6FF` | 2816 | listes d'images du code d'origine |
+| `$B700`-`$BFFF` | 2304 | niveau, relu de la clé |
+| `$C100`-`$C4FF` | 1024 | fonds sauvegardés sous les personnages |
+| `$C500`-`$CFFF` | 2816 | images de combat |
+| `$D000`-`$D8FE` | 2303 | module d'origine `CTRLSUBS` |
+| `$D900`-`$DE25` | 1318 | module d'origine `SPECIALK` |
+| `$E000`-`$E965` | 2406 | module d'origine `SUBS` |
+| `$EA00`-`$EA0F` | 16 | `rts` à la place du module son |
+| `$EA10`-`$EDFF` | 1008 | combat, code du niveau, puis images |
+| `$EE00`-`$F863` | 2660 | module d'origine `MOVER` |
+| `$F880`-`$F8AF` | 48 | `rts` à la place du module MASTER |
+| `$F900`-`$F98F` | 144 | MISC réduit (`src/game/misc.asm`) |
+| `$F990`-`$FBFF` | 624 | début de niveau et redémarrage |
+<!-- carte : fin -->
+
+Entre `$DE26` et `$DFD7`, et après le code du niveau jusqu'à `$EDFF`, des images de combat remplissent les trous (bornes calculées à la construction).
 
 ## Appels au module HIRES
 `GRAFIX` confie une partie de son travail à `HIRES` (mémoire auxiliaire Apple, `$EE00`), qui n'est pas chargé : `MOVER` occupe ces adresses. `patches.patch_grafix_hires` envoie `dimchar` (largeur et hauteur d'une image du prince ou du garde) vers `hal_dimchar`, et tous les autres appels vers `hal_nohires`, qui compte une erreur « H ».

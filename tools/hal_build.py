@@ -7,11 +7,15 @@ haldata.inc : nom du fichier d'images, index des images (4 octets par image) :
               0 = image absente) ; la HAL en déduit largeur réelle, stride et largeur de blit
 """
 import subprocess
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from popdata import memmap  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
-HAL_ADDR = 0x6400
-HAL_LIMIT = 0x9000             # début de la table des personnages en RAM (CHTAB3)
+HAL_ADDR = memmap.HAL
+HAL_LIMIT = memmap.CHTAB3
 SCREEN_X0, SCREEN_Y0 = 20, 24
 HAL_SYMBOLS = ["genCLS", "bgX", "bgY", "bgIMG", "bgOP", "fgX", "fgY", "fgIMG", "fgOP",
                "midX", "midOFF", "midY", "midIMG", "midOP", "midTYP", "midTAB",
@@ -72,7 +76,8 @@ def build(out, symbols, where, slots, gfx_name, ram=None, limit=HAL_LIMIT):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     cfg = ["; Généré par tools/hal_build.py — ne pas modifier.",
-           f"HAL = ${HAL_ADDR:04x}", f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}"]
+           f"HAL = ${HAL_ADDR:04x}", f"PEELBUF = ${memmap.PEELBUF:04x}",
+           f"PEELEND = ${memmap.PEEL_IMG:04x}", f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}"]
     cfg += [f"POP_{s} = ${symbols[s]:04x}" for s in HAL_SYMBOLS]
     (out / "halcfg.inc").write_text("\n".join(cfg) + "\n")
     data = ["; Généré par tools/hal_build.py — ne pas modifier.", "gfx_name",

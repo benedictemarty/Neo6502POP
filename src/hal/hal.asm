@@ -28,8 +28,7 @@ API_ERROR      = $FF02
 P              = $FF04
 COLOR          = 15                   ; rendu monochrome (couleurs : US-009)
 METER          = 11                   ; orange : jauges de vie (liste msg)
-PEELBUF        = $C100                ; fonds sauvegardés ($C000-$C0FF : commutateurs Apple)
-PEELEND        = $C500                ; au-delà : images de combat (tools/roomtest_build.py)
+; PEELBUF, PEELEND (halcfg.inc) : fonds sauvegardés ($C000-$C0FF : commutateurs Apple)
 PEELMAX        = 12                   ; nombre de rectangles sauvegardés par trame
 
 ptr     = $F0

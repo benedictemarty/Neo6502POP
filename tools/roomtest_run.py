@@ -20,7 +20,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-import roomtest_build  # noqa: E402
+import roomtest_build
+from popdata import memmap  # noqa: E402
 import run_neo  # noqa: E402
 
 IMLISTS = 0xAC00
@@ -84,6 +85,9 @@ def package(out, level_no, scrn, name, emulator=True, **options):
     if extra:
         (out / "extra.bin").write_bytes(extra)
         args.append(f"{roomtest_build.EXTRA_ADDR:x}:{out / 'extra.bin'}")
+    loaded = [a.split(":", 1) for a in args]
+    memmap.check([(Path(p).name, int(a, 16), Path(p).stat().st_size) for a, p in loaded
+                  if int(a, 16) != 0xFFFF])
     subprocess.run([sys.executable, str(HERE / "mkneo.py"), str(neo_file), *args,
                     "--exec", "6000"], check=True)
     return neo_file
