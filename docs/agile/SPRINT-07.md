@@ -18,3 +18,7 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 
 ## Revue (US-061, v0.30.0, 2026-12-17)
 - Essayé dans l'émulateur seulement ; la mesure sur la carte reste à faire. La durée d'une trame de jeu n'est pas mesurée par ce banc.
+
+## Revue (US-062, v0.31.0, 2026-12-17)
+- Le code d'origine a suffi. Non vérifié : le niveau à pied, la carte réelle, la sortie du niveau 5.
+- Limite des essais : les bulles d'une fiole peuvent avoir une trame d'écart avec la référence.

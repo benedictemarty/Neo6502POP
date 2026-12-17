@@ -211,3 +211,7 @@ Pour ajouter le code d'un niveau : une tranche de `MISC` dans `OVERLAYS` (`tools
 ## Index des images (US-060)
 
 4 octets par image (adresse, hauteur, largeur). Une table s'arrête à sa dernière image présente. Les deux tables « inversées » du décor (mode AND, 6 images) ne gardent que leurs images réelles, précédées de la liste de leurs numéros (`inv1_keys`, `inv3_keys`) : `lookup` y cherche le numéro.
+
+## Niveau 5 (US-062)
+
+Palais, images du garde (jeu 2, comme le niveau 4) et aucun code propre (`OVL0.BIN`). Le voleur de potion est entièrement celui d'origine : `ADDGUARD` (`TOPCTRL`) place l'ombre en salle 24 tant que la fiole est là, `ShadLevel5` (`AUTO`) joue sa séquence enregistrée quand la porte s'ouvre.

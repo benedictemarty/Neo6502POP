@@ -750,18 +750,19 @@ CLIMB = [0] * SETTLE + [UP] * 3 + [0] * 90
 STAIR_POSNS = range(217, 229)                # trames « climbstairs »
 
 
-def stairs(tmp_path_factory, name, level_no, room, block, view, exit_open=True, **options):
+def stairs(tmp_path_factory, name, level_no, room, block, view, exit_open=True, climb=CLIMB,
+           **options):
     """Le prince part à côté de la sortie et pousse vers le haut. VIEW = (niveau, salle) finaux."""
     if NEO is None:
         pytest.skip("émulateur absent")
     res = roomtest_run.run(level_no, room, tmp_path_factory.mktemp(name), NEO, kid=True,
-                           frames=len(CLIMB) + 1, inputs=CLIMB, start=(room, block, "r"),
+                           frames=len(climb) + 1, inputs=climb, start=(room, block, "r"),
                            exit_open=exit_open, view=view, **options)
     mem = (res["out"] / "memory.dump").read_bytes()
     inc = (res["out"] / "roomdata.inc").read_text()
     res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
     res["frames"] = [[int(v, 16) for v in f] for f in frame_lines(res["journal"])]
-    assert len(res["frames"]) == len(CLIMB), res["journal"]
+    assert len(res["frames"]) == len(climb), res["journal"]
     assert all(f[4:] == [0, 0] for f in res["frames"]), res["journal"]
     return res
 
@@ -1133,3 +1134,58 @@ def test_every_level_has_its_code_file(tmp_path_factory):
     window = int(re.search(r"^OVL_ADDR = \$(\w+)", (out / "roomdata.inc").read_text(), re.M)[1], 16)
     mem = (out / "memory.dump").read_bytes()
     assert mem[window:window + len(files[4])] == files[4]
+
+
+# ---------------------------------------------------------------------------
+# US-062 : niveau 5, le voleur de potion (l'ombre, salle 24)
+# ---------------------------------------------------------------------------
+THIEF_ROOM, THIEF_FLASK, THIEF_PLATE = 24, 3, 17
+
+
+def thief(tmp_path_factory, name, held):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(5, THIEF_ROOM, tmp_path_factory.mktemp(name), NEO, kid=True,
+                           frames=len(held) + 1, inputs=held,
+                           start=(THIEF_ROOM, THIEF_PLATE, "r"))
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
+    res["flask"] = level.PIECES[mem[0xB700 + level.OFF_BLUETYPE
+                                    + (THIEF_ROOM - 1) * 30 + THIEF_FLASK] & level.IDMASK]
+    assert all(line.split()[5:] == ["00", "00"]
+               for line in res["journal"].splitlines() if line.startswith("F "))
+    return res
+
+
+STEP_ON_PLATE = [0] * SETTLE + [LEFT] * 6 + [0] * 97
+
+
+@needs_neo
+def test_shadow_comes_when_the_gate_opens(tmp_path_factory):
+    res = thief(tmp_path_factory, "coming", STEP_ON_PLATE[:45])
+    assert res["var"]("ShadID") == SHADOW and res["var"]("ShadFace") != 86
+    assert any(e[4] & 0x7F == 3 and e[5] & 0x80 for e in res["fast_lists"]["mid"])   # contours
+    assert res["flask"] == "flask" and outside_meter(res) == []
+
+
+@needs_neo
+def test_shadow_drinks_the_potion_and_leaves(tmp_path_factory):
+    res = thief(tmp_path_factory, "stolen", STEP_ON_PLATE)
+    assert res["flask"] == "floor" and res["var"]("ShadFace") == 86
+    assert outside_meter(res) == []
+
+
+@needs_neo
+def test_stairs_of_level_4_lead_to_level_5(tmp_path_factory):
+    old = level.load(4)
+    room, block = next((r.number, i) for r in old.rooms for i, t in enumerate(r.tiles)
+                       if level.PIECES[t.piece] == "exit" and r.number != old.kid_room)
+    # un garde tient la sortie : le prince monte sans attendre
+    res = stairs(tmp_path_factory, "level5", 4, room, block, (5, level.load(5).kid_room),
+                 climb=CLIMB[SETTLE:])
+    assert res["var"]("level") == 5 and res["var"]("KidScrn") == level.load(5).kid_room
+    assert_overlay_in_memory(res["out"], 0)                 # le miroir n'y est plus
+    # les bulles de la fiole (x 210-221) sont lues en avance d'une trame par la référence
+    assert [(x, y) for x, y in differences_outside_flames(res)
+            if not (210 <= x <= 221 and 45 <= y <= 59)] == []
