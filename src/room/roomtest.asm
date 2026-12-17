@@ -605,6 +605,17 @@ load_ovl:
 lo_done:
         rts
 ovl_name  .ptext "OVL0.BIN"
+
+; (hors du bloc haut, faute de place : servent à load_chset)
+; lc_read : 3,8 (destination et longueur posées)
+lc_read:
+        jsr lc_channel
+        phy
+        lda #8
+        ldx #3
+        jsr api
+        ply
+        rts
 .endif
         .cerror * > HAL_INIT, "banc de test trop grand"
 
@@ -706,8 +717,10 @@ level_start:
 
 ; ------------------------------------------------------------------
 ; load_chset : recharge depuis la clé les images de l'adversaire si le niveau en change
-; (LOADLEVELX d'origine, « rdch4 ») : mémoire graphique, trois zones de RAM et index de la HAL,
-; dans les fichiers CHSnG/A/B/C/D/E/I.BIN (n : jeu). Une adresse nulle : partie vide.
+; (LOADLEVELX d'origine, « rdch4 ») : mémoire graphique, zones de RAM et index de la HAL.
+; Un seul fichier par jeu (CHSn.BIN), ouvert une fois et lu à la suite par 3,8 : sur la
+; carte, chaque ouverture coûte environ 70 ms. Avant chaque partie, 4 octets qui sont les
+; paramètres de sa lecture : adresse ($FFFF : mémoire graphique) et longueur (0 : vide).
 load_chset:
         ldx curlevel
         lda level_sets-1,x
@@ -715,55 +728,70 @@ load_chset:
         beq lc_done
         sta loadedset
         ora #'0'
-        sta set_name+4
-        lda loadedset         ; rang dans set_addr : jeu x 14 octets
-        asl a
-        sta lc_tmp
-        asl a
-        asl a
-        asl a
-        sec
-        sbc lc_tmp
-        tax
-        ldy #0
-lc_part:
-        lda set_addr,x
-        ora set_addr+1,x
-        beq lc_next
-        lda set_parts,y
-        sta set_name+5
+        sta set_name+4        ; « CHSn.BIN » (après l'octet de longueur)
+        jsr lc_channel
         lda #<set_name
-        sta P
-        lda #>set_name
         sta P+1
-        lda set_addr,x        ; $FFFF : mémoire graphique
+        lda #>set_name
         sta P+2
-        lda set_addr+1,x
-        sta P+3
-        phx
-        phy
-        lda #2                ; 3,2
+        stz P+3               ; lecture
+        lda #4                ; 3,4
         ldx #3
         jsr api
-        ply
-        plx
         lda API_ERROR
-        beq lc_next
-        inc HAL_ERRORS
-lc_next:
-        inx
-        inx
-        iny
-        cpy #7
+        bne lc_nofile
+        ldy #7
+lc_part:
+        lda #<lc_head
+        sta P+1
+        lda #>lc_head
+        sta P+2
+        lda #4
+        sta P+3
+        stz P+4
+        jsr lc_read           ; l'en-tête
+        ldx #3
+-       lda lc_head,x
+        sta P+1,x
+        dex
+        bpl -
+        lda P+3
+        ora P+4
+        beq +
+        jsr lc_read           ; la partie
++       dey
         bne lc_part
+        lda API_ERROR         ; fichier tronqué : la dernière lecture est courte
+        bne lc_short
+        lda P+3
+        cmp lc_head+2
+        bne lc_short
+        lda P+4
+        cmp lc_head+3
+        beq +
+lc_short:
+        inc HAL_ERRORS
++       jsr lc_channel
+        lda #5                ; 3,5
+        ldx #3
+        jmp api
+lc_nofile:
+        lda #$ff              ; à retenter au prochain début de niveau
+        sta loadedset
+        inc HAL_ERRORS
 lc_done:
         rts
 
-lc_tmp    .byte 0
+
+lc_channel:
+        lda #2                ; canal des images (le canal 1 sert aux essais)
+        sta P
+        rts
+
+lc_head   .fill 4, 0
 loadedset .byte BOOTSET
-set_parts .text "GABCDEI"
-set_name  .ptext "CHS0G.BIN"
-        .include "chsets.inc"         ; level_sets, set_addr (générés)
+set_name  .ptext "CHS0.BIN"
+        .include "chsets.inc"         ; level_sets, level_bgset, level_ovl (générés)
 
 ; ------------------------------------------------------------------
 ; restart : remplace RESTART d'origine (ctrlplayer y saute quand le prince est mort et

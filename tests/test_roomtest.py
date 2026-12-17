@@ -844,15 +844,15 @@ def test_level_2_guard_without_hal_error(tmp_path_factory):
 # US-051 : images de l'adversaire chargées selon le niveau
 # ---------------------------------------------------------------------------
 def chset_files(out, n):
-    paths = {part: out / f"storage/CHS{n}{part}.BIN" for part in roomtest_build.CHSET_PARTS}
-    return {part: path.read_bytes() if path.exists() else b"" for part, path in paths.items()}
+    """Parties du jeu N, lues à la suite dans son unique fichier CHSn.BIN (US-065)."""
+    parts = roomtest_build.read_set(out / f"storage/CHS{n}.BIN")
+    return {part: data for part, (_, data) in parts.items()}
 
 
 def chset_addresses(out, n):
-    """Adresses de chargement du jeu N (chsets.inc), une par partie ; 0 : partie vide."""
-    lines = (out / "chsets.inc").read_text().splitlines()
-    words = lines[lines.index("set_addr") + 1 + n].split(".word")[1].split(",")
-    return dict(zip(roomtest_build.CHSET_PARTS, (int(w.strip()[1:], 16) for w in words)))
+    """Adresses de chargement du jeu N, une par partie ; 0 : partie vide."""
+    parts = roomtest_build.read_set(out / f"storage/CHS{n}.BIN")
+    return {part: addr for part, (addr, _) in parts.items()}
 
 
 def assert_chset_in_memory(out, n):
@@ -1189,3 +1189,23 @@ def test_stairs_of_level_4_lead_to_level_5(tmp_path_factory):
     # les bulles de la fiole (x 210-221) sont lues en avance d'une trame par la référence
     assert [(x, y) for x, y in differences_outside_flames(res)
             if not (210 <= x <= 221 and 45 <= y <= 59)] == []
+
+
+@needs_neo
+def test_truncated_set_file_is_reported(tmp_path_factory, monkeypatch):
+    """US-065 : une lecture plus courte que prévu compte comme une erreur."""
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    package = roomtest_run.package
+
+    def truncated(out, *args, **kwargs):
+        program = package(out, *args, **kwargs)
+        path = out / "storage/CHS0.BIN"
+        path.write_bytes(path.read_bytes()[:-100])
+        return program
+
+    monkeypatch.setattr(roomtest_run, "package", truncated)
+    res = roomtest_run.run(1, GUARD_ROOM, tmp_path_factory.mktemp("court"), NEO, kid=True,
+                           frames=3, start=(GUARD_ROOM, 12, "r"), boot_set=1)
+    errors = [line.split()[5] for line in res["journal"].splitlines() if line.startswith("F ")]
+    assert errors and all(e != "00" for e in errors)

@@ -29,3 +29,6 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 ## Revue (US-064, v0.33.0, 2026-12-17)
 - Le jeu affiche la salle de départ sur la carte (Trinity 0.16.119). Touches, vitesse et changement de salle non essayés.
 - `3,2` coûte environ 70 ms par fichier, `3,27` sur fichier ouvert 12 à 15 ms : l'étape 6 du plan est justifiée.
+
+## Revue (US-065, v0.34.0, 2026-12-17)
+- 344 tests passent dans l'émulateur. Gain sur la carte non mesuré. Bloc haut : 7 octets libres.

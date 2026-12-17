@@ -30,17 +30,13 @@ def doc_table():
 def margins(out):
     """{jeu: octets libres entre la fin de la HAL et les images}, et les autres zones tendues."""
     out = Path(out)
-    lines = (out / "chsets.inc").read_text().splitlines()
-    first = lines.index("set_addr") + 1
     result = {}
     for n in range(len(roomtest_build.SETS)):
-        words = [int(w.strip()[1:], 16) for w in lines[first + n].split(".word")[1].split(",")]
-        low = words[roomtest_build.CHSET_PARTS.index("C")]
+        parts = roomtest_build.read_set(out / f"storage/CHS{n}.BIN")
         sym = (out / f"hal_set{n}/hal.sym").read_text()
         end = int(re.search(r"^hal_end\s*=\s*\$(\w+)", sym, re.M)[1], 16)
-        result[f"HAL, jeu {n}"] = low - end
-        gfx = (out / f"storage/CHS{n}G.BIN").stat().st_size
-        result[f"mémoire graphique, jeu {n}"] = memmap.GFX_SIZE - gfx
+        result[f"HAL, jeu {n}"] = parts["C"][0] - end
+        result[f"mémoire graphique, jeu {n}"] = memmap.GFX_SIZE - len(parts["G"][1])
     sym = (out / "roomtest.sym").read_text()
     address = lambda s: int(re.search(rf"^{s}\s*=\s*\$(\w+)", sym, re.M)[1], 16)
     result["programme principal"] = memmap.HAL - address("extra_start")

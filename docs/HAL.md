@@ -106,7 +106,7 @@ Entre `$DE26` et `$DFD7`, et après le code du niveau jusqu'à `$EDFF`, des imag
 - Point de reprise : `milestone3` (`AUTO`) le pose quand le prince quitte la salle 7 par la gauche ; `STARTKID` (`SUBS`) le fait alors repartir en salle 2 et retire la dalle branlante de la salle 7.
 - Le banc de jeu remet `milestone` à zéro au lancement et au changement de niveau (`initgame` et `LoadNextLevel`), pas à la mort.
 - `origstrength` n'est écrit qu'au lancement et au changement de niveau : `milestone3` y range la force acquise.
-- Squelette (US-053) : `BONESRISE` est découpé dans le `MISC` traduit avec les routines de combat (zone `$EA10`), appelé par le rang 12 de la table de sauts et par la boucle après `animtrans`, comme `NextFrame`. Il lui faut `exitopen`, la salle 1 et le prince en colonne 2 ou 3. Ses images viennent du jeu `CHS1` ; il n'a pas de jauge.
+- Squelette (US-053) : `BONESRISE` est découpé dans le `MISC` traduit avec les routines de combat (zone `$EA10`), appelé par le rang 12 de la table de sauts et par la boucle après `animtrans`, comme `NextFrame`. Il lui faut `exitopen`, la salle 1 et le prince en colonne 2 ou 3. Ses images viennent du jeu `CHS1.BIN` ; il n'a pas de jauge.
 
 ## Images selon le niveau (US-051, US-054)
 Le décor (`bgset1`) et l'adversaire (`chset`, `MISC.S`) changent selon le niveau, et la mémoire ne tient qu'un jeu d'images à la fois (`SETS` et `LEVEL_SET`, `tools/roomtest_build.py`) :
@@ -215,3 +215,12 @@ Pour ajouter le code d'un niveau : une tranche de `MISC` dans `OVERLAYS` (`tools
 ## Niveau 5 (US-062)
 
 Palais, images du garde (jeu 2, comme le niveau 4) et aucun code propre (`OVL0.BIN`). Le voleur de potion est entièrement celui d'origine : `ADDGUARD` (`TOPCTRL`) place l'ombre en salle 24 tant que la fiole est là, `ShadLevel5` (`AUTO`) joue sa séquence enregistrée quand la porte s'ouvre.
+
+## Images de l'adversaire : un fichier par jeu (US-065)
+
+- `CHSn.BIN` (n : jeu) contient les sept parties G, A, B, C, D, E, I à la suite. Devant chacune, 4 octets : adresse (`$FFFF` : mémoire graphique) et longueur (0 : partie vide). Ce sont les paramètres de sa lecture par `3,8`.
+- `load_chset` ouvre le fichier une fois (`3,4`, canal 2), le lit à la suite et le ferme. Sur la carte, chaque ouverture coûte environ 70 ms (mesure dans `CARTE.md`) : il y en avait sept, il n'y en a plus qu'une. Le gain réel n'est **pas encore mesuré**.
+- Un fichier tronqué compte une erreur : seule la dernière lecture est contrôlée, toute troncature la raccourcit.
+- Le plan prévoyait `3,27` ; `3,8` suffit, car il accepte aussi la mémoire graphique, et son code est plus court.
+- Place : le bloc haut n'a plus que 7 octets libres, et la variante d'essai « redessin complet » est pleine à quelques octets près. Le prochain ajout demandera de refaire de la place.
+

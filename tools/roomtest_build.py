@@ -18,6 +18,7 @@ import argparse
 import json
 import re
 import subprocess
+import struct
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -109,6 +110,28 @@ SYMBOLS = ["VisScrn", "SCRNUM", "level", "BGset1", "KidScrn", "bgX", "fgX",
            "midX", "midOFF", "midY", "midIMG", "midOP", "midTYP", "midTAB",
            "midCU", "midCD", "midCL", "midCR", "drawall"]
 ROUTINES = {"GETSCRNS": "CTRLSUBS", "ZEROLSTS": "GRAFIX", "SURE": "FRAMEADV"}
+
+
+def write_set(path, part):
+    """Images d'un jeu, en un seul fichier lu à la suite (load_chset) : pour chaque partie de
+    CHSET_PARTS, adresse ($FFFF : mémoire graphique) et longueur sur 2 octets, puis les données."""
+    out = bytearray()
+    for letter in CHSET_PARTS:
+        data = part.parts[letter]
+        out += struct.pack("<HH", part.addr[letter] if data else 0, len(data)) + data
+    path.write_bytes(out)
+
+
+def read_set(path):
+    """{partie: (adresse, données)} d'un fichier CHSn.BIN."""
+    data, result, offset = Path(path).read_bytes(), {}, 0
+    for letter in CHSET_PARTS:
+        addr, size = struct.unpack_from("<HH", data, offset)
+        result[letter] = (addr, data[offset + 4:offset + 4 + size])
+        offset += 4 + size
+    if offset != len(data):
+        raise ValueError(f"{path} : longueur incohérente")
+    return result
 
 
 def gfx_file(level_no):
@@ -482,9 +505,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         boot = image_set(boot_set, out / "hal")       # la HAL chargée au lancement
         hal_bin, hal_sym = boot.hal
         for n, part in enumerate(sets):
-            for letter in CHSET_PARTS:
-                if part.parts[letter]:        # partie vide : adresse nulle, pas de fichier
-                    (storage / f"CHS{n}{letter}.BIN").write_bytes(part.parts[letter])
+            write_set(storage / f"CHS{n}.BIN", part)
         (storage / gfx_name).write_bytes(boot.parts["G"])
         (out / "ramtable.bin").write_bytes(
             ram_table.ljust(boot.addr["A"] - KID_RAM_ADDR, b"\0") + boot.parts["A"])
@@ -531,9 +552,6 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
             str(data.bgset1[n]) for n in levels)]
         table += ["level_ovl"] + ["        .byte " + ", ".join(
             str(n if n in OVERLAYS else 0) for n in levels)]
-        table += ["set_addr"] + ["        .word " + ", ".join(
-            f"${part.addr[l] if part.parts[l] else 0:04x}" for l in CHSET_PARTS)
-            for part in sets]
         (out / "chsets.inc").write_text("\n".join(table) + "\n")
     (out / "roomdata.inc").write_text("\n".join(lines) + "\n")
     # une commande par trame animée (complétées par « rien »)
