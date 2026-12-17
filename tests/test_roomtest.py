@@ -419,7 +419,7 @@ def test_hal_index_stops_at_last_image_of_each_table():
     lines = hal_build.index_lines(where, {0: ("T", "normal")})
     entries = lines[lines.index(next(l for l in lines if l.startswith("idx_0 "))) + 1:]
     assert len(entries) == 4                                  # images 0 à 3, pas 128
-    assert entries[1] == "        .byte $90, $34, $12, 4, 1"  # page, adresse, hauteur, octets
+    assert entries[1] == "        .byte $34, $12, 4, $01"     # adresse, hauteur, octets
     assert lines[lines.index("slot_count") + 1] == "        .byte 4"
 
 
@@ -442,8 +442,8 @@ def test_fight_images_loaded_and_intact(tmp_path_factory):
     for (slot, number), (_, data) in picked.items():
         first = next(i for i, line in enumerate(hal) if line.startswith(f"idx_{slot} "))
         fields = hal[first + 1 + number].split(".byte")[1].split(",")
-        page, lo, hi = (int(f.strip().lstrip("$"), 16) for f in fields[:3])
-        addr = lo | hi << 8
+        lo, hi, width = (int(fields[i].strip().lstrip("$"), 16) for i in (0, 1, 3))
+        page, addr = 0x00 if width & 0x80 else 0x90, lo | hi << 8
         source = gfx if page == 0x90 else mem
         assert source[addr:addr + len(data)] == data, (slot, number, page, addr)
         pages.add(page)
@@ -731,13 +731,13 @@ CLIMB = [0] * SETTLE + [UP] * 3 + [0] * 90
 STAIR_POSNS = range(217, 229)                # trames « climbstairs »
 
 
-def stairs(tmp_path_factory, name, level_no, room, block, view, exit_open=True):
+def stairs(tmp_path_factory, name, level_no, room, block, view, exit_open=True, **options):
     """Le prince part à côté de la sortie et pousse vers le haut. VIEW = (niveau, salle) finaux."""
     if NEO is None:
         pytest.skip("émulateur absent")
     res = roomtest_run.run(level_no, room, tmp_path_factory.mktemp(name), NEO, kid=True,
                            frames=len(CLIMB) + 1, inputs=CLIMB, start=(room, block, "r"),
-                           exit_open=exit_open, view=view)
+                           exit_open=exit_open, view=view, **options)
     mem = (res["out"] / "memory.dump").read_bytes()
     inc = (res["out"] / "roomdata.inc").read_text()
     res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
@@ -778,11 +778,11 @@ def test_closed_exit_keeps_the_level(tmp_path_factory):
 
 @needs_neo
 def test_last_level_starts_again(tmp_path_factory):
-    """Le niveau 4 (palais) n'est pas porté : la sortie du niveau 3 le recommence."""
-    room, block = next((r.number, i) for r in level.load(3).rooms for i, t in enumerate(r.tiles)
-                       if level.PIECES[t.piece] == "exit" and r.number != level.load(3).kid_room)
-    res = stairs(tmp_path_factory, "last", 3, room, block, (3, room))
-    assert res["var"]("level") == res["var"]("NextLevel") == 3
+    """Au-delà du dernier niveau ouvert (ici le 2, pour l'essai), la sortie le recommence."""
+    room, block = next((r.number, i) for r in level.load(2).rooms for i, t in enumerate(r.tiles)
+                       if level.PIECES[t.piece] == "exit" and r.number != level.load(2).kid_room)
+    res = stairs(tmp_path_factory, "last", 2, room, block, (2, room), last_level=2)
+    assert res["var"]("level") == res["var"]("NextLevel") == 2
     posns = [f[0] for f in res["frames"]]
     climbed = next(i for i, p in enumerate(posns) if p in STAIR_POSNS)
     gone = next(i for i in range(climbed, len(posns)) if posns[i] == 0)     # sorti
@@ -838,21 +838,24 @@ def chset_addresses(out, n):
 def assert_chset_in_memory(out, n):
     mem = (out / "memory.dump").read_bytes()
     files, addr = chset_files(out, n), chset_addresses(out, n)
-    for part in "ABCI":                        # « G » : mémoire graphique, hors image mémoire
+    for part in "ABCDEI":                        # « G » : mémoire graphique, hors image mémoire
         if addr[part]:
             assert mem[addr[part]:addr[part] + len(files[part])] == files[part], part
     assert addr["C"] and addr["I"]
 
 
-def test_character_sets_fit_in_memory(tmp_path):
-    from popdata import imgtab
+def test_image_sets_fit_in_memory(tmp_path):
+    """Chaque jeu tient dans ses zones, sans recouvrir la HAL."""
     roomtest_build.build(tmp_path, 1, 1, kid=True)
-    for n, name in enumerate(roomtest_build.CHSETS):
+    for n in range(len(roomtest_build.SETS)):
         files, addr = chset_files(tmp_path, n), chset_addresses(tmp_path, n)
         assert len(files["G"]) <= 32768 and addr["G"] == 0xFFFF
-        assert addr["A"] == 0 or addr["A"] + len(files["A"]) <= roomtest_build.JOURNAL_KID
-        assert addr["B"] == 0 or addr["B"] + len(files["B"]) <= roomtest_build.PEEL_IMG_END
-        assert len(files["I"]) == 5 * (len(imgtab.load(name)) + 1)
+        limits = {"A": roomtest_build.JOURNAL_KID, "B": roomtest_build.PEEL_IMG_END,
+                  "C": roomtest_build.KID_RAM_ADDR, "D": roomtest_build.TEXTLINE,
+                  "E": roomtest_build.COMBAT_END}
+        for part, limit in limits.items():
+            assert not files[part] or addr[part] + len(files[part]) <= limit, (n, part)
+        assert addr["I"] + len(files["I"]) <= addr["C"]
 
 
 @needs_neo
@@ -998,3 +1001,35 @@ def test_skeleton_kills_an_idle_prince(tmp_path_factory):
 def test_fighting_the_skeleton_does_not_wound_it(tmp_path_factory):
     res = skeleton(tmp_path_factory, "duel", SKEL_FIGHT)
     assert res["var"]("OppStrength") == 3                       # invincible (STABCHAR)
+
+
+# ---------------------------------------------------------------------------
+# US-054 : niveau 4, décor du palais chargé selon le niveau
+# ---------------------------------------------------------------------------
+PALACE_SET = 2
+
+
+@needs_neo
+def test_level_4_loads_the_palace_set(tmp_path_factory):
+    """Sortie du niveau 3 : le niveau 4 s'affiche avec le décor du palais, lu sur la clé."""
+    room, block = next((r.number, i) for r in level.load(3).rooms for i, t in enumerate(r.tiles)
+                       if level.PIECES[t.piece] == "exit" and r.number != level.load(3).kid_room)
+    res = stairs(tmp_path_factory, "palace", 3, room, block, (4, level.load(4).kid_room))
+    assert res["var"]("level") == 4 and res["var"]("BGset1") == 1
+    assert_chset_in_memory(res["out"], PALACE_SET)
+    # au palais, la pointe des flammes (US-048) remonte jusqu'à la ligne 4 de l'étage
+    assert [(x, y) for x, y in differences_outside_flames(res) if y % 63 not in (4, 5)] == []
+
+
+@needs_neo
+@pytest.mark.parametrize("number", [r.number for r in level.load(4).rooms if r.guard])
+def test_palace_guard_without_hal_error(tmp_path_factory, number):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    guard = level.load(4).rooms[number - 1].guard
+    res = roomtest_run.run(4, number, tmp_path_factory.mktemp("guard4"), NEO, kid=True,
+                           frames=60, inputs=IDLE[:59], sword=True,
+                           start=(number, guard.block // 10 * 10 + 1, "r"))
+    assert all(line.split()[5:] == ["00", "00"]
+               for line in res["journal"].splitlines() if line.startswith("F "))
+    assert_chset_in_memory(res["out"], PALACE_SET)          # intact après la partie

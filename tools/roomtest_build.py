@@ -67,9 +67,14 @@ FIGHT_TABLES = {7: ("IMG.CHTAB4.GD", None), 8: ("IMG.CHTAB5", range(150, 211))}
 # jeux de personnages (US-051) : l'adversaire (emplacement 7) change selon le niveau, ses images
 # sont rechargées depuis la clé. Table « chset » de MISC.S ; les jeux 2 et au-delà restent à faire.
 CHSETS = ("IMG.CHTAB4.GD", "IMG.CHTAB4.SKEL")
-LEVEL_CHSET = {1: 0, 2: 0, 3: 1}
-# parties d'un jeu : mémoire graphique, après CHTAB3, bloc $C500, bloc bas, index de la HAL
-CHSET_PARTS = "GABCI"
+# jeux d'images chargés ensemble (US-054) : (décor, images de l'adversaire). Au niveau 4, « chset »
+# vaut 2 : aucun fichier à son nom, les images du garde (jeu 0) sont reprises.
+SETS = (("DUN", 0), ("DUN", 1), ("PAL", 0))
+LEVEL_SET = {1: 0, 2: 0, 3: 1, 4: 2}
+# parties d'un jeu : mémoire graphique, après CHTAB3, bloc $C500, bloc bas, après SPECIALK,
+# après les routines de combat, index de la HAL
+CHSET_PARTS = "GABCDEI"
+TEXTLINE = 0xDFD8                          # GAMEEQ : fin de la zone libre après SPECIALK
 RECORDS = 0xA900               # mode KID : 6 octets par trame (posn, y, x, salle, erreurs, non gérées)
 KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "backtolife",
                "ChgKidStr", "origstrength", "gotsword", "zerored", "zeropeels",
@@ -86,7 +91,7 @@ KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "ba
                "NextLevel", "entrance", "milestone", "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr", "lightcolor"]
 OFF_KIDSTART = lvlmod.OFF_INFO + 0x40    # INFO : salle, case et sens de départ du prince
 LEVEL_ADDR = 0xB700
-PLAYABLE_LEVELS = (1, 2, 3)               # décor du donjon (au niveau 3, sans le squelette)
+PLAYABLE_LEVELS = (1, 2, 3, 4)            # au niveau 4, sans le miroir
 EXIT_OPEN = 43 * 4                        # MOVER « emaxval » : sortie grande ouverte
 HARNESS = 0x6000
 EXTRA_ADDR = 0xF990                       # mode KID : redémarrage et invite (après MISC)
@@ -283,23 +288,19 @@ def fight_images(framedef, chset=0):
     return picked
 
 
-def place_images(picked, gfx_used, table_end, peel_start=PEEL_IMG, low_top=KID_RAM_ADDR):
-    """Répartit les images (les plus grandes d'abord) : fin de la mémoire graphique, RAM entre
-    CHTAB3 et le journal, RAM après le tampon des fonds, puis RAM sous LOW_TOP (au-dessus de la
-    HAL). Renvoie (placements, ajout graphique, ajout après CHTAB3, bloc $C500, bloc bas, son
-    adresse)."""
-    gfx, high, peel, low = bytearray(), bytearray(), bytearray(), []
-    placed = {}
-    for key, (p, data) in sorted(picked.items(), key=lambda kv: -len(kv[1][1])):
-        if gfx_used + len(gfx) + len(data) <= neogfx.GFX_SIZE:
-            placed[key] = SimpleNamespace(image=p.image, page=0x90, offset=gfx_used + len(gfx))
-            gfx += data
-        elif table_end + len(high) + len(data) <= JOURNAL_KID:
-            placed[key] = SimpleNamespace(image=p.image, page=0, offset=table_end + len(high))
-            high += data
-        elif peel_start + len(peel) + len(data) <= PEEL_IMG_END:
-            placed[key] = SimpleNamespace(image=p.image, page=0, offset=peel_start + len(peel))
-            peel += data
+def place_images(picked, regions, low_top=KID_RAM_ADDR):
+    """Répartit les images (les plus grandes d'abord) dans REGIONS {nom: (début, fin, page)},
+    le reste en RAM sous LOW_TOP (partie « C », au-dessus de la HAL).
+    Renvoie (placements, {nom: octets}, adresse de la partie C)."""
+    parts = {name: bytearray() for name in regions}
+    placed, low = {}, []
+    for key, (p, data) in sorted(picked.items(), key=lambda kv: (-len(kv[1][1]), kv[0])):
+        for name, (start, end, page) in regions.items():
+            if start + len(parts[name]) + len(data) <= end:
+                placed[key] = SimpleNamespace(image=p.image, page=page,
+                                              offset=start + len(parts[name]))
+                parts[name] += data
+                break
         else:
             low.append((key, p, data))
     low_addr = low_top - sum(len(d) for _, _, d in low)
@@ -307,26 +308,9 @@ def place_images(picked, gfx_used, table_end, peel_start=PEEL_IMG, low_top=KID_R
     for key, p, data in low:
         placed[key] = SimpleNamespace(image=p.image, page=0, offset=low_addr + len(blob))
         blob += data
-    return placed, bytes(gfx), bytes(high), bytes(peel), bytes(blob), low_addr
-
-
-def place_sets(framedef, gfx_used, table_end):
-    """Images de combat : d'abord les communes (le prince), aux mêmes adresses pour tous les
-    jeux, puis à leur suite, dans chaque zone, celles de l'adversaire de chaque jeu."""
-    common = {k: v for k, v in fight_images(framedef).items() if FIGHT_TABLES[k[0]][1] is not None}
-    placed, gfx, high, peel, low, low_addr = place_images(common, gfx_used, table_end)
-    sets = []
-    for chset in range(len(CHSETS)):
-        own = {k: v for k, v in fight_images(framedef, chset).items()
-               if FIGHT_TABLES[k[0]][1] is None}
-        more, sgfx, shigh, speel, slow, slow_addr = place_images(
-            own, gfx_used + len(gfx), table_end + len(high), PEEL_IMG + len(peel), low_addr)
-        sets.append(SimpleNamespace(
-            placed=more, parts={"G": sgfx, "A": shigh, "B": speel, "C": slow},
-            addr={"G": 0xFFFF, "A": table_end + len(high), "B": PEEL_IMG + len(peel),
-                  "C": slow_addr}))
-    return SimpleNamespace(placed=placed, gfx=gfx, high=high, peel=peel, low=low,
-                           low_addr=low_addr, sets=sets)
+    parts = {name: bytes(v) for name, v in parts.items()}
+    parts["C"] = bytes(blob)
+    return placed, parts, low_addr
 
 
 def combat_source(text):
@@ -402,70 +386,81 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         assert mods[name].start == org, name
 
     data = room.Data()
-    palace = data.bgset1[level_no] == 1
-    kind = "PAL" if palace else "DUN"
+    kind = "PAL" if data.bgset1[level_no] == 1 else "DUN"
     names = [f"IMG.BGTAB1.{kind}", f"IMG.BGTAB2.{kind}"]
     tables = [imgtab.load(n) for n in names]
-    gfx_tables = dict(zip(names, tables))
-    if kid:
-        gfx_tables.update({n: imgtab.load(n) for n in KID_TABLES})
-    bs = neogfx.build(gfx_tables, bank_size=neogfx.GFX_SIZE, max_banks=1,
-                      mirrors=False, eor=False)          # ADR-004 : à la volée
     storage = out / "storage"
     storage.mkdir(exist_ok=True)
     gfx_name = "KIDGFX.BIN" if kid else gfx_file(level_no)
-    gfx_data = bytes(bs.banks[0])
-    where = {p.image.key: p for p in bs.placements}
-    ram = {}
-    if kid:
-        rs = neogfx.build({KID_RAM_TABLE: imgtab.load(KID_RAM_TABLE)}, bank_size=neogfx.GFX_SIZE,
-                          max_banks=1, mirrors=False, eor=False)
-        where.update({p.image.key: p for p in rs.placements})
-        (out / "ramtable.bin").write_bytes(bytes(rs.banks[0]).rstrip(b"\0") + bytes(8))
-        table_end = KID_RAM_ADDR + (out / "ramtable.bin").stat().st_size
-        if table_end > JOURNAL_KID:
-            raise ValueError("la table en RAM recouvre le journal")
-        ram = {4 + len(KID_TABLES): KID_RAM_ADDR}
-        fight = place_sets(mods["FRAMEDEF"], len(gfx_data), table_end)
-        chset = LEVEL_CHSET.get(level_no, 0) if boot_set is None else boot_set
-        base_gfx = gfx_data + fight.gfx
-        base_high = (out / "ramtable.bin").read_bytes() + fight.high
-        boot = fight.sets[chset]
-        gfx_data = base_gfx + boot.parts["G"]
-        low_addr = min(s.addr["C"] for s in fight.sets)     # la HAL s'arrête avant
-        boot_low = boot.addr["C"]
-        (out / "ramtable.bin").write_bytes(base_high + boot.parts["A"])
-        (out / "ramlow.bin").write_bytes(boot.parts["C"] + fight.low)
-        (out / "rampeel.bin").write_bytes(fight.peel + boot.parts["B"])
-        for placed in (fight.placed, boot.placed):
-            for (slot, number), p in placed.items():
-                name = CHSETS[chset] if FIGHT_TABLES[slot][1] is None else FIGHT_TABLES[slot][0]
-                where[name, number, False, "normal"] = p
-    (storage / gfx_name).write_bytes(gfx_data)
-
     sym = {}
     for m in mods.values():
         sym.update(m.symbols)
-    slots = hal_build.bg_slots(names)
-    if kid:
-        slots.update({4 + i: (n, "normal") for i, n in enumerate(KID_TABLES + [KID_RAM_TABLE])})
-        slots.update({slot: (CHSETS[chset] if frames is None else name, "normal")
-                      for slot, (name, frames) in FIGHT_TABLES.items()})
-    hal_bin, hal_sym = hal_build.build(out / "hal", sym, where, slots, gfx_name, ram,
-                                       limit=low_addr if kid else hal_build.HAL_LIMIT)
-    if kid:                                   # fichiers des jeux de personnages (3,2)
-        for n, part in enumerate(fight.sets):
-            count = max(number for _, number in part.placed)
-            index = bytes(v for number in range(count + 1)
-                          for v in hal_build.index_entry(part.placed.get((7, number)), 7))
-            if count != max(number for _, number in boot.placed):
-                raise ValueError("jeux de personnages : index de tailles différentes")
-            part.parts["I"], part.addr["I"] = index, hal_sym["idx_7"]
+
+    def bg_bank(bg_names, extra=()):
+        """Fichier de la mémoire graphique (décor et tables EXTRA) : (octets, placements)."""
+        wanted = {n: imgtab.load(n) for n in list(bg_names) + list(extra)}
+        bs = neogfx.build(wanted, bank_size=neogfx.GFX_SIZE, max_banks=1,
+                          mirrors=False, eor=False)      # ADR-004 : à la volée
+        return bytes(bs.banks[0]), {p.image.key: p for p in bs.placements}
+
+    if not kid:
+        gfx_data, where = bg_bank(names)
+        (storage / gfx_name).write_bytes(gfx_data)
+        hal_bin, hal_sym = hal_build.build(out / "hal", sym, where,
+                                           hal_build.bg_slots(names), gfx_name)
+    else:
+        rs = neogfx.build({KID_RAM_TABLE: imgtab.load(KID_RAM_TABLE)}, bank_size=neogfx.GFX_SIZE,
+                          max_banks=1, mirrors=False, eor=False)
+        ram_table = bytes(rs.banks[0]).rstrip(b"\0") + bytes(8)
+        table_end = KID_RAM_ADDR + len(ram_table)
+        if table_end > JOURNAL_KID:
+            raise ValueError("la table en RAM recouvre le journal")
+        combat_bin, combat_sym = build_combat(out)
+        gaps = {"D": (mods["SPECIALK"].start + len(mods["SPECIALK"].data), TEXTLINE),
+                "E": (COMBAT_ADDR + combat_bin.stat().st_size, COMBAT_END)}
+        boot_set = LEVEL_SET.get(level_no, 0) if boot_set is None else boot_set
+
+        def image_set(n, directory):
+            """Construit le jeu N : images, index et HAL."""
+            bg, chset = SETS[n]
+            bg_names = [f"IMG.BGTAB1.{bg}", f"IMG.BGTAB2.{bg}"]
+            gfx, where = bg_bank(bg_names, KID_TABLES)
+            where.update({p.image.key: p for p in rs.placements})
+            regions = {"G": (len(gfx), neogfx.GFX_SIZE, 0x90), "A": (table_end, JOURNAL_KID, 0),
+                       "B": (PEEL_IMG, PEEL_IMG_END, 0)}
+            regions.update({name: (start, end, 0) for name, (start, end) in gaps.items()})
+            placed, parts, low_addr = place_images(
+                fight_images(mods["FRAMEDEF"], chset), regions)
+            addr = {name: start for name, (start, _, _) in regions.items()}
+            addr["G"], addr["C"] = 0xFFFF, low_addr
             # la mémoire graphique ne se charge que depuis son début : fichier complet
-            part.parts["G"] = base_gfx + part.parts["G"]
+            parts["G"] = gfx + parts["G"]
+            slots = hal_build.bg_slots(bg_names)
+            slots.update({4 + i: (t, "normal") for i, t in enumerate(KID_TABLES + [KID_RAM_TABLE])})
+            for (slot, number), p in placed.items():
+                name = CHSETS[chset] if FIGHT_TABLES[slot][1] is None else FIGHT_TABLES[slot][0]
+                where[name, number, False, "normal"] = p
+                slots[slot] = (name, "normal")
+            hal_bin, hal_sym = hal_build.build(directory, sym, where, slots, gfx_name,
+                                               {4 + len(KID_TABLES): KID_RAM_ADDR}, limit=low_addr)
+            addr["I"] = hal_sym["slot_count"]     # répertoire et index : jusqu'à la fin
+            parts["I"] = hal_bin.read_bytes()[addr["I"] - hal_build.HAL_ADDR:]
+            return SimpleNamespace(parts=parts, addr=addr, hal=(hal_bin, hal_sym), bg=bg)
+
+        sets = [image_set(n, out / f"hal_set{n}") for n in range(len(SETS))]
+        boot = image_set(boot_set, out / "hal")       # la HAL chargée au lancement
+        hal_bin, hal_sym = boot.hal
+        for n, part in enumerate(sets):
             for letter in CHSET_PARTS:
                 if part.parts[letter]:        # partie vide : adresse nulle, pas de fichier
                     (storage / f"CHS{n}{letter}.BIN").write_bytes(part.parts[letter])
+        (storage / gfx_name).write_bytes(boot.parts["G"])
+        (out / "ramtable.bin").write_bytes(
+            ram_table.ljust(boot.addr["A"] - KID_RAM_ADDR, b"\0") + boot.parts["A"])
+        (out / "ramlow.bin").write_bytes(boot.parts["C"])
+        (out / "rampeel.bin").write_bytes(boot.parts["B"])
+        for letter in "DE":
+            (out / f"gap{letter}.bin").write_bytes(boot.parts[letter])
     last = last_level or (max(PLAYABLE_LEVELS) if level_no in PLAYABLE_LEVELS else level_no)
     lines = ["; Généré par tools/roomtest_build.py — ne pas modifier.",
              f"LEVELNO = {level_no}", f"SCRN = {scrn}", f"BGSET = {data.bgset1[level_no]}",
@@ -492,13 +487,16 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
     for r, mod in ROUTINES.items():
         lines.append(f"POP_{r} = ${mods[mod].symbols[r]:04x}")
     if kid:
-        lines.append(f"BOOTSET = {chset}")
-        sets = ["level_sets"] + ["        .byte " + ", ".join(
-            str(LEVEL_CHSET.get(n, chset)) for n in range(1, last + 1))]
-        sets += ["set_addr"] + ["        .word " + ", ".join(
+        lines.append(f"BOOTSET = {boot_set}")
+        levels = range(1, last + 1)
+        table = ["level_sets"] + ["        .byte " + ", ".join(
+            str(LEVEL_SET.get(n, boot_set)) for n in levels)]
+        table += ["level_bgset"] + ["        .byte " + ", ".join(
+            str(data.bgset1[n]) for n in levels)]
+        table += ["set_addr"] + ["        .word " + ", ".join(
             f"${part.addr[l] if part.parts[l] else 0:04x}" for l in CHSET_PARTS)
-            for part in fight.sets]
-        (out / "chsets.inc").write_text("\n".join(sets) + "\n")
+            for part in sets]
+        (out / "chsets.inc").write_text("\n".join(table) + "\n")
     (out / "roomdata.inc").write_text("\n".join(lines) + "\n")
     # une commande par trame animée (complétées par « rien »)
     held = (list(inputs) + [0] * frames)[:max(frames - 1, 1)]
@@ -524,15 +522,15 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
             stub = mdir / f"{name}_STUB.bin"
             stub.write_bytes(bytes([0x60, 0xEA, 0xEA]) * entries)
             blocks.append((addr, stub))
-        combat_bin, combat_sym = build_combat(out)
         blocks.append((COMBAT_ADDR, combat_bin))
         misc_bin = build_misc(out, sym, combat_sym)
         if MISC_ADDR + misc_bin.stat().st_size > EXTRA_ADDR:
             raise ValueError("MISC réduit : recouvre le bloc haut")
         blocks.append((MISC_ADDR, misc_bin))
         blocks.append((KID_RAM_ADDR, out / "ramtable.bin"))
-        blocks.append((boot_low, out / "ramlow.bin"))
+        blocks.append((boot.addr["C"], out / "ramlow.bin"))
         blocks.append((PEEL_IMG, out / "rampeel.bin"))
+        blocks += [(gaps[n][0], out / f"gap{n}.bin") for n in "DE" if boot.parts[n]]
     lpath = mdir / f"LEVEL{level_no}.bin"
     lpath.write_bytes(initialised_level(level_no, start, potion, exit_open, pieces))
     blocks.append((LEVEL_ADDR, lpath))

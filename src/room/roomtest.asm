@@ -559,7 +559,8 @@ level_start:
         lda curlevel
         sta POP_level
         sta POP_NextLevel
-        lda #BGSET
+        ldx curlevel
+        lda level_bgset-1,x   ; donjon ou palais
         sta POP_BGset1
         stz POP_timebomb      ; decodeim fait « ora timebomb »
         lda #86               ; pas d'adversaire
@@ -642,7 +643,7 @@ level_start:
 ; ------------------------------------------------------------------
 ; load_chset : recharge depuis la clé les images de l'adversaire si le niveau en change
 ; (LOADLEVELX d'origine, « rdch4 ») : mémoire graphique, trois zones de RAM et index de la HAL,
-; dans les fichiers CHSnG/A/B/C/I.BIN (n : jeu). Une adresse nulle : partie vide.
+; dans les fichiers CHSnG/A/B/C/D/E/I.BIN (n : jeu). Une adresse nulle : partie vide.
 load_chset:
         ldx curlevel
         lda level_sets-1,x
@@ -651,13 +652,14 @@ load_chset:
         sta loadedset
         ora #'0'
         sta set_name+4
-        lda loadedset         ; rang dans set_addr : jeu x 10 octets
+        lda loadedset         ; rang dans set_addr : jeu x 14 octets
         asl a
         sta lc_tmp
         asl a
         asl a
-        clc
-        adc lc_tmp
+        asl a
+        sec
+        sbc lc_tmp
         tax
         ldy #0
 lc_part:
@@ -688,13 +690,13 @@ lc_next:
         inx
         inx
         iny
-        cpy #5
+        cpy #7
         bne lc_part
 lc_done:
         rts
 lc_tmp    .byte 0
 loadedset .byte BOOTSET
-set_parts .text "GABCI"
+set_parts .text "GABCDEI"
 set_name  .ptext "CHS0G.BIN"
         .include "chsets.inc"         ; level_sets, set_addr (générés)
 

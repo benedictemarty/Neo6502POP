@@ -85,27 +85,24 @@ hal_dimchar:
         adc #4
         asl a
         tax
-        lda dim_img                   ; + image*5
+        lda dim_img                   ; + image*4
         stz dim_hi
         asl a
         rol dim_hi
         asl a
         rol dim_hi
         clc
-        adc dim_img
-        bcc +
-        inc dim_hi
-+       clc
         adc idx_ptr,x
         sta ptr
         lda dim_hi
         adc idx_ptr+1,x
         sta ptr+1
-        ldy #3
+        ldy #2
         lda (ptr),y
         tax                           ; hauteur
         iny
-        lda (ptr),y                   ; largeur
+        lda (ptr),y                   ; largeur (bit 7 : en RAM)
+        and #$7F
         ply
         sty ptr+1
         ply
@@ -804,43 +801,39 @@ lookup:
         beq lk_none                   ; table non chargée
         lda eimg
         and #$7F
-        sta tmp                       ; + idx*5
+        sta tmp                       ; + idx*4
         stz tmp+1
         asl tmp
         rol tmp+1
         asl tmp
         rol tmp+1
-        lda eimg
-        and #$7F
         clc
-        adc tmp
-        sta tmp
-        bcc +
-        inc tmp+1
-+       clc
         lda ptr
         adc tmp
         sta ptr
         lda ptr+1
         adc tmp+1
         sta ptr+1
-        ldy #0
-        lda (ptr),y                   ; page de la source : $90 (graphique), $00 (RAM)
-        cmp #$FF
+        ldy #3
+        lda (ptr),y                   ; largeur Apple en octets (8 au plus), 0 : absente
         beq lk_none
-        sta rpage
-        iny
-        lda (ptr),y
-        sta roff
-        iny
-        lda (ptr),y
-        sta roff+1
-        iny
+        ldx #$90                      ; page de la source : graphique, ou $00 (RAM) si bit 7
+        bit #$80
+        beq +
+        ldx #0
++       stx rpage
+        and #$7F
+        sta rbytes
+        dey
         lda (ptr),y
         sta rh
-        iny
-        lda (ptr),y                   ; largeur Apple en octets (8 au plus)
-        sta rbytes
+        dey
+        lda (ptr),y
+        sta roff+1
+        dey
+        lda (ptr),y
+        sta roff
+        lda rbytes
         asl a
         asl a
         asl a

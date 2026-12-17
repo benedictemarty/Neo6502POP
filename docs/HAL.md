@@ -49,12 +49,14 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | Zone | Contenu |
 |---|---|
 | `$6000` | banc de test et boucle de jeu |
-| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images (fin à `$7ECC` au niveau 1), puis images de combat en RAM jusqu'à `$8FFF` (87 octets libres entre les deux) |
+| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images, puis images de combat en RAM jusqu'à `$8FFF` ; la limite dépend du jeu d'images (environ 300 octets libres au plus juste, v0.23.0) |
 | `$DB40` | tampon de relecture d'une ligne (tests seulement, après la dernière trame) |
 | `$9000`-`$A7FF` | images `CHTAB3` puis images de combat (page blitter `$00`) |
 | `$A800`-`$A8FF` | journal (écrit aussi en jeu) |
 | `$A900`-`$ABFF` | enregistrements par trame (tests seulement) |
 | `$C100`-`$C4FF` | fonds sauvegardés sous les personnages (1 bit par pixel) |
+| `$DE26`-`$DFD7` | images de combat (après `SPECIALK` ; le tampon de relecture des essais s'écrit ailleurs) |
+| `$ECD6`-`$EDFF` | images de combat (après les routines de combat ; bornes calculées à la construction) |
 | `$C500`-`$CFFF` | images de combat |
 | `$EA10`-`$EDFF` | routines de combat de `MISC` |
 | `$B700` | niveau (rechargé depuis `LEVEL1.BIN` à chaque redémarrage) |
@@ -84,19 +86,40 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 - `origstrength` n'est écrit qu'au lancement et au changement de niveau : `milestone3` y range la force acquise.
 - Squelette (US-053) : `BONESRISE` est découpé dans le `MISC` traduit avec les routines de combat (zone `$EA10`), appelé par le rang 12 de la table de sauts et par la boucle après `animtrans`, comme `NextFrame`. Il lui faut `exitopen`, la salle 1 et le prince en colonne 2 ou 3. Ses images viennent du jeu `CHS1` ; il n'a pas de jauge.
 
-## Images selon le niveau (US-051)
-L'adversaire change selon le niveau (table `chset` de `MISC.S`) : garde aux niveaux 1 et 2, squelette au niveau 3 (`LEVEL_CHSET`, `tools/roomtest_build.py`). La mémoire ne tient qu'un jeu à la fois.
-- `place_sets` place d'abord les images communes (le prince au combat), aux mêmes adresses pour tous les jeux, puis celles de l'adversaire à leur suite dans chaque zone.
-- Fichiers de la clé, pour le jeu `n` : `CHSnG.BIN` (mémoire graphique), `CHSnA.BIN` (après CHTAB3), `CHSnB.BIN` (bloc `$C500`), `CHSnC.BIN` (bloc bas), `CHSnI.BIN` (index `idx_7` de la HAL). Une partie vide n'a pas de fichier.
-- La mémoire graphique ne se charge que depuis son début (3,2 vers `$FFFF`) : `CHSnG.BIN` est le bloc complet, jusqu'à 32 Ko.
-- `load_chset` (`roomtest.asm`) recharge ces fichiers au début d'un niveau, seulement si le jeu change. Le programme lancé contient déjà le jeu de son premier niveau.
-- Les jeux de `chset` 2 et au-delà (gros garde, vizir, ombre) et le palais ne sont pas traités.
+## Images selon le niveau (US-051, US-054)
+Le décor (`bgset1`) et l'adversaire (`chset`, `MISC.S`) changent selon le niveau, et la mémoire ne tient qu'un jeu d'images à la fois (`SETS` et `LEVEL_SET`, `tools/roomtest_build.py`) :
+
+| Jeu | Décor | Adversaire | Niveaux |
+|---|---|---|---|
+| 0 | donjon | garde (`CHTAB4.GD`) | 1, 2 |
+| 1 | donjon | squelette (`CHTAB4.SKEL`) | 3 |
+| 2 | palais | garde | 4 |
+
+Au niveau 4, `chset` vaut 2 et aucun fichier ne porte ce numéro : les images du garde sont reprises, sans certitude que ce soit celles de l'original.
+
+Chaque jeu est indépendant : `place_images` répartit ses images de combat dans les zones libres, puis la HAL est assemblée pour en tirer son index. Fichiers de la clé, pour le jeu `n` :
+
+| Fichier | Zone |
+|---|---|
+| `CHSnG.BIN` | mémoire graphique complète (décor, `CHTAB1`, `CHTAB2`, images) : elle ne se charge que depuis son début (3,2 vers `$FFFF`) |
+| `CHSnA.BIN` | après `CHTAB3`, jusqu'à `$A800` |
+| `CHSnB.BIN` | `$C500`-`$CFFF` |
+| `CHSnC.BIN` | sous `$9000`, au-dessus de la HAL |
+| `CHSnD.BIN` | après `SPECIALK`, jusqu'à `$DFD8` |
+| `CHSnE.BIN` | après les routines de combat, jusqu'à `$EE00` |
+| `CHSnI.BIN` | répertoire et index de la HAL (depuis `slot_count`) |
+
+`load_chset` (`roomtest.asm`) les recharge au début d'un niveau, seulement si le jeu change. Le programme lancé contient déjà le jeu de son premier niveau. Les jeux 2 et au-delà de `chset` propres à un fichier (gros garde, ombre, vizir) et le décor des niveaux 7 à 9 et 12-13 ne sont pas traités.
+
+## Palais (US-054)
+- Le banc de jeu pose `BGset1` selon le niveau (`level_bgset`).
+- Le miroir du niveau 4 et son ombre ne sont pas faits (US-055).
 
 ## Fin de niveau (US-049)
 - `ctrlplayer`, la séquence `climbstairs` et la dalle de sortie sont ceux d'origine. La séquence incrémente `NextLevel` ; `check_level` (`roomtest.asm`, bloc `$F990`) reprend le test de `MainLoop`.
 - Le niveau suivant passe par le même chemin que la mort : `LEVELn.BIN` est relu depuis la clé, puis `level_start`. La force maximale atteinte est conservée, et l'épée est donnée à partir du niveau 2.
 - `entrance` (TOPCTRL) referme la porte d'arrivée. Un essai qui déplace le départ ne l'appelle pas : il refermerait la sortie de la salle choisie.
-- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 3 : ils partagent le décor du donjon. Au-delà, le niveau courant recommence.
+- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 4. Au-delà, le niveau courant recommence.
 - Les images de la montée (postures 217 à 228) sont dans `CHTAB1`, déjà chargée.
 - Non repris : `yellowcheck` (protection contre la copie), écrans de la princesse, messages et musiques.
 
@@ -146,7 +169,7 @@ La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère
 
 ## Index des images (US-044)
 - L'index d'une table s'arrête à sa dernière image présente (`slot_count`, une entrée par emplacement) au lieu de 128 entrées.
-- Cinq octets par image : page de la source (`$90` mémoire graphique, `$00` RAM, `$FF` absente), adresse sur 16 bits, hauteur, largeur Apple en octets. La HAL en déduit la largeur en pixels, le stride et la largeur de blit.
+- Quatre octets par image (US-054) : adresse sur 16 bits, hauteur, largeur Apple en octets ; le bit 7 de la largeur désigne la RAM (sinon mémoire graphique), une largeur nulle une image absente. La HAL en déduit la largeur en pixels, le stride et la largeur de blit.
 - La page étant notée par image, une table peut être répartie entre la mémoire graphique et la RAM.
 
 ## Images de combat (US-044)

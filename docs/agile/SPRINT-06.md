@@ -119,3 +119,9 @@
 - Critères : le tas d'os se relève seulement si la sortie est ouverte ; le squelette attaque ; sa force ne baisse pas ; aucune erreur de la HAL ; écran conforme (hors flammes et invite).
 - `OppStrength` inchangée ne prouve pas à elle seule qu'un coup a porté : l'invincibilité repose sur le code d'origine.
 - Les essais ouvrent la sortie et déplacent le départ. Non vérifié : le trajet de la dalle (salle 6) à la salle 1, la chute du squelette et ses suites, la carte réelle.
+
+## Revue (US-054 : palais, v0.23.0, 2026-12-17)
+- Critères : la sortie du niveau 3 charge le palais ; les quatre gardes apparaissent sans erreur de la HAL ; les zones d'images sont intactes après la partie ; l'écran est conforme (hors pointe des flammes).
+- La pointe des flammes (US-048) remonte de deux lignes de plus au palais.
+- Images du garde reprises pour le jeu `chset` 2, sans certitude.
+- Non vérifié : le niveau à pied, les arches en mouvement, la carte réelle. Sans miroir, je ne sais pas si la sortie reste atteignable.

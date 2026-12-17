@@ -2,10 +2,9 @@
 """Génère la configuration de la HAL Neo6502 (src/hal/hal.asm) et l'assemble.
 
 halcfg.inc  : adresse de la HAL, zone de jeu, symboles d'origine utilisés (équates)
-haldata.inc : nom du fichier d'images, index des images (5 octets par image) :
-              page de la source ($90 mémoire graphique, $00 RAM, $FF image absente),
-              offset ou adresse (16 bits), hauteur, largeur Apple (octets) ; la HAL en
-              déduit largeur réelle, stride et largeur de blit
+haldata.inc : nom du fichier d'images, index des images (4 octets par image) :
+              offset ou adresse (16 bits), hauteur, largeur Apple (octets, bit 7 = en RAM ;
+              0 = image absente) ; la HAL en déduit largeur réelle, stride et largeur de blit
 """
 import subprocess
 from pathlib import Path
@@ -31,10 +30,10 @@ def bg_slots(bg_names):
 
 
 def index_entry(p, slot, ram=None):
-    """Les 5 octets d'index d'une image (P : placement, None si absente)."""
+    """Les 4 octets d'index d'une image (P : placement, None si absente)."""
     ram = ram or {}
     if p is None or p.image.height == 0:
-        return 0xFF, 0, 0, 0, 0
+        return 0, 0, 0, 0
     im = p.image
     if im.stride != (im.width_px + 7) // 8 or im.width_px % 7:
         raise ValueError(f"image {im.key} : largeur non reconstructible")
@@ -43,7 +42,7 @@ def index_entry(p, slot, ram=None):
         page, off = (0 if slot in ram else 0x90), p.offset + ram.get(slot, 0)
     else:
         off = p.offset
-    return page, off & 0xFF, off >> 8, im.height, im.width_px // 7
+    return off & 0xFF, off >> 8, im.height, im.width_px // 7 | (0 if page == 0x90 else 0x80)
 
 
 def index_lines(where, slots, ram=None):
@@ -63,8 +62,8 @@ def index_lines(where, slots, ram=None):
         lines.append(f"idx_{slot}                           ; {name} {variant}")
         for idx in range(count[slot]):
             p = where.get((name, idx, False, variant))
-            page, lo, hi, height, width = index_entry(p, slot, ram)
-            lines.append(f"        .byte ${page:02x}, ${lo:02x}, ${hi:02x}, {height}, {width}")
+            lo, hi, height, width = index_entry(p, slot, ram)
+            lines.append(f"        .byte ${lo:02x}, ${hi:02x}, {height}, ${width:02x}")
     return lines
 
 
