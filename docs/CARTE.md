@@ -93,6 +93,8 @@ Firmware Trinity 0.16.119. `POP` démarre et affiche la salle de départ du nive
 
 Le jeu 0.39.1 est déposé dans `\POP`, puis lancé après un redémarrage de la carte (2026-12-17). Relu par la sonde : `POP.BNK` ouvert, aucune erreur, niveau 1 chargé depuis la banque, salle de départ affichée (comparée à l'œil). **Non essayés** sur la carte : le changement de niveau, les images d'un autre jeu, le niveau 6, le temps de chargement. Les fichiers `LEVELn.BIN`, `OVLn.BIN` et `CHSn.BIN` des versions précédentes restent dans `\POP`, inutilisés.
 
+La 0.40.0 (niveaux 1 à 7) a ensuite été déposée et lancée de la même façon (2026-12-17) : `POP.BNK` ouvert, aucune erreur au niveau 1. Elle corrige le décor incomplet de la 0.39.1 à partir du niveau 4. Le changement de niveau n'a toujours pas été essayé sur la carte.
+
 ### Changement d'images d'adversaire (US-066)
 
 Version d'essai à commandes enregistrées : le prince prend la sortie du niveau 2. `carte_pi.py chrono` mesure par la sonde le temps entre le début du chargement et la fin du début du niveau 3 (images de l'adversaire et code du niveau). Trois essais par version, aucune erreur.
