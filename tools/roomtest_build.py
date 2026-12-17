@@ -522,6 +522,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"HAL_INIT = ${hal_build.HAL_ADDR:04x}", f"HARNESS = ${HARNESS:04x}",
              f"HIGH = ${EXTRA_ADDR:04x}", f"KERNEL = ${memmap.KERNEL:04x}",
              f"LINEBUF = ${memmap.LINEBUF:04x}",
+             f"TESTCODE = ${memmap.TESTCODE:04x}", f"TESTEND = ${memmap.TESTEND:04x}",
              f"HAL_ERRORS = ${hal_sym['hal_errors']:04x}", f"HAL_UNSUP = ${hal_sym['hal_unsup']:04x}",
              f"HAL_PEELN = ${hal_sym['peel_n']:04x}", f"LEVEL_ADDR = ${LEVEL_ADDR:04x}",
              f"LEVELFILE = \"LEVEL{level_no}.BIN\"",

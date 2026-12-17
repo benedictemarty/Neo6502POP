@@ -35,3 +35,6 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 
 ## Revue (US-066, v0.35.0, 2026-12-17)
 - Sur la carte : 511 ms avec sept fichiers, 293 ms avec un seul ; niveau 3 atteint, écran identique à l'émulateur sous la ligne 40.
+
+## Revue (US-067, v0.36.0, 2026-12-17)
+- Marges du jeu : programme principal 377 octets, bloc haut 165 (7 avant). Rien de changé à l'écran ; non essayé sur la carte.

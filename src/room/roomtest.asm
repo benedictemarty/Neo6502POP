@@ -202,20 +202,7 @@ frame_done:
 +
         jsr rec_close
 .if REDRAW                    ; redessin complet (contrôle : même écran qu'en incrémental)
-        lda POP_VisScrn
-        sta POP_SCRNUM
-        jsr POP_ZEROLSTS
-        jsr POP_SURE
-        jsr POP_zeropeels
-        jsr POP_zerored
-        jsr POP_drawall
-        jsr POP_markmeters
-        jsr POP_ZEROLSTS
-        lda POP_VisScrn
-        sta POP_SCRNUM
-        jsr POP_addchars
-        jsr POP_fast
-        jsr POP_drawall
+        jsr redraw_all
 .endif
 .endif
 .endif
@@ -288,51 +275,6 @@ frame_done:
         rts
 .endif
 
-; ------------------------------------------------------------------
-; rec_open, rec_write, rec_close : essais, une ligne par trame dans un fichier de la clé
-; (canal 1) plutôt qu'en mémoire.
-.if KID && !PLAY && FRAMES > 1
-rec_open:
-        lda #<rec_name
-        sta P+1
-        lda #>rec_name
-        sta P+2
-        lda #3                ; création
-        sta P+3
-        lda #4                ; 3,4
-        bra rec_api
-rec_write:
-        lda POP_CharPosn
-        sta recbuf
-        lda POP_CharY
-        sta recbuf+1
-        lda POP_CharX
-        sta recbuf+2
-        lda POP_VisScrn
-        sta recbuf+3
-        lda HAL_ERRORS
-        sta recbuf+4
-        lda HAL_UNSUP
-        sta recbuf+5
-        lda #<recbuf
-        sta P+1
-        lda #>recbuf
-        sta P+2
-        lda #6
-        sta P+3
-        stz P+4
-        lda #9                ; 3,9
-        bra rec_api
-rec_close:
-        lda #5                ; 3,5
-rec_api:
-        ldx #1                ; canal
-        stx P
-        ldx #3
-        jmp api
-recbuf    .fill 6, 0
-rec_name  .ptext "RECORDS.BIN"
-.endif
 
 ; ------------------------------------------------------------------
 ; do_shad : DoShad d'origine (TOPCTRL.S) — le garde
@@ -414,6 +356,196 @@ frame_count:                  ; 5,37
         lda P
         rts
 .endif
+
+
+; ------------------------------------------------------------------
+api:
+        sta API_FUNCTION
+        stx API_COMMAND
+-       lda API_COMMAND
+        bne -
+        rts
+
+frameno  .byte 0
+lasttick .byte 0
+buttons  .byte 0
+savesp   .byte 0
+        .include "inputs.inc"
+py       .byte 0
+acc      .byte 0
+addr     .fill 3, 0
+
+.if KID
+; code propre au niveau (fichier OVLn.BIN) : réveil du squelette, miroir. Relu à chaque début
+; de niveau, comme LEVELn.BIN.
+load_ovl:
+        ldx curlevel
+        lda level_ovl-1,x
+        ora #'0'
+        sta ovl_name+4
+        lda #<ovl_name
+        sta P
+        lda #>ovl_name
+        sta P+1
+        lda #<OVL_ADDR
+        sta P+2
+        lda #>OVL_ADDR
+        sta P+3
+        lda #2                ; 3,2
+        ldx #3
+        jsr api
+        lda API_ERROR
+        beq lo_done
+        inc HAL_ERRORS
+lo_done:
+        rts
+ovl_name  .ptext "OVL0.BIN"
+
+; ------------------------------------------------------------------
+; load_chset : recharge depuis la clé les images de l'adversaire si le niveau en change
+; (LOADLEVELX d'origine, « rdch4 ») : mémoire graphique, zones de RAM et index de la HAL.
+; Un seul fichier par jeu (CHSn.BIN), ouvert une fois et lu à la suite par 3,8 : sur la
+; carte, chaque ouverture coûte environ 70 ms. Avant chaque partie, 4 octets qui sont les
+; paramètres de sa lecture : adresse ($FFFF : mémoire graphique) et longueur (0 : vide).
+load_chset:
+        ldx curlevel
+        lda level_sets-1,x
+        cmp loadedset
+        beq lc_done
+        sta loadedset
+        ora #'0'
+        sta set_name+4        ; « CHSn.BIN » (après l'octet de longueur)
+        jsr lc_channel
+        lda #<set_name
+        sta P+1
+        lda #>set_name
+        sta P+2
+        stz P+3               ; lecture
+        lda #4                ; 3,4
+        ldx #3
+        jsr api
+        lda API_ERROR
+        bne lc_nofile
+        ldy #7
+lc_part:
+        lda #<lc_head
+        sta P+1
+        lda #>lc_head
+        sta P+2
+        lda #4
+        sta P+3
+        stz P+4
+        jsr lc_read           ; l'en-tête
+        ldx #3
+-       lda lc_head,x
+        sta P+1,x
+        dex
+        bpl -
+        lda P+3
+        ora P+4
+        beq +
+        jsr lc_read           ; la partie
++       dey
+        bne lc_part
+        lda API_ERROR         ; fichier tronqué : la dernière lecture est courte
+        bne lc_short
+        lda P+3
+        cmp lc_head+2
+        bne lc_short
+        lda P+4
+        cmp lc_head+3
+        beq +
+lc_short:
+        inc HAL_ERRORS
++       jsr lc_channel
+        lda #5                ; 3,5
+        ldx #3
+        jmp api
+lc_nofile:
+        lda #$ff              ; à retenter au prochain début de niveau
+        sta loadedset
+        inc HAL_ERRORS
+lc_done:
+        rts
+
+
+lc_channel:
+        lda #2                ; canal des images (le canal 1 sert aux essais)
+        sta P
+        rts
+
+lc_head   .fill 4, 0
+loadedset .byte BOOTSET
+set_name  .ptext "CHS0.BIN"
+
+; lc_read : 3,8 (destination et longueur posées)
+lc_read:
+        jsr lc_channel
+        phy
+        lda #8
+        ldx #3
+        jsr api
+        ply
+        rts
+.endif
+; ------------------------------------------------------------------
+; Code réservé aux essais. Dans le jeu d'essai (KID && !PLAY), il est chargé à part en
+; TESTCODE, entre la couche matérielle et les images, pour laisser le programme principal
+; dans le même état que dans le jeu jouable. Ailleurs, il reste à la suite.
+test_begin
+test_org = (KID && !PLAY) ? TESTCODE : test_begin
+.if !PLAY
+        .logical test_org
+wchar:
+        phy
+        ldy logLen
+        sty jptr
+        ldy logLen+1
+        sty jptr+1
+        sta (jptr)
+        inc logLen
+        bne +
+        inc logLen+1
++       ply
+        rts
+
+print:
+        stx pptr
+        sty pptr+1
+        ldy #0
+-       lda (pptr),y
+        beq +
+        jsr wchar
+        iny
+        bra -
++       rts
+println:
+        jsr print
+cr:
+        lda #13
+        jmp wchar
+hex8:
+        pha
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        jsr nib
+        pla
+        and #$0F
+nib:
+        cmp #10
+        bcc +
+        adc #6
++       adc #'0'
+        jmp wchar
+hex8sp:
+        jsr hex8
+        lda #' '
+        jmp wchar
+
+s_title .null "ROOMTEST 2"
+s_end   .null "FIN"
 
 ; ------------------------------------------------------------------
 ; readback : zone de jeu -> PACKED (bit 7 = pixel de gauche, 35 octets par ligne)
@@ -514,115 +646,78 @@ pk_bit:
 .endif
 
 ; ------------------------------------------------------------------
-api:
-        sta API_FUNCTION
-        stx API_COMMAND
--       lda API_COMMAND
-        bne -
-        rts
-
-wchar:
-        phy
-        ldy logLen
-        sty jptr
-        ldy logLen+1
-        sty jptr+1
-        sta (jptr)
-        inc logLen
-        bne +
-        inc logLen+1
-+       ply
-        rts
-
-print:
-        stx pptr
-        sty pptr+1
-        ldy #0
--       lda (pptr),y
-        beq +
-        jsr wchar
-        iny
-        bra -
-+       rts
-println:
-        jsr print
-cr:
-        lda #13
-        jmp wchar
-hex8:
-        pha
-        lsr a
-        lsr a
-        lsr a
-        lsr a
-        jsr nib
-        pla
-        and #$0F
-nib:
-        cmp #10
-        bcc +
-        adc #6
-+       adc #'0'
-        jmp wchar
-hex8sp:
-        jsr hex8
-        lda #' '
-        jmp wchar
-
-s_title .null "ROOMTEST 2"
-s_end   .null "FIN"
-frameno  .byte 0
-lasttick .byte 0
-buttons  .byte 0
-savesp   .byte 0
-        .include "inputs.inc"
-py       .byte 0
-acc      .byte 0
-addr     .fill 3, 0
-
-.if KID
-; code propre au niveau (fichier OVLn.BIN) : réveil du squelette, miroir. Relu à chaque début
-; de niveau, comme LEVELn.BIN.
-load_ovl:
-        ldx curlevel
-        lda level_ovl-1,x
-        ora #'0'
-        sta ovl_name+4
-        lda #<ovl_name
-        sta P
-        lda #>ovl_name
+; rec_open, rec_write, rec_close : essais, une ligne par trame dans un fichier de la clé
+; (canal 1) plutôt qu'en mémoire.
+.if KID && !PLAY && FRAMES > 1
+rec_open:
+        lda #<rec_name
         sta P+1
-        lda #<OVL_ADDR
+        lda #>rec_name
         sta P+2
-        lda #>OVL_ADDR
+        lda #3                ; création
         sta P+3
-        lda #2                ; 3,2
+        lda #4                ; 3,4
+        bra rec_api
+rec_write:
+        lda POP_CharPosn
+        sta recbuf
+        lda POP_CharY
+        sta recbuf+1
+        lda POP_CharX
+        sta recbuf+2
+        lda POP_VisScrn
+        sta recbuf+3
+        lda HAL_ERRORS
+        sta recbuf+4
+        lda HAL_UNSUP
+        sta recbuf+5
+        lda #<recbuf
+        sta P+1
+        lda #>recbuf
+        sta P+2
+        lda #6
+        sta P+3
+        stz P+4
+        lda #9                ; 3,9
+        bra rec_api
+rec_close:
+        lda #5                ; 3,5
+rec_api:
+        ldx #1                ; canal
+        stx P
         ldx #3
-        jsr api
-        lda API_ERROR
-        beq lo_done
-        inc HAL_ERRORS
-lo_done:
-        rts
-ovl_name  .ptext "OVL0.BIN"
+        jmp api
+recbuf    .fill 6, 0
+rec_name  .ptext "RECORDS.BIN"
+.endif
 
-; (hors du bloc haut, faute de place : servent à load_chset)
-; lc_read : 3,8 (destination et longueur posées)
-lc_read:
-        jsr lc_channel
-        phy
-        lda #8
-        ldx #3
-        jsr api
-        ply
+.if KID && REDRAW
+redraw_all:
+        lda POP_VisScrn
+        sta POP_SCRNUM
+        jsr POP_ZEROLSTS
+        jsr POP_SURE
+        jsr POP_zeropeels
+        jsr POP_zerored
+        jsr POP_drawall
+        jsr POP_markmeters
+        jsr POP_ZEROLSTS
+        lda POP_VisScrn
+        sta POP_SCRNUM
+        jsr POP_addchars
+        jsr POP_fast
+        jsr POP_drawall
         rts
 .endif
-        .cerror * > HAL_INIT, "banc de test trop grand"
+        .here
+.endif
 
 ; ------------------------------------------------------------------
 ; Début de niveau, redémarrage et invite, chargés en $F990 (après le MISC réduit, sous le noyau) :
 ; assemblés à la suite du banc de test, puis séparés par tools/roomtest_run.py.
 extra_start
+        .cerror ((KID && !PLAY) ? test_begin : extra_start) > HAL_INIT, "banc de test trop grand"
+        .cerror (KID && !PLAY) && TESTCODE + (extra_start - test_begin) > TESTEND, "code d'essai trop grand"
 .if KID
         .logical HIGH
 ; ------------------------------------------------------------------
@@ -715,82 +810,6 @@ level_start:
         jsr POP_drawall
         rts
 
-; ------------------------------------------------------------------
-; load_chset : recharge depuis la clé les images de l'adversaire si le niveau en change
-; (LOADLEVELX d'origine, « rdch4 ») : mémoire graphique, zones de RAM et index de la HAL.
-; Un seul fichier par jeu (CHSn.BIN), ouvert une fois et lu à la suite par 3,8 : sur la
-; carte, chaque ouverture coûte environ 70 ms. Avant chaque partie, 4 octets qui sont les
-; paramètres de sa lecture : adresse ($FFFF : mémoire graphique) et longueur (0 : vide).
-load_chset:
-        ldx curlevel
-        lda level_sets-1,x
-        cmp loadedset
-        beq lc_done
-        sta loadedset
-        ora #'0'
-        sta set_name+4        ; « CHSn.BIN » (après l'octet de longueur)
-        jsr lc_channel
-        lda #<set_name
-        sta P+1
-        lda #>set_name
-        sta P+2
-        stz P+3               ; lecture
-        lda #4                ; 3,4
-        ldx #3
-        jsr api
-        lda API_ERROR
-        bne lc_nofile
-        ldy #7
-lc_part:
-        lda #<lc_head
-        sta P+1
-        lda #>lc_head
-        sta P+2
-        lda #4
-        sta P+3
-        stz P+4
-        jsr lc_read           ; l'en-tête
-        ldx #3
--       lda lc_head,x
-        sta P+1,x
-        dex
-        bpl -
-        lda P+3
-        ora P+4
-        beq +
-        jsr lc_read           ; la partie
-+       dey
-        bne lc_part
-        lda API_ERROR         ; fichier tronqué : la dernière lecture est courte
-        bne lc_short
-        lda P+3
-        cmp lc_head+2
-        bne lc_short
-        lda P+4
-        cmp lc_head+3
-        beq +
-lc_short:
-        inc HAL_ERRORS
-+       jsr lc_channel
-        lda #5                ; 3,5
-        ldx #3
-        jmp api
-lc_nofile:
-        lda #$ff              ; à retenter au prochain début de niveau
-        sta loadedset
-        inc HAL_ERRORS
-lc_done:
-        rts
-
-
-lc_channel:
-        lda #2                ; canal des images (le canal 1 sert aux essais)
-        sta P
-        rts
-
-lc_head   .fill 4, 0
-loadedset .byte BOOTSET
-set_name  .ptext "CHS0.BIN"
         .include "chsets.inc"         ; level_sets, level_bgset, level_ovl (générés)
 
 ; ------------------------------------------------------------------

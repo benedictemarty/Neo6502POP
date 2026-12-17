@@ -49,3 +49,20 @@ def test_game_does_not_depend_on_zeroed_memory(tmp_path, monkeypatch):
                            start=(1, 12, "r"))
     assert [(x, y) for y, (a, b) in enumerate(zip(res["screen"], res["expected"]["screen"]))
             for x, (u, v) in enumerate(zip(a, b)) if u != v and y % 63 not in (6, 7, 8)] == []
+
+
+def test_test_code_area_is_free_for_every_set(tmp_path):
+    """US-067 : le code d'essai tient entre la couche matérielle et les images des trois jeux,
+    et le jeu jouable n'y charge rien."""
+    import re
+
+    import roomtest_build
+    roomtest_build.build(tmp_path, 1, 1, kid=True)
+    for n in range(len(roomtest_build.SETS)):
+        sym = (tmp_path / f"hal_set{n}/hal.sym").read_text()
+        assert int(re.search(r"^hal_end\s*=\s*\$(\w+)", sym, re.M)[1], 16) <= memmap.TESTCODE, n
+        for part, (addr, data) in roomtest_build.read_set(tmp_path / f"storage/CHS{n}.BIN").items():
+            if part != "G" and data:
+                assert addr + len(data) <= memmap.TESTCODE or addr >= memmap.TESTEND, (n, part)
+    roomtest_run.package(tmp_path / "jeu", 1, 1, "POP.NEO", play=True)
+    assert not (tmp_path / "jeu/essai.bin").exists()

@@ -41,6 +41,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-064 | En tant qu'équipe, je veux essayer le jeu et mesurer la clé sur la carte réelle. | P1 | 3 | Terminé (sprint 7, v0.33.0) dans l'émulateur |
 | US-065 | En tant que joueur, je veux un changement d'images d'adversaire plus court sur la carte. | P1 | 3 | Terminé (sprint 7, v0.34.0) dans l'émulateur |
 | US-066 | En tant qu'équipe, je veux mesurer sur la carte le chargement des images d'adversaire. | P1 | 2 | Terminé (sprint 7, v0.35.0) dans l'émulateur |
+| US-067 | En tant qu'équipe, je veux de la place dans le code avant le niveau 6 et les sons. | P1 | 3 | Terminé (sprint 7, v0.36.0) dans l'émulateur |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |

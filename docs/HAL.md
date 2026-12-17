@@ -224,3 +224,12 @@ Palais, images du garde (jeu 2, comme le niveau 4) et aucun code propre (`OVL0.B
 - Le plan prévoyait `3,27` ; `3,8` suffit, car il accepte aussi la mémoire graphique, et son code est plus court.
 - Place : le bloc haut n'a plus que 7 octets libres, et la variante d'essai « redessin complet » est pleine à quelques octets près. Le prochain ajout demandera de refaire de la place.
 
+## Code des essais à part (US-067)
+
+- Le code réservé aux essais (journal, relecture de l'écran, enregistrements, redessin de contrôle) occupait le programme principal, et les variantes d'essai n'y tenaient plus. Il est chargé en `$7C00-$7FFF`, entre la fin de la couche matérielle et les images des trois jeux (436 octets au plus sur 1 024). Le jeu jouable n'y charge rien.
+- `load_chset` passe du bloc haut au programme principal.
+- Marges du jeu : programme principal 377 octets, bloc haut 165. Marges des essais : au moins 276 et 161.
+- Un essai vérifie que la zone reste libre pour les trois jeux.
+
+Ce paragraphe remplace la limite signalée pour US-065 (7 octets).
+

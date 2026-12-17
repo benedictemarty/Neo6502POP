@@ -77,14 +77,23 @@ def package(out, level_no, scrn, name, emulator=True, **options):
         raise SystemExit(r.stderr)
     neo_file = out / name
     # le code après « extra_start » est chargé à part, en EXTRA_ADDR
-    cut = int(re.search(r"^extra_start\s*=\s*\$(\w+)", (out / "roomtest.sym").read_text(), re.M)[1], 16)
+    symbols = (out / "roomtest.sym").read_text()
+    cut, begin, org = (int(v[1:], 16) if v.startswith("$") else int(v) for v in (
+        re.search(rf"^{name}\s*=\s*(\S+)", symbols, re.M)[1]
+        for name in ("extra_start", "test_begin", "test_org")))
     whole = raw.read_bytes()
     main_part, extra = whole[:cut - roomtest_build.HARNESS], whole[cut - roomtest_build.HARNESS:]
+    test = b""
+    if org != begin:                          # code d'essai, chargé à part en TESTCODE
+        main_part, test = main_part[:begin - roomtest_build.HARNESS], main_part[begin - roomtest_build.HARNESS:]
     raw.write_bytes(main_part)
     args = [f"{org:x}:{path}" for org, path in blocks] + [f"{roomtest_build.HARNESS:x}:{raw}"]
     if extra:
         (out / "extra.bin").write_bytes(extra)
         args.append(f"{roomtest_build.EXTRA_ADDR:x}:{out / 'extra.bin'}")
+    if test:
+        (out / "essai.bin").write_bytes(test)
+        args.append(f"{org:x}:{out / 'essai.bin'}")
     loaded = [a.split(":", 1) for a in args]
     memmap.check([(Path(p).name, int(a, 16), Path(p).stat().st_size) for a, p in loaded
                   if int(a, 16) != 0xFFFF])
