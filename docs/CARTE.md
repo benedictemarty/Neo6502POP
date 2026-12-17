@@ -89,6 +89,10 @@ python3 ~/depot-civ/patient.py carte_pi.py ecran ecran.bin
 
 Firmware Trinity 0.16.119. `POP` démarre et affiche la salle de départ du niveau 1 ([copie de l'écran](carte-pop-20261217.png), relue par la sonde). Comparée à l'œil seulement. **Non essayés** : les touches, la manette, la vitesse, le changement de salle.
 
+### `POP.BNK` (US-069, v0.39.1)
+
+Le jeu 0.39.1 est déposé dans `\POP`, puis lancé après un redémarrage de la carte (2026-12-17). Relu par la sonde : `POP.BNK` ouvert, aucune erreur, niveau 1 chargé depuis la banque, salle de départ affichée (comparée à l'œil). **Non essayés** sur la carte : le changement de niveau, les images d'un autre jeu, le niveau 6, le temps de chargement. Les fichiers `LEVELn.BIN`, `OVLn.BIN` et `CHSn.BIN` des versions précédentes restent dans `\POP`, inutilisés.
+
 ### Changement d'images d'adversaire (US-066)
 
 Version d'essai à commandes enregistrées : le prince prend la sortie du niveau 2. `carte_pi.py chrono` mesure par la sonde le temps entre le début du chargement et la fin du début du niveau 3 (images de l'adversaire et code du niveau). Trois essais par version, aucune erreur.
