@@ -90,6 +90,8 @@ python3 ~/depot-civ/patient.py carte_pi.py ecran ecran.bin
 
 Firmware Trinity 0.16.119. `POP` démarre et affiche la salle de départ du niveau 1 ([copie de l'écran](carte-pop-20261217.png), relue par la sonde). Comparée à l'œil seulement. **Non essayés** : les touches, la manette, la vitesse, le changement de salle.
 
+Version 0.34.0 déposée ensuite : le même écran s'affiche au démarrage. Le chargement d'un jeu d'images (`CHSn.BIN`, US-065) n'a lieu qu'au changement d'adversaire : il n'est **pas encore essayé sur la carte**. Les anciens fichiers `CHSnG.BIN` à `CHSnI.BIN` restent dans `\POP`, inutilisés.
+
 Mesures du banc (une seule exécution, aucune erreur) :
 
 | Lecture | Temps par lecture |
