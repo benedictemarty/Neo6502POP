@@ -114,3 +114,8 @@
 - Lames : écran conforme à la référence et au redessin complet (hors pointe des flammes).
 - Les essais du point de reprise remplacent des cases (sol sur le gouffre, grille retirée) : le saut avec rattrapage qu'exige le vrai trajet n'a pas pu être scripté.
 - Non vérifié : le niveau 3 à pied, la lisibilité des mâchoires des lames en jeu, la carte réelle.
+
+## Revue (US-053 : squelette, v0.22.0, 2026-12-17)
+- Critères : le tas d'os se relève seulement si la sortie est ouverte ; le squelette attaque ; sa force ne baisse pas ; aucune erreur de la HAL ; écran conforme (hors flammes et invite).
+- `OppStrength` inchangée ne prouve pas à elle seule qu'un coup a porté : l'invincibilité repose sur le code d'origine.
+- Les essais ouvrent la sortie et déplacent le départ. Non vérifié : le trajet de la dalle (salle 6) à la salle 1, la chute du squelette et ses suites, la carte réelle.

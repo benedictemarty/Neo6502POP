@@ -41,14 +41,16 @@ MISC_ADDR = 0xF900
 STUBS = {"SOUND": (0xEA00, 4), "MASTER": (0xF880, 14)}
 # MISC : table de sauts réduite, avec DECSTR et les jauges (src/game/misc.asm)
 MARKMETERS, MARKKIDMETER, MARKOPPMETER = (MISC_ADDR + 3 * n for n in (4, 10, 11))
-FIRSTGUARD, UNHOLY, CHECKALERT = (MISC_ADDR + 3 * n for n in (3, 8, 16))
+FIRSTGUARD, UNHOLY, CHECKALERT, BONESRISE = (MISC_ADDR + 3 * n for n in (3, 8, 16, 12))
 # routines de combat de MISC, assemblées à part dans la zone des sons (stubs en $EA00)
 COMBAT_ADDR, COMBAT_END = 0xEA10, 0xEE00
-COMBAT_ENTRIES = ["VANISHCHAR", "FIRSTGUARD", "STABCHAR", "UNHOLY", "CHECKALERT", "POTIONEFFECT"]
+COMBAT_ENTRIES = ["VANISHCHAR", "FIRSTGUARD", "STABCHAR", "UNHOLY", "CHECKALERT", "POTIONEFFECT",
+                  "BONESRISE"]
 # tranches du MISC traduit : (première ligne, début de la ligne qui suit la tranche)
 COMBAT_SLICES = [("VANISHCHAR", "V_rts_1499 rts"), ("FIRSTGUARD", " ;  Mark strength meters"),
                  ("V_rts_1665 rts", " ;  Mouse rescues you"),     # fioles
-                 ("STABCHAR", " ;   R E F L E C T I O N"), ("gfightthres", "DISPVERSION")]
+                 ("STABCHAR", " ;   R E F L E C T I O N"), ("gfightthres", "DISPVERSION"),
+                 ("skelscrn", "        .endif")]                # réveil du squelette
 RESTART_VEC = 0x6003                      # « jmp restart » du banc de test
 MISC_SYMBOLS = ["CharID", "KidStrength", "OppStrength", "ChgKidStr", "ChgOppStr",
                 "height", "markred", "markwipe"]
@@ -241,12 +243,12 @@ def decor_screen(level_no, scrn, mem):
     data = room.Data()
     raw = bytearray(lvlmod.load(level_no).raw)
     animated = {lvlmod.PIECES.index(n) for n in ("torch", "flask", "exit", "slicer")}
-    sword, flask = (lvlmod.PIECES.index(n) for n in ("sword", "flask"))
+    sword, flask, bones = (lvlmod.PIECES.index(n) for n in ("sword", "flask", "bones"))
     for i in range(720):
         piece = raw[lvlmod.OFF_BLUETYPE + i] & lvlmod.IDMASK
         if piece in animated or piece == sword:
             raw[lvlmod.OFF_BLUESPEC + i] = mem[LEVEL_ADDR + lvlmod.OFF_BLUESPEC + i]
-        if piece in (sword, flask):           # une fois ramassé, la case devient du sol
+        if piece in (sword, flask, bones):    # ramassé ou relevé, la case devient du sol
             raw[lvlmod.OFF_BLUETYPE + i] = mem[LEVEL_ADDR + lvlmod.OFF_BLUETYPE + i]
     lists = room.Room(data, lvlmod.parse(bytes(raw)), level_no, scrn).build()
     kind = "PAL" if data.bgset1[level_no] == 1 else "DUN"
@@ -335,18 +337,24 @@ def combat_source(text):
     table_end = next(i for i, l in enumerate(lines) if l.strip() == "jmp DISPVERSION")
     start = next(i for i, l in enumerate(lines) if l.startswith("VANISHCHAR"))
     preamble = lines[:origin] + lines[table_end + 1:start]
-    body = []
+    slices = []
     for first, stop in COMBAT_SLICES:
         a = next(i for i, l in enumerate(lines) if l == first or l.startswith(first + " "))
         b = next(i for i in range(a, len(lines)) if lines[i].startswith(stop))
         if stop.startswith("V_rts"):                  # le « rts » final fait partie de la tranche
             b += 1
-        body += lines[a:b]
-    # les « ]rts » de Merlin visent le rts précédent, parfois dans une routine non reprise
-    used = set(re.findall(r"\bV_rts_\d+\b", "\n".join(body)))
-    defined = set(re.findall(r"^(V_rts_\d+)\b", "\n".join(body), re.M))
-    missing = [f"{label} rts" for label in sorted(used - defined)]
-    return "\n".join(preamble + [f"        * = ${COMBAT_ADDR:04x}"] + missing + body) + "\n"
+        slices.append(lines[a:b])
+    # les « ]rts » de Merlin visent le rts précédent, parfois dans une routine non reprise : il
+    # est replacé juste avant la tranche qui l'emploie (un branchement porte à 127 octets)
+    defined = set(re.findall(r"^(V_rts_\d+)\b", "\n".join(sum(slices, [])), re.M))
+    body = []
+    for part in slices:
+        used = set(re.findall(r"\bV_rts_\d+\b", "\n".join(part)))
+        for label in sorted(used - defined):
+            body.append(f"{label} rts")
+            defined.add(label)
+        body += part
+    return "\n".join(preamble + [f"        * = ${COMBAT_ADDR:04x}"] + body) + "\n"
 
 
 def build_combat(out):
@@ -470,14 +478,15 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
              f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}", f"FRAMES = {frames}",
-             f"PLAY = {1 if play else 0}", f"ENTRANCE = {int(start is None)}", f"KIDMILE = {int(milestone)}", f"KIDSTR = {strength}", f"KIDSWORD = {int(sword)}", f"KIDHURT = {hurt}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
+             f"PLAY = {1 if play else 0}", f"ENTRANCE = {int(start is None)}", f"KIDMILE = {int(milestone)}", f"KIDEXIT = {int(exit_open)}", f"KIDSTR = {strength}", f"KIDSWORD = {int(sword)}", f"KIDHURT = {hurt}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
              f"PACKED = ${PACKED_KID if kid else PACKED:04x}", f"RECORDS = ${RECORDS:04x}",
              f"POP_addchars = ${mods['TOPCTRL'].symbols['addchars']:04x}" if kid else "POP_addchars = 0"]
     if kid:
         lines += [f"POP_{k} = ${sym[k]:04x}" for k in KID_SYMBOLS]
         lines += [f"POP_markmeters = ${MARKMETERS:04x}", f"POP_markkidmeter = ${MARKKIDMETER:04x}",
                   f"POP_markoppmeter = ${MARKOPPMETER:04x}", f"POP_firstguard = ${FIRSTGUARD:04x}",
-                  f"POP_unholy = ${UNHOLY:04x}", f"POP_checkalert = ${CHECKALERT:04x}"]
+                  f"POP_unholy = ${UNHOLY:04x}", f"POP_checkalert = ${CHECKALERT:04x}",
+                  f"POP_bonesrise = ${BONESRISE:04x}"]
     for s_ in SYMBOLS:
         lines.append(f"POP_{s_} = ${sym[s_]:04x}")
     for r, mod in ROUTINES.items():

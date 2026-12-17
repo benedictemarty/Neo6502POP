@@ -23,6 +23,7 @@ UNHOLY  = 8
 MARKOPP = 11
 SLOT    = 13                          ; DECSTR
 ALERT   = 16
+BONES   = 12
 
         * = $F900
 
@@ -41,6 +42,8 @@ ALERT   = 16
         jmp CMB_UNHOLY
         .elsif i == ALERT
         jmp CMB_CHECKALERT
+        .elsif i == BONES
+        jmp CMB_BONESRISE
         .elsif i == POTION
         jmp CMB_POTIONEFFECT
         .elsif i == MARKKID

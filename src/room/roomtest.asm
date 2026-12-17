@@ -105,6 +105,7 @@ anim_loop:
         stz POP_SongCue       ; pas de son : la musique de mort est déjà « finie »
         jsr POP_animmobs
         jsr POP_animtrans
+        jsr POP_bonesrise     ; niveau 3 : le squelette se relève
         jsr POP_checkalert
         ; DoKid
         jsr POP_LoadKidwOp
@@ -579,7 +580,8 @@ level_start:
         jsr POP_initialguards
         ; variables remises à zéro par RESTART, et commandes au repos
         stz POP_numtrans
-        stz POP_exitopen
+        lda #KIDEXIT          ; sortie pas encore ouverte (1 : essais)
+        sta POP_exitopen
         stz POP_lightning
         stz POP_EnemyAlert
         stz POP_stunned

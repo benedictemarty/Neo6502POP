@@ -162,9 +162,11 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), 
         fast = lists_from_mem(got_lists)
         inc = (out / "roomdata.inc").read_text()
         var = {k: mem[int(re.search(rf"^POP_{k} = \$(\w+)", inc, re.M)[1], 16)]
-               for k in ("KidStrength", "MaxKidStr", "OppStrength", "PAGE")}
+               for k in ("KidStrength", "MaxKidStr", "OppStrength", "PAGE", "ShadID")}
         meter = (roomtest_build.meter_entries(var["KidStrength"], var["MaxKidStr"], var["PAGE"])
-                 + roomtest_build.opp_meter_entries(var["OppStrength"], var["PAGE"]))
+                 # GAMEBG.S : le squelette (CharID 4) n'a pas de jauge
+                 + roomtest_build.opp_meter_entries(0 if var["ShadID"] == 4 else var["OppStrength"],
+                                                    var["PAGE"]))
         scr = roomtest_build.expected_screen(fast, tables, chars, scr=base, msg=meter)
         exp = dict(exp, screen=["".join(map(str, r)) for r in scr])
         result_kid = {"fast_lists": got_lists}

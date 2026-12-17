@@ -82,7 +82,7 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 - Point de reprise : `milestone3` (`AUTO`) le pose quand le prince quitte la salle 7 par la gauche ; `STARTKID` (`SUBS`) le fait alors repartir en salle 2 et retire la dalle branlante de la salle 7.
 - Le banc de jeu remet `milestone` à zéro au lancement et au changement de niveau (`initgame` et `LoadNextLevel`), pas à la mort.
 - `origstrength` n'est écrit qu'au lancement et au changement de niveau : `milestone3` y range la force acquise.
-- Le squelette (routines de `MISC`) n'est pas chargé.
+- Squelette (US-053) : `BONESRISE` est découpé dans le `MISC` traduit avec les routines de combat (zone `$EA10`), appelé par le rang 12 de la table de sauts et par la boucle après `animtrans`, comme `NextFrame`. Il lui faut `exitopen`, la salle 1 et le prince en colonne 2 ou 3. Ses images viennent du jeu `CHS1` ; il n'a pas de jauge.
 
 ## Images selon le niveau (US-051)
 L'adversaire change selon le niveau (table `chset` de `MISC.S`) : garde aux niveaux 1 et 2, squelette au niveau 3 (`LEVEL_CHSET`, `tools/roomtest_build.py`). La mémoire ne tient qu'un jeu à la fois.

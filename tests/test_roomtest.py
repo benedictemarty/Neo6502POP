@@ -948,3 +948,53 @@ def test_checkpoint_removes_the_loose_floor(tmp_path_factory):
     mem = (res["out"] / "memory.dump").read_bytes()
     piece = mem[0xB700 + level.OFF_BLUETYPE + 6 * 30 + 4] & level.IDMASK
     assert level.PIECES[piece] == "space"
+
+
+# ---------------------------------------------------------------------------
+# US-053 : squelette du niveau 3
+# ---------------------------------------------------------------------------
+SKEL_ROOM, BONES_BLOCK, SKELETON = 1, 15, 4                  # CharID 4
+SKEL_FIGHT = (([0] * 20 + [UP] * 4 + [0] * 4 + [BUTTON] * 4) * 4)[:120]
+
+
+def skeleton(tmp_path_factory, name, held, block=12, exit_open=True):
+    res = level_3(tmp_path_factory, name, SKEL_ROOM, held, start=(SKEL_ROOM, block, "r"),
+                  sword=True, exit_open=exit_open)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    offset = 0xB700 + level.OFF_BLUETYPE + (SKEL_ROOM - 1) * 30 + BONES_BLOCK
+    res["piece"] = level.PIECES[mem[offset] & level.IDMASK]
+    return res
+
+
+def outside_prompt(res):
+    """Écarts hors pointe des flammes et hors l'invite affichée après la mort."""
+    return [(x, y) for x, y in differences_outside_flames(res)
+            if not (182 <= y < 190 and 68 <= x < 212)]
+
+
+@needs_neo
+def test_skeleton_rises_when_the_exit_is_open(tmp_path_factory):
+    res = skeleton(tmp_path_factory, "rise", [0] * 22)
+    assert res["var"]("ShadID") == SKELETON and res["var"]("ShadFace") != 86
+    assert res["piece"] == "floor"                              # le tas d'os a disparu
+    assert outside_prompt(res) == []
+
+
+@needs_neo
+def test_bones_stay_while_the_exit_is_closed(tmp_path_factory):
+    res = skeleton(tmp_path_factory, "quiet", [0] * 30, exit_open=False)
+    assert res["var"]("ShadFace") == 86 and res["piece"] == "bones"
+    assert res["var"]("KidStrength") == 3
+
+
+@needs_neo
+def test_skeleton_kills_an_idle_prince(tmp_path_factory):
+    res = skeleton(tmp_path_factory, "idle", [0] * 60)
+    assert res["var"]("KidStrength") == 0
+    assert outside_prompt(res) == []
+
+
+@needs_neo
+def test_fighting_the_skeleton_does_not_wound_it(tmp_path_factory):
+    res = skeleton(tmp_path_factory, "duel", SKEL_FIGHT)
+    assert res["var"]("OppStrength") == 3                       # invincible (STABCHAR)
