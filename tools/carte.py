@@ -12,6 +12,7 @@ seulement) ; un seul OpenOCD à la fois. Toute commande qui touche la carte
 exige l'option --carte-attribuee.
 
 Usage :
+  tools/carte.py --carte-attribuee deposer           # jeu et banc -> dossier POP
   tools/carte.py --carte-attribuee verifier
   tools/carte.py --carte-attribuee blitbench
   tools/carte.py --carte-attribuee salle NIVEAU SALLE
@@ -317,6 +318,18 @@ def room_blocks(out, level_no, scrn):
     return blocks + [(0x6000, assemble(ROOT / "src/room/roomtest.asm", out))]
 
 
+def deposit_files(game_dir, bench_dir, build_game=None):
+    """Fichiers à déposer sur la clé : le jeu et ses programmes, puis le banc de lecture."""
+    import banc
+    if build_game is None:
+        import build_carte
+        build_game = build_carte.build
+    build_game(game_dir)
+    banc.build(bench_dir)
+    bench = [bench_dir / n for n in ("BANC.NEO", *banc.FILES)]
+    return sorted(p for p in Path(game_dir).iterdir() if p.is_file()) + bench
+
+
 def screen_png(vram, path, x0=0, y0=0, w=SCREEN_W, h=SCREEN_H):
     from PIL import Image
     im = Image.new("L", (w, h))
@@ -370,9 +383,7 @@ def main(argv=None):
     if args.cmd == "firmware":
         return 0
     if args.cmd == "deposer":
-        import build_carte
-        build_carte.build(ROOT / "build/carte")
-        files = sorted(p for p in (ROOT / "build/carte").iterdir() if p.is_file())
+        files = deposit_files(ROOT / "build/carte", ROOT / "build/banc")
         n = carte.deposit(files, directory=KEY_DIR)
         print(f"{n} fichiers déposés dans \\{KEY_DIR} et relus à l'identique")
         return 0

@@ -31,3 +31,16 @@ def test_bench_runs_without_error(tmp_path):
     result = banc.parse(reports[0].read_text(encoding="latin-1"))
     assert [label for label, _, _ in result] == banc.LABELS
     assert [errors for _, _, errors in result] == [0] * 6
+
+
+def test_bench_report_reaches_the_probe_journal(tmp_path):
+    """La sonde relit le journal ($2000, longueur en $1FFE) : le rapport complet y est copié."""
+    neo = run_neo.neo_binary(None)
+    if neo is None:
+        pytest.skip("émulateur absent")
+    banc.build(tmp_path)
+    (tmp_path / "storage").mkdir()
+    for name in banc.FILES:
+        (tmp_path / "storage" / name).write_bytes((tmp_path / name).read_bytes())
+    journal = run_neo.run(banc.ROOT / "src/spike/banc.asm", tmp_path, neo)
+    assert [label for label, _, _ in banc.parse(journal)] == banc.LABELS

@@ -203,3 +203,10 @@ def test_key_package_contains_playable_game(tmp_path):
     # variante carte : pas de sortie réservée à l'émulateur
     src = (tmp_path / "carte_work/play/roomtest.asm").read_text(encoding="utf-8")
     assert "\nNEO = 0\n" in src
+
+
+def test_deposit_includes_the_bench(tmp_path):
+    files = carte.deposit_files(tmp_path / "carte", tmp_path / "banc", build_game=lambda out: (
+        out.mkdir(parents=True), (out / "POP.NEO").write_bytes(b"x")))
+    names = {f.name for f in files}
+    assert names == {"POP.NEO", "BANC.NEO", "BANC32.BIN", "BANC4.BIN", "BANC1.BIN"}

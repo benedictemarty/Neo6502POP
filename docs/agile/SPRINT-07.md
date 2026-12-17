@@ -22,3 +22,6 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 ## Revue (US-062, v0.31.0, 2026-12-17)
 - Le code d'origine a suffi. Non vérifié : le niveau à pied, la carte réelle, la sortie du niveau 5.
 - Limite des essais : les bulles d'une fiole peuvent avoir une trame d'écart avec la référence.
+
+## Revue (US-063, v0.32.0, 2026-12-17)
+- 342 tests passent dans l'émulateur. Rien n'a encore été essayé sur la carte.

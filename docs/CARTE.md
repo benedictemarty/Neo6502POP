@@ -31,7 +31,7 @@ Depuis NeoDOS : `CD \POP`, puis `POP`. Flèches ou WASD pour courir, sauter et s
 Même méthode que `firmware/scripts/neotests.py` de Trinity (T-98) :
 ```bash
 python3 tools/carte.py --carte-attribuee firmware          # l'ELF est-il le firmware de la carte ? (lecture seule)
-python3 tools/carte.py --carte-attribuee deposer           # build/carte -> \POP sur la clé, relu à l'identique
+python3 tools/carte.py --carte-attribuee deposer           # jeu et banc -> \POP sur la clé, relus à l'identique
 python3 tools/carte.py --carte-attribuee lancer BLITBNCH   # tape CD \POP puis le nom, relit le journal
 python3 tools/carte.py --carte-attribuee salle 1 5         # lance S0105, relit listes et écran en RAM, compare
 ```
@@ -77,5 +77,7 @@ python3 tools/carte.py --carte-attribuee ecran capture.png # copie de la mémoir
 2. Copier `BANC.NEO`, `BANC32.BIN`, `BANC4.BIN` et `BANC1.BIN` dans un même dossier de la clé.
 3. Lancer `BANC.NEO` ; il écrit `BANC.TXT` à côté.
 4. `python3 tools/banc.py BANC.TXT` donne les millisecondes par lecture.
+
+Avec la sonde : `deposer`, puis `lancer BANC`, qui relit le rapport dans le journal ; l'enregistrer et le donner à `tools/banc.py`.
 
 La suite du plan mémoire (chargement par `3,27`, images chargées en cours de jeu) attend ces chiffres.

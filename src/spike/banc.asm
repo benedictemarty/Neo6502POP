@@ -1,7 +1,7 @@
 ; banc.asm — temps de lecture de la clé USB sur la carte (US-061)
 ;
 ; Six mesures répétées, chronométrées au compteur à 100 Hz (1,1). Le rapport est affiché et
-; enregistré dans BANC.TXT : une ligne « Mn RRRR TTTTTTTT EE » (n : mesure, R : répétitions,
+; enregistré dans BANC.TXT et dans le journal ($2000) : une ligne « Mn RRRR TTTTTTTT EE » (n : mesure, R : répétitions,
 ; T : durée totale en centièmes de seconde, E : erreurs), puis « FIN ». tools/banc.py prépare
 ; les fichiers et traduit le rapport en millisecondes.
 
@@ -14,6 +14,8 @@ P            = $FF04
 
 BUFFER  = $4000               ; 4 Ko lus
 TEXT    = $3000               ; rapport
+LOG_LEN = $1FFE               ; journal relu par la sonde : longueur (fin)
+LOG     = $2000
 
 mptr    = $F0
 count   = $F2                 ; 16 bits
@@ -91,6 +93,15 @@ loop:
         lda #3
         ldx #3
         jsr api
+        ldy #0                ; le rapport entier dans le journal, en une fois : la sonde
+-       lda TEXT,y            ; attend que sa longueur ne bouge plus
+        sta LOG,y
+        iny
+        cpy len
+        bne -
+        sty LOG_LEN
+        lda #>LOG
+        sta LOG_LEN+1
 .if NEO
         jmp $FFFF
 .endif
