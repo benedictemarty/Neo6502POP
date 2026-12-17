@@ -12,7 +12,7 @@ Copier **tout** le contenu de `build/carte/` à la racine de la clé :
 |---|---|
 | `BLITBNCH.NEO`, `CHTAB1.BIN` | prototype de rendu et mesures du blitter |
 | `S0105.NEO`, `S0402.NEO` | rendu de salle (niveau 1 salle 5, niveau 4 salle 2) avec le code d'origine |
-| `POP.NEO`, `KIDGFX.BIN`, `LEVEL1.BIN`, `LEVEL2.BIN`, `LEVEL3.BIN`, `LEVEL4.BIN`, `LEVEL5.BIN`, `CHS*.BIN` | jeu jouable aux niveaux 1 à 5 (jamais encore essayé sur la carte) |
+| `POP.NEO`, `KIDGFX.BIN`, `LEVEL1.BIN`, `LEVEL2.BIN`, `LEVEL3.BIN`, `LEVEL4.BIN`, `LEVEL5.BIN`, `CHS*.BIN` | jeu jouable aux niveaux 1 à 5 (premier démarrage sur la carte le 2026-12-17) |
 | `OVL0.BIN`, `OVL3.BIN`, `OVL4.BIN` | code propre au niveau |
 | `CHARGEUR.NEO` | chargeur résident piloté par la sonde SWD |
 | `BGDUN.BIN`, `BGPAL.BIN` | images du décor du donjon et du palais, pour le rendu de salle |
@@ -69,6 +69,40 @@ python3 tools/carte.py --carte-attribuee ecran capture.png # copie de la mémoir
 - `carte.py` est testé face à un OpenOCD simulé en mémoire : déroulement complet, refus des commandes interdites, zone protégée, mauvaise signature.
 - **Pas encore essayé sur la carte.**
 
+## Sonde sur Raspberry Pi (US-064), méthode utilisée
+
+La sonde est un Raspberry Pi (`ssh bmarty@192.168.1.116`) où OpenOCD tourne en permanence ; elle n'est pas branchée sur le PC, donc `tools/carte.py` ne peut pas l'atteindre. `tools/carte_pi.py` s'exécute **sur le Pi** et réutilise les outils du projet Civ 5 (`~/depot-civ` : `depot_cle.py`, `patient.py`).
+```bash
+python3 tools/build_carte.py && python3 tools/banc.py     # puis réunir les fichiers
+scp tools/carte_pi.py bmarty@192.168.1.116:depot-pop/     # fichiers à déposer : depot-pop/fichiers/
+# sur le Pi, dans ~/depot-pop :
+python3 ~/depot-civ/patient.py carte_pi.py deposer
+python3 ~/depot-civ/patient.py carte_pi.py taper 'CD \POP' BANC
+python3 ~/depot-civ/patient.py carte_pi.py lire BANC.TXT BANC.TXT
+python3 ~/depot-civ/patient.py carte_pi.py ecran ecran.bin
+```
+- La flash est comparée à Trinity 0.16.119 avant toute écriture ; les adresses du clavier et de l'écran sont celles de cette version.
+- `patient.py` recommence les accès SWD ratés (5 reprises lors du premier dépôt complet).
+- Après un dépôt interrompu : redémarrer la carte (`rp3s.py redemarrer`), puis relancer.
+- Les fichiers remplacés sont sauvegardés dans `~/depot-pop/anciens/`.
+
+## Premier essai sur la carte (2026-12-17)
+
+Firmware Trinity 0.16.119. `POP` démarre et affiche la salle de départ du niveau 1 ([copie de l'écran](carte-pop-20261217.png), relue par la sonde). Comparée à l'œil seulement. **Non essayés** : les touches, la manette, la vitesse, le changement de salle.
+
+Mesures du banc (une seule exécution, aucune erreur) :
+
+| Lecture | Temps par lecture |
+|---|---|
+| `3,2` : 32 Ko vers la mémoire graphique | 122,0 ms |
+| `3,2` : 4 Ko en RAM | 75,0 ms |
+| `3,2` : 1 Ko en RAM | 72,5 ms |
+| `3,6` + `3,8` : 1 Ko, fichier ouvert | 12,3 ms |
+| `3,6` + `3,27` : 4 Ko vers la mémoire graphique | 15,0 ms |
+| `3,6` + `3,27` : 1 Ko en RAM | 12,0 ms |
+
+`3,2` coûte environ 70 ms quelle que soit la taille ; un fichier gardé ouvert évite ce coût.
+
 ## Banc de lecture de la clé (US-061)
 
 À lancer une fois pour mesurer les temps réels, que l'émulateur ne reproduit pas.
@@ -80,4 +114,4 @@ python3 tools/carte.py --carte-attribuee ecran capture.png # copie de la mémoir
 
 Avec la sonde : `deposer`, puis `lancer BANC`, qui relit le rapport dans le journal ; l'enregistrer et le donner à `tools/banc.py`.
 
-La suite du plan mémoire (chargement par `3,27`, images chargées en cours de jeu) attend ces chiffres.
+Les chiffres sont connus (ci-dessus) : le chargement par `3,27` (étape 6 du plan mémoire) est justifié.

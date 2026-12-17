@@ -38,6 +38,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-061 | En tant que développeur, je veux mesurer les lectures de la clé sur la carte. | P1 | 2 | Terminé (sprint 7, v0.30.0) dans l'émulateur |
 | US-062 | En tant que joueur, je veux le niveau 5 et son voleur de potion. | P1 | 5 | Terminé (sprint 7, v0.31.0) dans l'émulateur |
 | US-063 | En tant qu'équipe, je veux déposer et lancer le banc de lecture par la sonde. | P1 | 2 | Terminé (sprint 7, v0.32.0) dans l'émulateur |
+| US-064 | En tant qu'équipe, je veux essayer le jeu et mesurer la clé sur la carte réelle. | P1 | 3 | Terminé (sprint 7, v0.33.0) dans l'émulateur |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |
