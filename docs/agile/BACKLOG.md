@@ -24,7 +24,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-047 | En tant que joueur, je veux affronter les gardes à l'épée. | P1 | 8 | Terminé (sprint 6, v0.17.0) dans l'émulateur ; musiques et sons à faire |
 | US-049 | En tant que joueur, je veux gravir l'escalier de sortie et passer au niveau suivant. | P1 | 3 | Terminé (sprint 6, v0.19.0) dans l'émulateur pour les niveaux 1 et 2 ; messages, musique et écrans de la princesse à faire |
 | US-051 | En tant que développeur, je veux charger les images de l'adversaire selon le niveau. | P1 | 3 | Terminé (sprint 6, v0.20.0) dans l'émulateur |
-| US-052 | En tant que joueur, je veux jouer le niveau 3 (lames, point de reprise), sans le squelette. | P1 | 5 | À faire |
+| US-052 | En tant que joueur, je veux jouer le niveau 3 (lames, point de reprise), sans le squelette. | P1 | 5 | Terminé (sprint 6, v0.21.0) dans l'émulateur |
 | US-053 | En tant que joueur, je veux affronter le squelette du niveau 3. | P1 | 5 | À faire |
 | US-048 | Défaut : la pointe des flammes des torches laisse jusqu'à 3 pixels d'une trame à l'autre. | P3 | 1 | À faire |
 | US-043 | En tant que joueur, je veux voir ma jauge de vie. | P1 | 2 | Terminé (sprint 6, v0.15.0) dans l'émulateur ; monochrome (couleurs : US-009) |

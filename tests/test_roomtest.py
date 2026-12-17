@@ -778,11 +778,11 @@ def test_closed_exit_keeps_the_level(tmp_path_factory):
 
 @needs_neo
 def test_last_level_starts_again(tmp_path_factory):
-    """Le niveau 3 demande des images non chargées : la sortie du niveau 2 le recommence."""
-    room, block = next((r.number, i) for r in level.load(2).rooms for i, t in enumerate(r.tiles)
-                       if level.PIECES[t.piece] == "exit" and r.number != level.load(2).kid_room)
-    res = stairs(tmp_path_factory, "last", 2, room, block, (2, room))
-    assert res["var"]("level") == res["var"]("NextLevel") == 2
+    """Le niveau 4 (palais) n'est pas porté : la sortie du niveau 3 le recommence."""
+    room, block = next((r.number, i) for r in level.load(3).rooms for i, t in enumerate(r.tiles)
+                       if level.PIECES[t.piece] == "exit" and r.number != level.load(3).kid_room)
+    res = stairs(tmp_path_factory, "last", 3, room, block, (3, room))
+    assert res["var"]("level") == res["var"]("NextLevel") == 3
     posns = [f[0] for f in res["frames"]]
     climbed = next(i for i, p in enumerate(posns) if p in STAIR_POSNS)
     gone = next(i for i in range(climbed, len(posns)) if posns[i] == 0)     # sorti
@@ -872,14 +872,14 @@ def test_other_set_is_loaded_from_the_key(tmp_path_factory):
 
 @needs_neo
 def test_level_3_loads_the_skeleton_set(tmp_path_factory):
-    """Sortie du niveau 2, niveau 3 autorisé par l'essai : les images changent."""
+    """Sortie du niveau 2 : niveau 3, les images changent."""
     room, block = next((r.number, i) for r in level.load(2).rooms for i, t in enumerate(r.tiles)
                        if level.PIECES[t.piece] == "exit" and r.number != level.load(2).kid_room)
     if NEO is None:
         pytest.skip("émulateur absent")
     res = roomtest_run.run(2, room, tmp_path_factory.mktemp("level3"), NEO, kid=True,
                            frames=len(CLIMB) + 1, inputs=CLIMB, start=(room, block, "r"),
-                           exit_open=True, last_level=3, view=(3, level.load(3).kid_room))
+                           exit_open=True, view=(3, level.load(3).kid_room))
     assert all(line.split()[5:] == ["00", "00"]
                for line in res["journal"].splitlines() if line.startswith("F "))
     mem = (res["out"] / "memory.dump").read_bytes()
@@ -887,3 +887,64 @@ def test_level_3_loads_the_skeleton_set(tmp_path_factory):
     assert mem[int(re.search(r"^POP_level = \$(\w+)", inc, re.M)[1], 16)] == 3
     assert_chset_in_memory(res["out"], 1)
     assert differences_outside_flames(res) == []
+
+
+# ---------------------------------------------------------------------------
+# US-052 : niveau 3, lames et point de reprise
+# ---------------------------------------------------------------------------
+HALVED, IMPALED = 178, 177                   # postures « halve » et « impale »
+SLICER_ROOM = 5
+GAP = {**{(7, block): "floor" for block in range(5)}, (2, 9): "floor"}   # gouffre et grille
+
+
+def level_3(tmp_path_factory, name, room, held, view=None, **options):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(3, room, tmp_path_factory.mktemp(name), NEO, kid=True,
+                           frames=len(held) + 1, inputs=held, view=view, **options)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
+    res["frames"] = [[int(v, 16) for v in f] for f in frame_lines(res["journal"])]
+    assert len(res["frames"]) == len(held), res["journal"]
+    assert all(f[4:] == [0, 0] for f in res["frames"]), res["journal"]
+    return res
+
+
+@needs_neo
+def test_slicer_cuts_the_prince(tmp_path_factory):
+    res = level_3(tmp_path_factory, "slicer", SLICER_ROOM, [0] * SETTLE + [LEFT] * 50,
+                  start=(SLICER_ROOM, 7, "l"))
+    assert res["frames"][-1][0] == HALVED
+    assert res["var"]("KidStrength") == 0
+    # hors l'invite « Press button to continue », écrite en bas après la mort
+    assert [(x, y) for x, y in differences_outside_flames(res)
+            if not (182 <= y < 190 and 68 <= x < 212)] == []
+
+
+@needs_neo
+def test_passing_the_first_gate_sets_the_checkpoint(tmp_path_factory):
+    res = level_3(tmp_path_factory, "pass", 7, [0] * SETTLE + [LEFT] * 80, view=(3, 2),
+                  start=(7, 7, "r"), pieces=GAP)          # « r » : startkid retourne le prince
+    assert res["var"]("milestone") == 1
+
+
+@needs_neo
+def test_death_after_the_checkpoint_restarts_there(tmp_path_factory):
+    held = [0] * SETTLE + [LEFT] * 90 + [BUTTON] * 3 + [0] * 9
+    res = level_3(tmp_path_factory, "again", 7, held, view=(3, 2), start=(7, 7, "r"),
+                  pieces={**GAP, (2, 5): "spikes"})
+    dead = next(i for i, f in enumerate(res["frames"]) if f[0] == IMPALED)
+    assert res["frames"][-1][0] != IMPALED and res["frames"][dead][3] == 2
+    assert res["var"]("KidScrn") == 2 and res["var"]("KidStrength") == 3
+    assert res["var"]("milestone") == 1
+
+
+@needs_neo
+def test_checkpoint_removes_the_loose_floor(tmp_path_factory):
+    """STARTKID d'origine : reprise en salle 2, la dalle branlante de la salle 7 est retirée."""
+    res = level_3(tmp_path_factory, "mile", 2, [0] * 30, milestone=True)
+    assert res["var"]("KidScrn") == 2
+    mem = (res["out"] / "memory.dump").read_bytes()
+    piece = mem[0xB700 + level.OFF_BLUETYPE + 6 * 30 + 4] & level.IDMASK
+    assert level.PIECES[piece] == "space"

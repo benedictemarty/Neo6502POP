@@ -66,6 +66,10 @@ boot:
         jsr cr
 
 .if KID
+        lda #KIDSTR           ; initmaxstr : 3 points de vie (autre valeur : tests)
+        sta POP_origstrength
+        lda #KIDMILE          ; initgame : point de reprise non atteint (1 : essais)
+        sta POP_milestone
         jsr level_start
         lda #'S'
         jsr wchar
@@ -600,8 +604,6 @@ level_start:
         lda #$ff              ; initgame : pas de limite de temps
         sta POP_MinLeft
         sta POP_SecLeft
-        lda savedstr          ; force gagnée dans les niveaux précédents
-        sta POP_origstrength
         jsr POP_startkid
 .if KIDHURT > 0
         lda POP_KidStrength   ; essais : points de vie déjà perdus
@@ -724,8 +726,8 @@ restart:
         jmp frame_done
 
 ; fin de niveau (MainLoop d'origine) : la séquence d'escalier incrémente NextLevel. Au-delà
-; de LASTLEVEL (images non chargées), le niveau courant recommence. initmaxstr : 3 points de
-; vie au départ (autre valeur : tests), puis le maximum atteint.
+; de LASTLEVEL (images non chargées), le niveau courant recommence. LoadNextLevel : la force
+; maximale est gardée et le point de reprise oublié.
 check_level:
         lda POP_NextLevel
         cmp POP_level
@@ -734,7 +736,8 @@ check_level:
         bcs cl_load
         sta curlevel
         lda POP_MaxKidStr
-        sta savedstr
+        sta POP_origstrength
+        stz POP_milestone
 cl_load:
         jmp restart           ; rétablit la pile
 cl_done:
@@ -816,7 +819,6 @@ dp_done:
 
 .endif
 curlevel  .byte LEVELNO             ; aussi en mode une trame (level_start)
-savedstr  .byte KIDSTR
 .if PLAY || FRAMES > 1
 level_name  .ptext LEVELFILE                  ; chaînes préfixées par leur longueur
 prompt      .ptext "Press button to continue"

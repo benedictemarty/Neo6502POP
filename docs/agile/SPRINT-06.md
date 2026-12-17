@@ -108,3 +108,9 @@
 - Bloc haut plein à l'octet près (découvert par la suite : 3 essais ne s'assemblaient plus) ; déplacé en `$F990`.
 - La fenêtre de l'émulateur prenait le focus pendant les tests : pilote vidéo factice dans `conftest.py`.
 - Non vérifié : la carte réelle, dont la durée de chargement des fichiers (jusqu'à 32 Ko).
+
+## Revue (US-052 : niveau 3 sans squelette, v0.21.0, 2026-12-17)
+- Critères : la lame tue ; le point de reprise est posé, respecté à la mort et retire la dalle ; la sortie fonctionne ; aucune erreur de la HAL.
+- Lames : écran conforme à la référence et au redessin complet (hors pointe des flammes).
+- Les essais du point de reprise remplacent des cases (sol sur le gouffre, grille retirée) : le saut avec rattrapage qu'exige le vrai trajet n'a pas pu être scripté.
+- Non vérifié : le niveau 3 à pied, la lisibilité des mâchoires des lames en jeu, la carte réelle.
