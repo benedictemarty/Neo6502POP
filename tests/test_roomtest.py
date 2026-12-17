@@ -1248,3 +1248,69 @@ def test_missing_bank_file_is_reported(tmp_path_factory, monkeypatch):
                            frames=3, start=(GUARD_ROOM, 12, "r"))
     errors = [line.split()[5] for line in res["journal"].splitlines() if line.startswith("F ")]
     assert errors and all(e != "00" for e in errors)
+
+
+# ---------------------------------------------------------------------------
+# US-070 : niveau 6, le gros garde, l'ombre et la chute
+# ---------------------------------------------------------------------------
+FAT_ROOM, PLUNGE_ROOM = 6, 1
+
+
+def level_6(tmp_path_factory, name, room, block, held, **options):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(6, room, tmp_path_factory.mktemp(name), NEO, kid=True,
+                           frames=len(held) + 1, inputs=held, start=(room, block, "l"), **options)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
+    res["frames"] = [[int(v, 16) for v in f] for f in frame_lines(res["journal"])]
+    assert all(f[4:] == [0, 0] for f in res["frames"]), res["journal"]
+    return res
+
+
+@needs_neo
+def test_stairs_of_level_5_lead_to_level_6(tmp_path_factory):
+    # la salle 18 a la sortie du niveau 5 (la salle 7 est celle du départ)
+    res = stairs(tmp_path_factory, "level6", 5, 18, 13, (6, level.load(6).kid_room))
+    assert res["var"]("level") == 6 and res["var"]("KidScrn") == level.load(6).kid_room
+    assert_chset_in_memory(res["out"], 3)                   # palais et gros garde
+    assert differences_outside_flames(res) == []
+
+
+@needs_neo
+@pytest.mark.parametrize("frames", [12, 30])
+def test_fat_guard_screen_matches(tmp_path_factory, frames):
+    res = level_6(tmp_path_factory, f"fat{frames}", FAT_ROOM, 16, [0] * frames, sword=True)
+    assert res["var"]("ShadFace") != 86
+    assert outside_meter(res) == []
+    assert_chset_in_memory(res["out"], 3)
+
+
+@needs_neo
+def test_shadow_waits_in_the_plunge_room(tmp_path_factory):
+    res = level_6(tmp_path_factory, "shadow6", PLUNGE_ROOM, 18, [0] * 30)
+    assert res["var"]("ShadID") == SHADOW and res["var"]("ShadFace") != 86
+    assert outside_meter(res) == []
+
+
+@needs_neo
+@pytest.mark.parametrize("run, jump, shadow_x", [(6, False, 81), (10, True, 92)])
+def test_shadow_steps_forward_when_the_prince_jumps(tmp_path_factory, run, jump, shadow_x):
+    """ShadLevel6 : au saut en course, l'ombre appuie sur la dalle et avance. Le gouffre est
+    comblé ici pour que l'élan soit possible depuis la salle 1."""
+    held = [0] * SETTLE + [LEFT] * run + [LEFT | UP if jump else 0] * 14 + [0] * 40
+    res = level_6(tmp_path_factory, f"saut{run}", PLUNGE_ROOM, 19, held,
+                  pieces={(PLUNGE_ROOM, block): "floor" for block in (13, 14, 15, 16)})
+    from popdata import asmbin
+    address = asmbin.load("CTRL").symbols["ShadX"]
+    assert (res["out"] / "memory.dump").read_bytes()[address] == shadow_x
+
+
+@needs_neo
+def test_falling_from_room_1_of_level_6_ends_the_level(tmp_path_factory):
+    """Le niveau 7 n'est pas porté : le niveau 6 recommence (sans cela, chute sans fin)."""
+    res = level_6(tmp_path_factory, "plunge", PLUNGE_ROOM, 19, [0] * SETTLE + [LEFT] * 24 + [0] * 70)
+    falling = [f for f in res["frames"] if f[0] == 106]
+    assert falling and res["frames"][-1][0] == 15           # debout : le niveau a recommencé
+    assert res["var"]("level") == res["var"]("NextLevel") == 6

@@ -46,3 +46,8 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 - `POP.BNK` : table de 18 décalages, groupes de niveaux et de jeux d'images, ouvert au premier chargement et laissé ouvert.
 - Un seul chargeur à la place de trois. Marges : programme principal 384 octets, bloc haut 219.
 - Essais : 355 réussis dans l'émulateur. Pas essayé sur la carte ; temps de chargement non mesuré.
+
+## Revue (US-070, v0.39.0, 2026-12-17)
+- Niveau 6 jouable ; la vérification de chute de `NextFrame`, absente de la boucle du portage, est reportée.
+- Le niveau 7 n'est pas porté : la chute fait recommencer le niveau 6.
+- Essais : 362 réussis dans l'émulateur. Franchissement du vrai gouffre non couvert. Pas essayé sur la carte.

@@ -142,7 +142,7 @@ Chaque jeu est indépendant : `place_images` répartit ses images de combat dans
 - `ctrlplayer`, la séquence `climbstairs` et la dalle de sortie sont ceux d'origine. La séquence incrémente `NextLevel` ; `check_level` (`roomtest.asm`, bloc `$F990`) reprend le test de `MainLoop`.
 - Le niveau suivant passe par le même chemin que la mort : `level_start` relit le niveau depuis la clé. La force maximale atteinte est conservée, et l'épée est donnée à partir du niveau 2.
 - `entrance` (TOPCTRL) referme la porte d'arrivée. Un essai qui déplace le départ ne l'appelle pas : il refermerait la sortie de la salle choisie.
-- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 4. Au-delà, le niveau courant recommence.
+- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 6. Au-delà, le niveau courant recommence.
 - Les images de la montée (postures 217 à 228) sont dans `CHTAB1`, déjà chargée.
 - Non repris : `yellowcheck` (protection contre la copie), écrans de la princesse, messages et musiques.
 
@@ -241,3 +241,12 @@ Un seul fichier remplace `LEVELn.BIN`, `OVLn.BIN` et `CHSn.BIN`.
 - Temps sur la carte : non mesuré pour ce format. Les mesures d'US-066 (ouverture environ 70 ms, lecture de 1 Ko 12,3 ms, fichier ouvert) laissent prévoir un gain, à vérifier.
 
 Ajouter un niveau : le mettre dans `PLAYABLE_LEVELS` et `LEVEL_SET` (`tools/roomtest_build.py`).
+
+## Niveau 6 (US-070)
+
+- Palais et gros garde : jeu d'images 3 (`IMG.CHTAB4.FAT`), groupe 18 de `POP.BNK`. Marges : 2 octets en mémoire graphique, 2 370 sous la HAL.
+- L'ombre de la salle 1 est celle d'origine : `ADDGUARD` la place, `ShadLevel6` (`AUTO`) la fait avancer sur la dalle quand le prince est en posture 43 (saut avec élan) à une abscisse inférieure à `$80`.
+- Tomber de la salle 1 mène au niveau suivant. Ce test fait partie de `NextFrame` (`TOPCTRL.S`), que la boucle du portage remplace : il est reporté dans `roomtest.asm`, après `cutguard`. Le test du niveau 12, au même endroit, reste à reporter.
+- Le niveau 7 n'étant pas porté, la chute fait recommencer le niveau 6.
+- Non traités : la musique de danger de la salle 1 et la scène de la princesse entre certains niveaux.
+- Non vérifié par un essai : le franchissement complet du vrai gouffre (l'essai de l'ombre le comble).
