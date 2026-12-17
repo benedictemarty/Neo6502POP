@@ -60,8 +60,9 @@ Source unique : `tools/popdata/memmap.py`. Le tableau est produit par `python3 t
 | `$3A00`-`$44FE` | 2815 | module d'origine `CTRL` |
 | `$4500`-`$4BF1` | 1778 | module d'origine `COLL` |
 | `$4C00`-`$5215` | 1558 | module d'origine `GAMEBG` |
-| `$5220`-`$53FF` | 480 | commandes enregistrées (essais seulement) |
+| `$5216`-`$53FF` | 490 | couche matérielle : image retournée, contours |
 | `$5400`-`$5DC0` | 2497 | module d'origine `AUTO` |
+| `$5DC1`-`$5DFF` | 63 | couche matérielle : table des fonds sauvegardés |
 | `$6000`-`$63FF` | 1024 | boucle de jeu (`src/room/roomtest.asm`) |
 | `$6400`-`$8FFF` | 11264 | couche matérielle, index, puis images de combat |
 | `$9000`-`$A7FF` | 6144 | table `CHTAB3`, puis images de combat |
@@ -74,10 +75,12 @@ Source unique : `tools/popdata/memmap.py`. Le tableau est produit par `python3 t
 | `$D000`-`$D8FE` | 2303 | module d'origine `CTRLSUBS` |
 | `$D900`-`$DE25` | 1318 | module d'origine `SPECIALK` |
 | `$E000`-`$E965` | 2406 | module d'origine `SUBS` |
+| `$E966`-`$E9FF` | 154 | commandes enregistrées (essais seulement) |
 | `$EA00`-`$EA0F` | 16 | `rts` à la place du module son |
 | `$EA10`-`$EDFF` | 1008 | combat, code du niveau, puis images |
 | `$EE00`-`$F863` | 2660 | module d'origine `MOVER` |
-| `$F880`-`$F8AF` | 48 | `rts` à la place du module MASTER |
+| `$F880`-`$F8A9` | 42 | `rts` à la place du module MASTER |
+| `$F8AA`-`$F8F9` | 80 | couche matérielle : ligne relue |
 | `$F900`-`$F98F` | 144 | MISC réduit (`src/game/misc.asm`) |
 | `$F990`-`$FBFF` | 624 | début de niveau et redémarrage |
 <!-- carte : fin -->

@@ -2,7 +2,9 @@
 import pytest
 
 import memoire
-from popdata import memmap
+import roomtest_run
+import run_neo
+from popdata import audit, memmap
 
 
 def test_zones_do_not_overlap():
@@ -26,3 +28,24 @@ def test_zones_leave_the_original_modules_alone():
 
 def test_documented_map_is_up_to_date():
     assert memoire.doc_table() in memoire.DOC.read_text(encoding="utf-8")
+
+
+def test_holes_and_untouched_ranges():
+    assert audit.holes([(audit.FIRST, 0x100), (0x400, audit.LAST - 0x400)]) == [(0x300, 0x400)]
+    seen = bytearray(0x10000)
+    seen[0x1000:0x1100] = bytes([1]) * 0x100
+    seen[0x1040] = 3                      # écrit
+    seen[0x1080] = 5                      # chargé par un autre essai
+    assert audit.untouched(seen, 32) == [(0x1000, 0x1040), (0x1041, 0x1080), (0x1081, 0x1100)]
+
+
+def test_game_does_not_depend_on_zeroed_memory(tmp_path, monkeypatch):
+    """Tout ce qui n'est pas chargé est rempli d'un motif : l'écran reste exact."""
+    neo = run_neo.neo_binary(None)
+    if neo is None:
+        pytest.skip("émulateur absent")
+    monkeypatch.setenv("POP_AUDIT", str(tmp_path / "seen.bin"))
+    res = roomtest_run.run(1, 1, tmp_path / "out", neo, kid=True, frames=2, inputs=[0],
+                           start=(1, 12, "r"))
+    assert [(x, y) for y, (a, b) in enumerate(zip(res["screen"], res["expected"]["screen"]))
+            for x, (u, v) in enumerate(zip(a, b)) if u != v and y % 63 not in (6, 7, 8)] == []

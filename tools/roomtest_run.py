@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import roomtest_build
-from popdata import memmap  # noqa: E402
+from popdata import audit, memmap  # noqa: E402
 import run_neo  # noqa: E402
 
 IMLISTS = 0xAC00
@@ -88,6 +88,8 @@ def package(out, level_no, scrn, name, emulator=True, **options):
     loaded = [a.split(":", 1) for a in args]
     memmap.check([(Path(p).name, int(a, 16), Path(p).stat().st_size) for a, p in loaded
                   if int(a, 16) != 0xFFFF])
+    if os.environ.get("POP_AUDIT") and emulator:
+        args += audit.fill_args(out, [(int(a, 16), Path(p).stat().st_size) for a, p in loaded])
     subprocess.run([sys.executable, str(HERE / "mkneo.py"), str(neo_file), *args,
                     "--exec", "6000"], check=True)
     return neo_file
@@ -137,6 +139,8 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), 
     if not dump.exists():
         raise SystemExit("pas de memory.dump : le programme ne s'est pas terminé")
     mem = dump.read_bytes()
+    if os.environ.get("POP_AUDIT"):
+        audit.record(out, mem)
     if not finished and not program_ended(mem, kid):
         raise SystemExit(f"émulateur arrêté après {timeout} s")
     end = mem[0x1FFE] | mem[0x1FFF] << 8

@@ -540,8 +540,8 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
     held = (list(inputs) + [0] * frames)[:max(frames - 1, 1)]
     (out / "inputs.inc").write_text(f"inputs = ${INPUTS_ADDR:04x}\n")
     (out / "inputs.bin").write_bytes(bytes(held))
-    if kid and len(held) > mods["AUTO"].start - INPUTS_ADDR:
-        raise ValueError("commandes : trop longues pour le trou avant AUTO")
+    if len(held) > memmap.zone("commandes").end - INPUTS_ADDR:
+        raise ValueError("commandes : trop longues pour leur zone")
 
     mdir = out / "modules"
     mdir.mkdir(exist_ok=True)

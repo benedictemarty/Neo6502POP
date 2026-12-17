@@ -39,6 +39,9 @@ def index_entry(p, slot, ram=None):
     if p is None or p.image.height == 0:
         return 0, 0, 0, 0
     im = p.image
+    size = memmap.zone("tampon_image").end - memmap.IMGBUF
+    if im.stride * im.height > size:
+        raise ValueError(f"image {im.key} : plus grande que le tampon de {size} octets")
     if im.stride != (im.width_px + 7) // 8 or im.width_px % 7:
         raise ValueError(f"image {im.key} : largeur non reconstructible")
     page = getattr(p, "page", None)       # image placée individuellement
@@ -77,7 +80,8 @@ def build(out, symbols, where, slots, gfx_name, ram=None, limit=HAL_LIMIT):
     out.mkdir(parents=True, exist_ok=True)
     cfg = ["; Généré par tools/hal_build.py — ne pas modifier.",
            f"HAL = ${HAL_ADDR:04x}", f"PEELBUF = ${memmap.PEELBUF:04x}",
-           f"PEELEND = ${memmap.PEEL_IMG:04x}", f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}"]
+           f"PEELEND = ${memmap.PEEL_IMG:04x}", f"mbuf = ${memmap.IMGBUF:04x}",
+           f"linebuf = ${memmap.ROWBUF:04x}", f"PEELTAB = ${memmap.PEELTAB:04x}", f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}"]
     cfg += [f"POP_{s} = ${symbols[s]:04x}" for s in HAL_SYMBOLS]
     (out / "halcfg.inc").write_text("\n".join(cfg) + "\n")
     data = ["; Généré par tools/hal_build.py — ne pas modifier.", "gfx_name",

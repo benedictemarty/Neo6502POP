@@ -49,6 +49,12 @@ boot:
         stx savesp
         sei
         cld                   ; pile conservée : retour à NeoDOS ou au chargeur
+        ldx #0                ; le code d'origine suppose à zéro la page zéro et ses
+-       stz $00,x             ; variables de $200-$3FF, qu'aucun bloc ne charge
+        stz $0200,x
+        stz $0300,x
+        inx
+        bne -
         lda #<JOURNAL
         sta logLen
         lda #>JOURNAL

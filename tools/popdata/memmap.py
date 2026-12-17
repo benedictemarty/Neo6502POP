@@ -16,7 +16,10 @@ IMLISTS = 0xAC00           # listes d'images d'origine (GRAFIX)
 LEVEL = 0xB700
 PEELBUF = 0xC100           # $C000-$C0FF : commutateurs Apple écrits par le code d'origine
 PEEL_IMG = 0xC500
-INPUTS = 0x5220            # commandes des essais : trou entre GAMEBG et AUTO
+IMGBUF = 0x5216            # HAL : image retournée ou contours (trou entre GAMEBG et AUTO)
+PEELTAB = 0x5DC1           # HAL : rectangles des fonds sauvegardés (trou après AUTO)
+INPUTS = 0xE966            # commandes des essais : trou entre SUBS et le module son
+ROWBUF = 0xF8AA            # HAL : une ligne relue (trou après les rts de MASTER)
 LINEBUF = 0xDB40           # relecture de l'écran, après la dernière trame d'un essai
 TEXTLINE = 0xDFD8          # GAMEEQ : fin de la zone libre après SPECIALK
 SOUND_STUB = 0xEA00
@@ -40,10 +43,13 @@ ZONES = (
     Zone("images", PEEL_IMG, 0xD000, "jeu", "images de combat"),
     Zone("son", SOUND_STUB, COMBAT, "jeu", "`rts` à la place du module son"),
     Zone("combat", COMBAT, MOVER, "jeu", "combat, code du niveau, puis images"),
-    Zone("maitre", MASTER_STUB, 0xF8B0, "jeu", "`rts` à la place du module MASTER"),
+    Zone("maitre", MASTER_STUB, ROWBUF, "jeu", "`rts` à la place du module MASTER"),
     Zone("misc", MISC, HIGH, "jeu", "MISC réduit (`src/game/misc.asm`)"),
     Zone("haut", HIGH, KERNEL, "jeu", "début de niveau et redémarrage"),
-    Zone("commandes", INPUTS, 0x5400, "essai", "commandes enregistrées"),
+    Zone("commandes", INPUTS, SOUND_STUB, "essai", "commandes enregistrées"),
+    Zone("tampon_image", IMGBUF, 0x5400, "jeu", "couche matérielle : image retournée, contours"),
+    Zone("tampon_fonds", PEELTAB, 0x5E00, "jeu", "couche matérielle : table des fonds sauvegardés"),
+    Zone("tampon_ligne", ROWBUF, ROWBUF + 80, "jeu", "couche matérielle : ligne relue"),
 )
 
 

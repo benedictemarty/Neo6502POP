@@ -1164,6 +1164,7 @@ blit_img:
         jmp blit_common
 
 ; blit_ones : A = valeur ; rectangle plein de rwreal (16 bits) x rows, source 1 octet/pixel
+; (le format « bits » du blitter arrondit la largeur à 8 : il ne convient pas)
 blit_ones:
         sta srcrect+8
         lda #<ones
@@ -1310,18 +1311,17 @@ srcrect  .byte 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0
 tgtrect  .byte 0, 0, $80, 0, <320, >320, 0, 0, 0, 0, 0, 0
 peel_n     .byte 0
 peel_free  .word 0
-peel_w     .fill PEELMAX, 0
-peel_h     .fill PEELMAX, 0
-peel_lo    .fill PEELMAX, 0
-peel_hi    .fill PEELMAX, 0
-peel_s     .fill PEELMAX, 0
+peel_w     = PEELTAB              ; PEELTAB, linebuf, mbuf : hors de la HAL (halcfg.inc)
+peel_h     = PEELTAB + PEELMAX
+peel_lo    = PEELTAB + PEELMAX*2
+peel_hi    = PEELTAB + PEELMAX*3
+peel_s     = PEELTAB + PEELMAX*4
 peel_xl    .fill PEELMAX, 0
 peel_xh    .fill PEELMAX, 0
 peel_y     .fill PEELMAX, 0
 peel_stride .byte 0
 su_rows     .byte 0
 su_acc      .byte 0
-linebuf     .fill 80, 0           ; une ligne relue pour la sauvegarde du fond
 
 ones     .fill 280, $01           ; 1 octet par pixel, non nul (rectangles STA, effacement)
 
@@ -1329,7 +1329,6 @@ revbits                           ; inversion des 8 bits d'un octet
         .for i := 0, i < 256, i += 1
         .byte ((i & 1) << 7) | ((i & 2) << 5) | ((i & 4) << 3) | ((i & 8) << 1) | ((i & 16) >> 1) | ((i & 32) >> 3) | ((i & 64) >> 5) | ((i & 128) >> 7)
         .endfor
-mbuf     .fill 512, 0             ; image retournée (8 octets x 64 lignes au plus)
 
         .include "haldata.inc"        ; nom du fichier d'images, index des images (générés)
 hal_end
