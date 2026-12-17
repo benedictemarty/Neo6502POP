@@ -376,117 +376,120 @@ acc      .byte 0
 addr     .fill 3, 0
 
 .if KID
-; code propre au niveau (fichier OVLn.BIN) : réveil du squelette, miroir. Relu à chaque début
-; de niveau, comme LEVELn.BIN.
-load_ovl:
-        ldx curlevel
-        lda level_ovl-1,x
-        ora #'0'
-        sta ovl_name+4
-        lda #<ovl_name
-        sta P
-        lda #>ovl_name
-        sta P+1
-        lda #<OVL_ADDR
-        sta P+2
-        lda #>OVL_ADDR
-        sta P+3
-        lda #2                ; 3,2
-        ldx #3
-        jsr api
-        lda API_ERROR
-        beq lo_done
-        inc HAL_ERRORS
-lo_done:
-        rts
-ovl_name  .ptext "OVL0.BIN"
+; Banques sur la clé (US-069) : POP.BNK, ouvert au premier chargement et laissé ouvert.
+; En tête, une table de décalages sur 4 octets ; un groupe est une suite d'enregistrements
+; « adresse, longueur, données » (les 4 octets de tête sont les paramètres de la lecture par
+; 3,8 ; adresse $FFFF : mémoire graphique), close par une adresse nulle. Groupes 1 à 14 : les
+; niveaux (données et code propre au niveau) ; à partir de BNK_SETS : les images d'adversaire
+; (LOADLEVELX d'origine, « rdch4 » : mémoire graphique, zones de RAM et index de la HAL).
+BANK_CHANNEL = 2              ; le canal 1 sert aux essais
 
-; ------------------------------------------------------------------
-; load_chset : recharge depuis la clé les images de l'adversaire si le niveau en change
-; (LOADLEVELX d'origine, « rdch4 ») : mémoire graphique, zones de RAM et index de la HAL.
-; Un seul fichier par jeu (CHSn.BIN), ouvert une fois et lu à la suite par 3,8 : sur la
-; carte, chaque ouverture coûte environ 70 ms. Avant chaque partie, 4 octets qui sont les
-; paramètres de sa lecture : adresse ($FFFF : mémoire graphique) et longueur (0 : vide).
-load_chset:
+; load_level : niveau neuf (portes, dalles, sol) et son code, puis les images de l'adversaire
+; si le niveau en change
+load_level:
+        lda curlevel
+        jsr bank_load
         ldx curlevel
         lda level_sets-1,x
         cmp loadedset
-        beq lc_done
+        beq bk_done
         sta loadedset
-        ora #'0'
-        sta set_name+4        ; « CHSn.BIN » (après l'octet de longueur)
-        jsr lc_channel
-        lda #<set_name
+        clc
+        adc #BNK_SETS         ; et tombe dans bank_load
+
+; bank_load : charge le groupe A
+bank_load:
+        asl a
+        asl a
+        sta bnk_head          ; place de son décalage dans la table
+        stz bnk_head+1
+        stz bnk_head+2
+        stz bnk_head+3
+        lda bnk_open
+        bne +
+        lda #5                ; 3,5 : le canal peut venir d'un programme précédent
+        jsr bank_api
+        lda #<bnk_name
         sta P+1
-        lda #>set_name
+        lda #>bnk_name
         sta P+2
         stz P+3               ; lecture
         lda #4                ; 3,4
-        ldx #3
-        jsr api
+        jsr bank_api
         lda API_ERROR
-        bne lc_nofile
-        ldy #7
-lc_part:
-        lda #<lc_head
+        bne bk_error
+        inc bnk_open
++       jsr bank_seek
+        jsr bank_head         ; le décalage du groupe
+        bne bk_error
+        jsr bank_seek
+bk_part:
+        jsr bank_head
+        bne bk_error
+        jsr bank_params
+        lda P+1
+        ora P+2
+        beq bk_done           ; adresse nulle : fin du groupe
+        lda P+3
+        ora P+4
+        beq bk_part
+        jsr bank_read
+        beq bk_part
+bk_error:
+        inc HAL_ERRORS
+        lda #$ff              ; images à retenter au prochain début de niveau
+        sta loadedset
+bk_done:
+        rts
+
+; bank_head : lit 4 octets dans bnk_head ; bank_read : 3,8, destination et longueur posées.
+; Z = 1 si tout a été lu.
+bank_head:
+        lda #<bnk_head
         sta P+1
-        lda #>lc_head
+        lda #>bnk_head
         sta P+2
         lda #4
         sta P+3
         stz P+4
-        jsr lc_read           ; l'en-tête
+bank_read:
+        lda P+3
+        sta bnk_len
+        lda P+4
+        sta bnk_len+1
+        lda #8
+        jsr bank_api
+        lda API_ERROR
+        bne +
+        lda P+3               ; longueur lue
+        eor bnk_len
+        bne +
+        lda P+4
+        eor bnk_len+1
++       rts
+
+bank_seek:
+        jsr bank_params
+        lda #6                ; 3,6
+bank_api:
+        ldx #BANK_CHANNEL
+        stx P
         ldx #3
--       lda lc_head,x
+        jmp api
+
+bank_params:                  ; P+1..P+4 = bnk_head
+        ldx #3
+-       lda bnk_head,x
         sta P+1,x
         dex
         bpl -
-        lda P+3
-        ora P+4
-        beq +
-        jsr lc_read           ; la partie
-+       dey
-        bne lc_part
-        lda API_ERROR         ; fichier tronqué : la dernière lecture est courte
-        bne lc_short
-        lda P+3
-        cmp lc_head+2
-        bne lc_short
-        lda P+4
-        cmp lc_head+3
-        beq +
-lc_short:
-        inc HAL_ERRORS
-+       jsr lc_channel
-        lda #5                ; 3,5
-        ldx #3
-        jmp api
-lc_nofile:
-        lda #$ff              ; à retenter au prochain début de niveau
-        sta loadedset
-        inc HAL_ERRORS
-lc_done:
         rts
 
-
-lc_channel:
-        lda #2                ; canal des images (le canal 1 sert aux essais)
-        sta P
-        rts
-
-lc_head   .fill 4, 0
+bnk_name  .ptext "POP.BNK"
+bnk_head  .fill 4, 0
+bnk_len   .fill 2, 0
+bnk_open  .byte 0
 loadedset .byte BOOTSET
-set_name  .ptext "CHS0.BIN"
-
-; lc_read : 3,8 (destination et longueur posées)
-lc_read:
-        jsr lc_channel
-        phy
-        lda #8
-        ldx #3
-        jsr api
-        ply
-        rts
 .endif
 ; ------------------------------------------------------------------
 ; Code réservé aux essais. Dans le jeu d'essai (KID && !PLAY), il est chargé à part en
@@ -724,8 +727,7 @@ extra_start
 ; level_start : début du niveau (premier lancement et redémarrage après la mort)
 level_start:
         ; ---- prince : sous-ensemble de RESTART (TOPCTRL.S:256) sans matériel Apple
-        jsr load_chset
-        jsr load_ovl        ; images de l'adversaire de ce niveau
+        jsr load_level
         lda curlevel
         sta POP_level
         sta POP_NextLevel
@@ -810,12 +812,12 @@ level_start:
         jsr POP_drawall
         rts
 
-        .include "chsets.inc"         ; level_sets, level_bgset, level_ovl (générés)
+        .include "chsets.inc"         ; level_sets, level_bgset (générés)
 
 ; ------------------------------------------------------------------
 ; restart : remplace RESTART d'origine (ctrlplayer y saute quand le prince est mort et
-; qu'un bouton est enfoncé). Recharge le niveau depuis la clé, comme l'original depuis
-; la disquette, puis reprend la boucle.
+; qu'un bouton est enfoncé). level_start recharge le niveau depuis la clé, comme l'original
+; depuis la disquette, puis reprend la boucle.
 restart:
 .if PLAY || FRAMES > 1
         ldx savesp            ; on sort de ctrlplayer sans y revenir
@@ -824,20 +826,6 @@ restart:
         ldx #2
         jsr api
         stz HAL_PEELN         ; fonds sauvegardés périmés
-        lda curlevel
-        ora #'0'
-        sta level_name+6      ; « LEVELn.BIN »
-        lda #<level_name      ; 3,2 : niveau neuf (portes, dalles, sol)
-        sta P
-        lda #>level_name
-        sta P+1
-        lda #<LEVEL_ADDR
-        sta P+2
-        lda #>LEVEL_ADDR
-        sta P+3
-        lda #2
-        ldx #3
-        jsr api
         jsr level_start
         jmp frame_done
 
@@ -936,8 +924,7 @@ dp_done:
 .endif
 curlevel  .byte LEVELNO             ; aussi en mode une trame (level_start)
 .if PLAY || FRAMES > 1
-level_name  .ptext LEVELFILE                  ; chaînes préfixées par leur longueur
-prompt      .ptext "Press button to continue"
+prompt      .ptext "Press button to continue"   ; chaîne préfixée par sa longueur
 .endif
         .cerror * > KERNEL, "bloc haut trop grand"
         .here

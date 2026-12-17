@@ -41,3 +41,8 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 
 ## Revue (US-068, v0.37.0, 2026-12-17)
 - Sur la carte : 20 à 30 ms pour 432 octets, 90 à 100 ms pour 41 Ko ; RAM, mémoire graphique et fichier ouvert conservés.
+
+## Revue (US-069, v0.38.0, 2026-12-17)
+- `POP.BNK` : table de 18 décalages, groupes de niveaux et de jeux d'images, ouvert au premier chargement et laissé ouvert.
+- Un seul chargeur à la place de trois. Marges : programme principal 384 octets, bloc haut 219.
+- Essais : 355 réussis dans l'émulateur. Pas essayé sur la carte ; temps de chargement non mesuré.

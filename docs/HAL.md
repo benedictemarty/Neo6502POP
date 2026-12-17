@@ -106,7 +106,7 @@ Entre `$DE26` et `$DFD7`, et après le code du niveau jusqu'à `$EDFF`, des imag
 - Point de reprise : `milestone3` (`AUTO`) le pose quand le prince quitte la salle 7 par la gauche ; `STARTKID` (`SUBS`) le fait alors repartir en salle 2 et retire la dalle branlante de la salle 7.
 - Le banc de jeu remet `milestone` à zéro au lancement et au changement de niveau (`initgame` et `LoadNextLevel`), pas à la mort.
 - `origstrength` n'est écrit qu'au lancement et au changement de niveau : `milestone3` y range la force acquise.
-- Squelette (US-053) : `BONESRISE` est découpé dans le `MISC` traduit avec les routines de combat (zone `$EA10`), appelé par le rang 12 de la table de sauts et par la boucle après `animtrans`, comme `NextFrame`. Il lui faut `exitopen`, la salle 1 et le prince en colonne 2 ou 3. Ses images viennent du jeu `CHS1.BIN` ; il n'a pas de jauge.
+- Squelette (US-053) : `BONESRISE` est découpé dans le `MISC` traduit avec les routines de combat (zone `$EA10`), appelé par le rang 12 de la table de sauts et par la boucle après `animtrans`, comme `NextFrame`. Il lui faut `exitopen`, la salle 1 et le prince en colonne 2 ou 3. Ses images viennent du jeu d'images 1 ; il n'a pas de jauge.
 
 ## Images selon le niveau (US-051, US-054)
 Le décor (`bgset1`) et l'adversaire (`chset`, `MISC.S`) changent selon le niveau, et la mémoire ne tient qu'un jeu d'images à la fois (`SETS` et `LEVEL_SET`, `tools/roomtest_build.py`) :
@@ -119,19 +119,19 @@ Le décor (`bgset1`) et l'adversaire (`chset`, `MISC.S`) changent selon le nivea
 
 Au niveau 4, `chset` vaut 2 et aucun fichier ne porte ce numéro : les images du garde sont reprises, sans certitude que ce soit celles de l'original.
 
-Chaque jeu est indépendant : `place_images` répartit ses images de combat dans les zones libres, puis la HAL est assemblée pour en tirer son index. Fichiers de la clé, pour le jeu `n` :
+Chaque jeu est indépendant : `place_images` répartit ses images de combat dans les zones libres, puis la HAL est assemblée pour en tirer son index. Parties du jeu `n`, rangées dans `POP.BNK` (US-069) :
 
-| Fichier | Zone |
+| Partie | Destination |
 |---|---|
-| `CHSnG.BIN` | mémoire graphique complète (décor, `CHTAB1`, `CHTAB2`, images) : elle ne se charge que depuis son début (3,2 vers `$FFFF`) |
-| `CHSnA.BIN` | après `CHTAB3`, jusqu'à `$AC00` |
-| `CHSnB.BIN` | `$C500`-`$CFFF` |
-| `CHSnC.BIN` | sous `$9000`, au-dessus de la HAL |
-| `CHSnD.BIN` | après `SPECIALK`, jusqu'à `$DFD8` |
-| `CHSnE.BIN` | après les routines de combat, jusqu'à `$EE00` |
-| `CHSnI.BIN` | répertoire et index de la HAL (depuis `slot_count`) |
+| G | mémoire graphique complète (décor, `CHTAB1`, `CHTAB2`, images) : elle ne se charge que depuis son début (`$FFFF`) |
+| A | après `CHTAB3`, jusqu'à `$AC00` |
+| B | `$C500`-`$CFFF` |
+| C | sous `$9000`, au-dessus de la HAL |
+| D | après `SPECIALK`, jusqu'à `$DFD8` |
+| E | après les routines de combat, jusqu'à `$EE00` |
+| I | répertoire et index de la HAL (depuis `slot_count`) |
 
-`load_chset` (`roomtest.asm`) les recharge au début d'un niveau, seulement si le jeu change. Le programme lancé contient déjà le jeu de son premier niveau. Les jeux 2 et au-delà de `chset` propres à un fichier (gros garde, ombre, vizir) et le décor des niveaux 7 à 9 et 12-13 ne sont pas traités.
+`load_level` (`roomtest.asm`) les recharge au début d'un niveau, seulement si le jeu change. Le programme lancé contient déjà le jeu de son premier niveau. Les jeux 2 et au-delà de `chset` propres à un fichier (gros garde, ombre, vizir) et le décor des niveaux 7 à 9 et 12-13 ne sont pas traités.
 
 ## Palais (US-054)
 - Le banc de jeu pose `BGset1` selon le niveau (`level_bgset`).
@@ -140,7 +140,7 @@ Chaque jeu est indépendant : `place_images` répartit ses images de combat dans
 
 ## Fin de niveau (US-049)
 - `ctrlplayer`, la séquence `climbstairs` et la dalle de sortie sont ceux d'origine. La séquence incrémente `NextLevel` ; `check_level` (`roomtest.asm`, bloc `$F990`) reprend le test de `MainLoop`.
-- Le niveau suivant passe par le même chemin que la mort : `LEVELn.BIN` est relu depuis la clé, puis `level_start`. La force maximale atteinte est conservée, et l'épée est donnée à partir du niveau 2.
+- Le niveau suivant passe par le même chemin que la mort : `level_start` relit le niveau depuis la clé. La force maximale atteinte est conservée, et l'épée est donnée à partir du niveau 2.
 - `entrance` (TOPCTRL) referme la porte d'arrivée. Un essai qui déplace le départ ne l'appelle pas : il refermerait la sortie de la salle choisie.
 - `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 4. Au-delà, le niveau courant recommence.
 - Les images de la montée (postures 217 à 228) sont dans `CHTAB1`, déjà chargée.
@@ -204,7 +204,7 @@ La mémoire d'images est pleine : toute nouvelle table demandera de libérer de 
 
 ## Code propre à un niveau (US-056)
 
-À la suite des routines de combat, une fenêtre reçoit le fichier `OVLn.BIN` du niveau (`load_ovl`, API 3,2), relu à chaque début de niveau et après une mort. Elle commence par deux sauts fixes, visés par la table de `misc.asm` : `+0` `BONESRISE`, `+3` `REFLECTION`. Une routine absente est remplacée par `rts`, car `REFLECTION` est appelée à chaque trame à tous les niveaux. Fenêtre : la taille du plus grand fichier (148 octets) ; les images commencent après.
+À la suite des routines de combat, une fenêtre reçoit le code propre au niveau, rangé avec lui dans `POP.BNK` et relu à chaque début de niveau et après une mort. Elle commence par deux sauts fixes, visés par la table de `misc.asm` : `+0` `BONESRISE`, `+3` `REFLECTION`. Une routine absente est remplacée par `rts`, car `REFLECTION` est appelée à chaque trame à tous les niveaux. Fenêtre : la taille du plus grand code (148 octets) ; les images commencent après.
 
 Pour ajouter le code d'un niveau : une tranche de `MISC` dans `OVERLAYS` (`tools/roomtest_build.py`), et au besoin un saut de plus dans `OVL_ENTRIES`. Le code des modules d'origine (`MIRAPPEAR`, `SMASHMIRROR`) reste à sa place.
 
@@ -214,22 +214,30 @@ Pour ajouter le code d'un niveau : une tranche de `MISC` dans `OVERLAYS` (`tools
 
 ## Niveau 5 (US-062)
 
-Palais, images du garde (jeu 2, comme le niveau 4) et aucun code propre (`OVL0.BIN`). Le voleur de potion est entièrement celui d'origine : `ADDGUARD` (`TOPCTRL`) place l'ombre en salle 24 tant que la fiole est là, `ShadLevel5` (`AUTO`) joue sa séquence enregistrée quand la porte s'ouvre.
-
-## Images de l'adversaire : un fichier par jeu (US-065)
-
-- `CHSn.BIN` (n : jeu) contient les sept parties G, A, B, C, D, E, I à la suite. Devant chacune, 4 octets : adresse (`$FFFF` : mémoire graphique) et longueur (0 : partie vide). Ce sont les paramètres de sa lecture par `3,8`.
-- `load_chset` ouvre le fichier une fois (`3,4`, canal 2), le lit à la suite et le ferme. Sur la carte, chaque ouverture coûte environ 70 ms (mesure dans `CARTE.md`) : il y en avait sept, il n'y en a plus qu'une. Gain mesuré sur la carte : 511 ms avant, 293 ms après (`CARTE.md`).
-- Un fichier tronqué compte une erreur : seule la dernière lecture est contrôlée, toute troncature la raccourcit.
-- Le plan prévoyait `3,27` ; `3,8` suffit, car il accepte aussi la mémoire graphique, et son code est plus court.
-- Place : le bloc haut n'a plus que 7 octets libres, et la variante d'essai « redessin complet » est pleine à quelques octets près. Le prochain ajout demandera de refaire de la place.
+Palais, images du garde (jeu 2, comme le niveau 4) et aucun code propre (deux `rts`). Le voleur de potion est entièrement celui d'origine : `ADDGUARD` (`TOPCTRL`) place l'ombre en salle 24 tant que la fiole est là, `ShadLevel5` (`AUTO`) joue sa séquence enregistrée quand la porte s'ouvre.
 
 ## Code des essais à part (US-067)
 
 - Le code réservé aux essais (journal, relecture de l'écran, enregistrements, redessin de contrôle) occupait le programme principal, et les variantes d'essai n'y tenaient plus. Il est chargé en `$7C00-$7FFF`, entre la fin de la couche matérielle et les images des trois jeux (436 octets au plus sur 1 024). Le jeu jouable n'y charge rien.
-- `load_chset` passe du bloc haut au programme principal.
+- Le chargement des images passe du bloc haut au programme principal.
 - Marges du jeu : programme principal 377 octets, bloc haut 165. Marges des essais : au moins 276 et 161.
 - Un essai vérifie que la zone reste libre pour les trois jeux.
 
-Ce paragraphe remplace la limite signalée pour US-065 (7 octets).
+## Banques sur la clé : `POP.BNK` (US-069)
 
+Un seul fichier remplace `LEVELn.BIN`, `OVLn.BIN` et `CHSn.BIN`.
+
+| Contenu | Détail |
+|---|---|
+| Table | 18 décalages sur 4 octets (`BNK_GROUPS`), lus un à un à la demande |
+| Groupes 1 à 14 | un niveau : données (2 304 octets en `$B700`) et code propre au niveau |
+| Groupes 15 à 17 (`BNK_SETS` + n) | un jeu d'images : les sept parties du tableau plus haut |
+
+- Un groupe est une suite d'enregistrements « adresse, longueur, données », close par une adresse nulle. Les 4 octets de tête d'un enregistrement sont les paramètres de sa lecture par `3,8` (`$FFFF` : mémoire graphique ; longueur 0 : rien à lire).
+- `bank_load` ouvre le fichier au premier appel (canal 2) et le laisse ouvert. Il lit le décalage du groupe (`3,6`, `3,8`), puis les enregistrements à la suite.
+- `load_level` charge le niveau à chaque début de niveau et après une mort, puis le jeu d'images s'il change.
+- Une lecture courte, un groupe absent (niveau non construit) ou un fichier absent compte une erreur.
+- La table est dans le fichier : ajouter un niveau ne coûte pas de place en mémoire.
+- Temps sur la carte : non mesuré pour ce format. Les mesures d'US-066 (ouverture environ 70 ms, lecture de 1 Ko 12,3 ms, fichier ouvert) laissent prévoir un gain, à vérifier.
+
+Ajouter un niveau : le mettre dans `PLAYABLE_LEVELS` et `LEVEL_SET` (`tools/roomtest_build.py`).

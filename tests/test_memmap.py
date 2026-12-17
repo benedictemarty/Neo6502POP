@@ -61,7 +61,7 @@ def test_test_code_area_is_free_for_every_set(tmp_path):
     for n in range(len(roomtest_build.SETS)):
         sym = (tmp_path / f"hal_set{n}/hal.sym").read_text()
         assert int(re.search(r"^hal_end\s*=\s*\$(\w+)", sym, re.M)[1], 16) <= memmap.TESTCODE, n
-        for part, (addr, data) in roomtest_build.read_set(tmp_path / f"storage/CHS{n}.BIN").items():
+        for part, (addr, data) in roomtest_build.read_set(tmp_path / "storage/POP.BNK", n).items():
             if part != "G" and data:
                 assert addr + len(data) <= memmap.TESTCODE or addr >= memmap.TESTEND, (n, part)
     roomtest_run.package(tmp_path / "jeu", 1, 1, "POP.NEO", play=True)

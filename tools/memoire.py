@@ -32,7 +32,7 @@ def margins(out):
     out = Path(out)
     result = {}
     for n in range(len(roomtest_build.SETS)):
-        parts = roomtest_build.read_set(out / f"storage/CHS{n}.BIN")
+        parts = roomtest_build.read_set(out / "storage" / roomtest_build.BANK_FILE, n)
         sym = (out / f"hal_set{n}/hal.sym").read_text()
         end = int(re.search(r"^hal_end\s*=\s*\$(\w+)", sym, re.M)[1], 16)
         result[f"HAL, jeu {n}"] = parts["C"][0] - end

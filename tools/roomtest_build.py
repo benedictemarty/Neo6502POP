@@ -50,7 +50,7 @@ COMBAT_ENTRIES = ["VANISHCHAR", "FIRSTGUARD", "STABCHAR", "UNHOLY", "CHECKALERT"
 COMBAT_SLICES = [("VANISHCHAR", "V_rts_1499 rts"), ("FIRSTGUARD", " ;  Mark strength meters"),
                  ("V_rts_1665 rts", " ;  Mouse rescues you"),     # fioles
                  ("STABCHAR", " ;   R E F L E C T I O N"), ("gfightthres", "DISPVERSION")]
-# Code propre à un niveau : une fenêtre chargée au changement de niveau (fichiers OVLn.BIN, n :
+# Code propre à un niveau : une fenêtre chargée au changement de niveau (rangé avec lui dans POP.BNK ; n :
 # numéro du niveau, 0 : aucun code). Elle commence par ces sauts ; « rts » pour les routines
 # qu'elle ne contient pas, car MISC les appelle à chaque niveau.
 OVL_ENTRIES = ["BONESRISE", "REFLECTION"]
@@ -80,6 +80,9 @@ LEVEL_SET = {1: 0, 2: 0, 3: 1, 4: 2, 5: 2}
 # parties d'un jeu : mémoire graphique, après CHTAB3, bloc $C500, bloc bas, après SPECIALK,
 # après les routines de combat, index de la HAL
 CHSET_PARTS = "GABCDEI"
+BANK_FILE = "POP.BNK"          # banques sur la clé : niveaux et jeux d'images (US-069)
+BNK_SETS = 15                  # groupe du premier jeu d'images (avant lui : les niveaux)
+BNK_GROUPS = BNK_SETS + len(SETS)
 TEXTLINE = memmap.TEXTLINE
 REC_FILE = "RECORDS.BIN"      # essais : 6 octets par trame             # mode KID : 6 octets par trame (posn, y, x, salle, erreurs, non gérées)
 KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "backtolife",
@@ -112,26 +115,54 @@ SYMBOLS = ["VisScrn", "SCRNUM", "level", "BGset1", "KidScrn", "bgX", "fgX",
 ROUTINES = {"GETSCRNS": "CTRLSUBS", "ZEROLSTS": "GRAFIX", "SURE": "FRAMEADV"}
 
 
-def write_set(path, part):
-    """Images d'un jeu, en un seul fichier lu à la suite (load_chset) : pour chaque partie de
-    CHSET_PARTS, adresse ($FFFF : mémoire graphique) et longueur sur 2 octets, puis les données."""
-    out = bytearray()
-    for letter in CHSET_PARTS:
-        data = part.parts[letter]
-        out += struct.pack("<HH", part.addr[letter] if data else 0, len(data)) + data
-    path.write_bytes(out)
+def write_bank(path, groups):
+    """Écrit POP.BNK (US-069) : une table de BNK_GROUPS décalages sur 4 octets, puis les
+    groupes. Un groupe est une suite d'enregistrements (adresse, longueur sur 2 octets, puis
+    données ; adresse $FFFF : mémoire graphique ; longueur 0 : rien à lire), close par une
+    adresse nulle. Un groupe absent vise la fin du fichier : sa lecture signale une erreur.
+
+    GROUPS : {numéro: [(adresse, données)]} ; 1 à 14 : niveaux, BNK_SETS + n : jeu d'images n."""
+    offsets, body = {}, bytearray()
+    for number in sorted(groups):
+        offsets[number] = 4 * BNK_GROUPS + len(body)
+        for addr, data in groups[number]:
+            body += struct.pack("<HH", addr, len(data)) + data
+        body += struct.pack("<HH", 0, 0)
+    absent = 4 * BNK_GROUPS + len(body)
+    table = struct.pack(f"<{BNK_GROUPS}I", *(offsets.get(n, absent) for n in range(BNK_GROUPS)))
+    Path(path).write_bytes(table + body)
 
 
-def read_set(path):
-    """{partie: (adresse, données)} d'un fichier CHSn.BIN."""
-    data, result, offset = Path(path).read_bytes(), {}, 0
-    for letter in CHSET_PARTS:
-        addr, size = struct.unpack_from("<HH", data, offset)
-        result[letter] = (addr, data[offset + 4:offset + 4 + size])
-        offset += 4 + size
-    if offset != len(data):
-        raise ValueError(f"{path} : longueur incohérente")
+def read_bank(path):
+    """{numéro de groupe: [(adresse, données)]} d'un fichier POP.BNK."""
+    data, result = Path(path).read_bytes(), {}
+    for number, offset in enumerate(struct.unpack_from(f"<{BNK_GROUPS}I", data)):
+        if offset >= len(data):
+            continue
+        records = result[number] = []
+        while True:
+            addr, size = struct.unpack_from("<HH", data, offset)
+            offset += 4
+            if not addr:
+                break
+            if offset + size > len(data):
+                raise ValueError(f"{path} : groupe {number} tronqué")
+            records.append((addr, data[offset:offset + size]))
+            offset += size
     return result
+
+
+def read_set(path, n):
+    """{partie: (adresse, données)} du jeu d'images N de POP.BNK ; adresse 0 : partie vide."""
+    records = read_bank(path)[BNK_SETS + n]
+    return {letter: (addr if data else 0, data)
+            for letter, (addr, data) in zip(CHSET_PARTS, records, strict=True)}
+
+
+def read_level(path, n):
+    """(niveau, code propre au niveau) du niveau N de POP.BNK."""
+    (_, level_data), (_, code) = read_bank(path)[n]
+    return level_data, code
 
 
 def gfx_file(level_no):
@@ -504,8 +535,6 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         sets = [image_set(n, out / f"hal_set{n}") for n in range(len(SETS))]
         boot = image_set(boot_set, out / "hal")       # la HAL chargée au lancement
         hal_bin, hal_sym = boot.hal
-        for n, part in enumerate(sets):
-            write_set(storage / f"CHS{n}.BIN", part)
         (storage / gfx_name).write_bytes(boot.parts["G"])
         (out / "ramtable.bin").write_bytes(
             ram_table.ljust(boot.addr["A"] - KID_RAM_ADDR, b"\0") + boot.parts["A"])
@@ -513,8 +542,6 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         (out / "rampeel.bin").write_bytes(boot.parts["B"])
         for letter in "DE":
             (out / f"gap{letter}.bin").write_bytes(boot.parts[letter])
-        for n, path in overlays.items():
-            (storage / f"OVL{n}.BIN").write_bytes(path.read_bytes())
     last = last_level or (max(PLAYABLE_LEVELS) if level_no in PLAYABLE_LEVELS else level_no)
     lines = ["; Généré par tools/roomtest_build.py — ne pas modifier.",
              f"LEVELNO = {level_no}", f"SCRN = {scrn}", f"BGSET = {data.bgset1[level_no]}",
@@ -525,7 +552,6 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"TESTCODE = ${memmap.TESTCODE:04x}", f"TESTEND = ${memmap.TESTEND:04x}",
              f"HAL_ERRORS = ${hal_sym['hal_errors']:04x}", f"HAL_UNSUP = ${hal_sym['hal_unsup']:04x}",
              f"HAL_PEELN = ${hal_sym['peel_n']:04x}", f"LEVEL_ADDR = ${LEVEL_ADDR:04x}",
-             f"LEVELFILE = \"LEVEL{level_no}.BIN\"",
              f"LASTLEVEL = {last}", "PROMPT_X = 88", "PROMPT_Y = 206",
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
@@ -545,14 +571,12 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         lines.append(f"POP_{r} = ${mods[mod].symbols[r]:04x}")
     if kid:
         lines.append(f"BOOTSET = {boot_set}")
-        lines.append(f"OVL_ADDR = ${window[0]:04x}")
+        lines += [f"OVL_ADDR = ${window[0]:04x}", f"BNK_SETS = {BNK_SETS}"]
         levels = range(1, last + 1)
         table = ["level_sets"] + ["        .byte " + ", ".join(
             str(LEVEL_SET.get(n, boot_set)) for n in levels)]
         table += ["level_bgset"] + ["        .byte " + ", ".join(
             str(data.bgset1[n]) for n in levels)]
-        table += ["level_ovl"] + ["        .byte " + ", ".join(
-            str(n if n in OVERLAYS else 0) for n in levels)]
         (out / "chsets.inc").write_text("\n".join(table) + "\n")
     (out / "roomdata.inc").write_text("\n".join(lines) + "\n")
     # une commande par trame animée (complétées par « rien »)
@@ -597,11 +621,18 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
     blocks.append((LEVEL_ADDR, lpath))
     if not play:
         blocks.append((INPUTS_ADDR, out / "inputs.bin"))
-    if kid:                                   # rechargé à chaque redémarrage
-        (storage / f"LEVEL{level_no}.BIN").write_bytes(lpath.read_bytes())
+    if kid:                                   # banques : relues à chaque début de niveau
+        levels = {level_no: lpath.read_bytes()}
         if level_no in PLAYABLE_LEVELS:       # niveaux suivants, chargés à la sortie
             for other in range(level_no + 1, last + 1):
-                (storage / f"LEVEL{other}.BIN").write_bytes(initialised_level(other))
+                levels[other] = initialised_level(other)
+        groups = {n: [(LEVEL_ADDR, data_),
+                      (window[0], overlays[n if n in OVERLAYS else 0].read_bytes())]
+                  for n, data_ in levels.items()}
+        for n, part in enumerate(sets):       # adresse 0 = fin de groupe : partie vide à $FFFF
+            groups[BNK_SETS + n] = [(part.addr[x] if part.parts[x] else 0xFFFF, part.parts[x])
+                                    for x in CHSET_PARTS]
+        write_bank(storage / BANK_FILE, groups)
 
     lists = room.build_lists(level_no, scrn, data)
     if not kid:

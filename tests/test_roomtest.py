@@ -348,7 +348,7 @@ def test_button_restarts_the_level(tmp_path_factory, dead, reborn):
     out = reborn["out"]
     # le niveau est rechargé depuis la clé : après 3 trames, même état qu'à un premier départ
     fresh = fall(tmp_path_factory, "fresh", DEADLY_FALL, [0] * 3)
-    assert (out / "storage/LEVEL1.BIN").stat().st_size == 2304
+    assert len(roomtest_build.read_level(out / "storage/POP.BNK", 1)[0]) == 2304
     assert level_without_animations(reborn["mem"]) == level_without_animations(fresh["mem"])
     extra = (out / "extra.bin").read_bytes()                  # code de redémarrage intact
     addr = roomtest_build.EXTRA_ADDR
@@ -780,7 +780,7 @@ def test_stairs_load_the_next_level(upstairs):
     assert var("KidScrn") == level.load(2).kid_room == 5
     assert var("gotsword") == 1                       # épée dès le niveau 2
     assert var("KidStrength") == var("MaxKidStr") == 3
-    assert (upstairs["out"] / "storage/LEVEL2.BIN").stat().st_size == 2304
+    assert len(roomtest_build.read_level(upstairs["out"] / "storage/POP.BNK", 2)[0]) == 2304
 
 
 @needs_neo
@@ -844,14 +844,14 @@ def test_level_2_guard_without_hal_error(tmp_path_factory):
 # US-051 : images de l'adversaire chargées selon le niveau
 # ---------------------------------------------------------------------------
 def chset_files(out, n):
-    """Parties du jeu N, lues à la suite dans son unique fichier CHSn.BIN (US-065)."""
-    parts = roomtest_build.read_set(out / f"storage/CHS{n}.BIN")
+    """Parties du jeu N, lues à la suite dans son groupe de POP.BNK (US-069)."""
+    parts = roomtest_build.read_set(out / "storage/POP.BNK", n)
     return {part: data for part, (_, data) in parts.items()}
 
 
 def chset_addresses(out, n):
     """Adresses de chargement du jeu N, une par partie ; 0 : partie vide."""
-    parts = roomtest_build.read_set(out / f"storage/CHS{n}.BIN")
+    parts = roomtest_build.read_set(out / "storage/POP.BNK", n)
     return {part: addr for part, (addr, _) in parts.items()}
 
 
@@ -916,7 +916,7 @@ def test_level_3_loads_the_skeleton_set(tmp_path_factory):
 def assert_overlay_in_memory(out, n):
     mem = (out / "memory.dump").read_bytes()
     window = int(re.search(r"^OVL_ADDR = \$(\w+)", (out / "roomdata.inc").read_text(), re.M)[1], 16)
-    code = (out / f"storage/OVL{n}.BIN").read_bytes()
+    code = roomtest_build.read_level(out / "storage/POP.BNK", n)[1]
     assert mem[window:window + len(code)] == code
 
 
@@ -1124,16 +1124,15 @@ def test_mirror_appears_when_the_exit_opens(tmp_path_factory):
 # US-056 : code propre à un niveau chargé depuis la clé
 # ---------------------------------------------------------------------------
 @needs_neo
-def test_every_level_has_its_code_file(tmp_path_factory):
+def test_every_level_has_its_code(tmp_path_factory):
     res = mirror_room(tmp_path_factory, "ovl", [0] * SETTLE, 6)
-    out = res["out"]
-    files = {n: (out / "storage" / f"OVL{n}.BIN").read_bytes() for n in (0, 3, 4)}
-    assert files[0] == b"\x60\xea\xea" * 2                    # aucun code : deux « rts »
-    assert files[3][0] == 0x4C and files[3][3] == 0x60          # squelette, pas de miroir
-    assert files[4][0] == 0x60 and files[4][3] == 0x4C          # miroir, pas de squelette
-    window = int(re.search(r"^OVL_ADDR = \$(\w+)", (out / "roomdata.inc").read_text(), re.M)[1], 16)
-    mem = (out / "memory.dump").read_bytes()
-    assert mem[window:window + len(files[4])] == files[4]
+    out = tmp_path_factory.mktemp("codes")
+    roomtest_build.build(out, 1, 1, play=True)                # tous les niveaux jouables
+    code = {n: roomtest_build.read_level(out / "storage/POP.BNK", n)[1] for n in (1, 3, 4, 5)}
+    assert code[1] == code[5] == b"\x60\xea\xea" * 2            # aucun code : deux « rts »
+    assert code[3][0] == 0x4C and code[3][3] == 0x60          # squelette, pas de miroir
+    assert code[4][0] == 0x60 and code[4][3] == 0x4C          # miroir, pas de squelette
+    assert_overlay_in_memory(res["out"], 4)
 
 
 # ---------------------------------------------------------------------------
@@ -1185,7 +1184,7 @@ def test_stairs_of_level_4_lead_to_level_5(tmp_path_factory):
     res = stairs(tmp_path_factory, "level5", 4, room, block, (5, level.load(5).kid_room),
                  climb=CLIMB[SETTLE:])
     assert res["var"]("level") == 5 and res["var"]("KidScrn") == level.load(5).kid_room
-    assert_overlay_in_memory(res["out"], 0)                 # le miroir n'y est plus
+    assert_overlay_in_memory(res["out"], 5)                 # le miroir n'y est plus
     # les bulles de la fiole (x 210-221) sont lues en avance d'une trame par la référence
     assert [(x, y) for x, y in differences_outside_flames(res)
             if not (210 <= x <= 221 and 45 <= y <= 59)] == []
@@ -1193,19 +1192,59 @@ def test_stairs_of_level_4_lead_to_level_5(tmp_path_factory):
 
 @needs_neo
 def test_truncated_set_file_is_reported(tmp_path_factory, monkeypatch):
-    """US-065 : une lecture plus courte que prévu compte comme une erreur."""
+    """US-065, US-069 : une lecture plus courte que prévu compte comme une erreur."""
     if NEO is None:
         pytest.skip("émulateur absent")
     package = roomtest_run.package
 
     def truncated(out, *args, **kwargs):
         program = package(out, *args, **kwargs)
-        path = out / "storage/CHS0.BIN"
-        path.write_bytes(path.read_bytes()[:-100])
+        path = out / "storage/POP.BNK"
+        data = path.read_bytes()
+        start = int.from_bytes(data[4 * roomtest_build.BNK_SETS:][:4], "little")
+        path.write_bytes(data[:start + 1000])     # au milieu du jeu 0
         return program
 
     monkeypatch.setattr(roomtest_run, "package", truncated)
     res = roomtest_run.run(1, GUARD_ROOM, tmp_path_factory.mktemp("court"), NEO, kid=True,
                            frames=3, start=(GUARD_ROOM, 12, "r"), boot_set=1)
+    errors = [line.split()[5] for line in res["journal"].splitlines() if line.startswith("F ")]
+    assert errors and all(e != "00" for e in errors)
+
+
+# ---------------------------------------------------------------------------
+# US-069 : banques sur la clé
+# ---------------------------------------------------------------------------
+def test_bank_file_holds_levels_and_sets(tmp_path):
+    """Un seul fichier : les niveaux jouables avec leur code, puis les jeux d'images."""
+    roomtest_build.build(tmp_path, 1, 1, play=True)
+    storage = tmp_path / "storage"
+    assert sorted(p.name for p in storage.iterdir()) == ["KIDGFX.BIN", "POP.BNK"]
+    groups = roomtest_build.read_bank(storage / "POP.BNK")
+    sets = range(roomtest_build.BNK_SETS, roomtest_build.BNK_GROUPS)
+    assert sorted(groups) == [*roomtest_build.PLAYABLE_LEVELS, *sets]
+    for n in roomtest_build.PLAYABLE_LEVELS:
+        (address, data), (window, code) = groups[n]
+        assert address == memmap.LEVEL and data == roomtest_build.initialised_level(n)
+        assert memmap.COMBAT < window < window + len(code) <= memmap.MOVER
+    for n in sets:
+        assert len(groups[n]) == len(roomtest_build.CHSET_PARTS)
+
+
+@needs_neo
+def test_missing_bank_file_is_reported(tmp_path_factory, monkeypatch):
+    """Sans POP.BNK, le niveau chargé avec le programme reste jouable et l'erreur est comptée."""
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    package = roomtest_run.package
+
+    def without(out, *args, **kwargs):
+        program = package(out, *args, **kwargs)
+        (out / "storage/POP.BNK").unlink()
+        return program
+
+    monkeypatch.setattr(roomtest_run, "package", without)
+    res = roomtest_run.run(1, GUARD_ROOM, tmp_path_factory.mktemp("sans"), NEO, kid=True,
+                           frames=3, start=(GUARD_ROOM, 12, "r"))
     errors = [line.split()[5] for line in res["journal"].splitlines() if line.startswith("F ")]
     assert errors and all(e != "00" for e in errors)

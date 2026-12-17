@@ -43,6 +43,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-066 | En tant qu'équipe, je veux mesurer sur la carte le chargement des images d'adversaire. | P1 | 2 | Terminé (sprint 7, v0.35.0) dans l'émulateur |
 | US-067 | En tant qu'équipe, je veux de la place dans le code avant le niveau 6 et les sons. | P1 | 3 | Terminé (sprint 7, v0.36.0) dans l'émulateur |
 | US-068 | En tant qu'équipe, je veux savoir si des programmes chaînés conviennent pour le titre et les scènes. | P1 | 2 | Terminé (sprint 7, v0.37.0) dans l'émulateur |
+| US-069 | En tant que joueur, je veux que les niveaux et leurs images viennent d'un seul fichier de banques sur la clé, pour pouvoir porter tous les niveaux. | P1 | 3 | Terminé (sprint 7, v0.38.0) dans l'émulateur |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |
