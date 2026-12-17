@@ -543,6 +543,33 @@ savesp   .byte 0
 py       .byte 0
 acc      .byte 0
 addr     .fill 3, 0
+
+.if KID
+; code propre au niveau (fichier OVLn.BIN) : réveil du squelette, miroir. Relu à chaque début
+; de niveau, comme LEVELn.BIN.
+load_ovl:
+        ldx curlevel
+        lda level_ovl-1,x
+        ora #'0'
+        sta ovl_name+4
+        lda #<ovl_name
+        sta P
+        lda #>ovl_name
+        sta P+1
+        lda #<OVL_ADDR
+        sta P+2
+        lda #>OVL_ADDR
+        sta P+3
+        lda #2                ; 3,2
+        ldx #3
+        jsr api
+        lda API_ERROR
+        beq lo_done
+        inc HAL_ERRORS
+lo_done:
+        rts
+ovl_name  .ptext "OVL0.BIN"
+.endif
         .cerror * > HAL_INIT, "banc de test trop grand"
 
 ; ------------------------------------------------------------------
@@ -555,7 +582,8 @@ extra_start
 ; level_start : début du niveau (premier lancement et redémarrage après la mort)
 level_start:
         ; ---- prince : sous-ensemble de RESTART (TOPCTRL.S:256) sans matériel Apple
-        jsr load_chset        ; images de l'adversaire de ce niveau
+        jsr load_chset
+        jsr load_ovl        ; images de l'adversaire de ce niveau
         lda curlevel
         sta POP_level
         sta POP_NextLevel
@@ -694,6 +722,7 @@ lc_next:
         bne lc_part
 lc_done:
         rts
+
 lc_tmp    .byte 0
 loadedset .byte BOOTSET
 set_parts .text "GABCDEI"

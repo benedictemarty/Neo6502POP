@@ -28,6 +28,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-053 | En tant que joueur, je veux affronter le squelette du niveau 3. | P1 | 5 | Terminé (sprint 6, v0.22.0) dans l'émulateur |
 | US-054 | En tant que joueur, je veux jouer le niveau 4 au palais. | P1 | 8 | Terminé (sprint 6, v0.23.0) dans l'émulateur, sans le miroir |
 | US-055 | En tant que joueur, je veux le miroir du niveau 4 et son ombre. | P1 | 8 | Terminé (sprint 6, v0.24.0) dans l'émulateur, sans le son |
+| US-056 | En tant que développeur, je veux charger depuis la clé le code propre à un niveau. | P1 | 3 | Terminé (sprint 6, v0.25.0) dans l'émulateur |
 | US-048 | Défaut : la pointe des flammes des torches laisse jusqu'à 3 pixels d'une trame à l'autre. | P3 | 1 | À faire |
 | US-043 | En tant que joueur, je veux voir ma jauge de vie. | P1 | 2 | Terminé (sprint 6, v0.15.0) dans l'émulateur ; monochrome (couleurs : US-009) |
 

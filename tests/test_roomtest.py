@@ -560,11 +560,12 @@ def differences_outside_flames(res):
 
 
 def test_combat_routines_fit_before_mover(tmp_path):
-    binary, symbols = roomtest_build.build_combat(tmp_path)
-    end = roomtest_build.COMBAT_ADDR + binary.stat().st_size
+    binary, symbols, overlays, (window, end) = roomtest_build.build_combat(tmp_path)
+    assert window == roomtest_build.COMBAT_ADDR + binary.stat().st_size
     assert end <= roomtest_build.COMBAT_END
-    assert set(symbols) == set(roomtest_build.COMBAT_ENTRIES)
+    assert set(symbols) == set(roomtest_build.COMBAT_ENTRIES + roomtest_build.OVL_ENTRIES)
     assert all(roomtest_build.COMBAT_ADDR <= a < end for a in symbols.values())
+    assert all(window + p.stat().st_size <= end for p in overlays.values())
 
 
 @needs_neo
@@ -889,7 +890,15 @@ def test_level_3_loads_the_skeleton_set(tmp_path_factory):
     inc = (res["out"] / "roomdata.inc").read_text()
     assert mem[int(re.search(r"^POP_level = \$(\w+)", inc, re.M)[1], 16)] == 3
     assert_chset_in_memory(res["out"], 1)
+    assert_overlay_in_memory(res["out"], 3)                 # lancé avec celui du niveau 2
     assert differences_outside_flames(res) == []
+
+
+def assert_overlay_in_memory(out, n):
+    mem = (out / "memory.dump").read_bytes()
+    window = int(re.search(r"^OVL_ADDR = \$(\w+)", (out / "roomdata.inc").read_text(), re.M)[1], 16)
+    code = (out / f"storage/OVL{n}.BIN").read_bytes()
+    assert mem[window:window + len(code)] == code
 
 
 # ---------------------------------------------------------------------------
@@ -1090,3 +1099,19 @@ def test_mirror_appears_when_the_exit_opens(tmp_path_factory):
     held = [0] * SETTLE + [LEFT] * 6 + [0] * 90         # un pas sur la dalle de sortie
     res = mirror_room(tmp_path_factory, "appear", held, EXIT_PLATE + 1, pieces=None)
     assert res["var"]("exitopen") and res["piece"] == "mirror"
+
+
+# ---------------------------------------------------------------------------
+# US-056 : code propre à un niveau chargé depuis la clé
+# ---------------------------------------------------------------------------
+@needs_neo
+def test_every_level_has_its_code_file(tmp_path_factory):
+    res = mirror_room(tmp_path_factory, "ovl", [0] * SETTLE, 6)
+    out = res["out"]
+    files = {n: (out / "storage" / f"OVL{n}.BIN").read_bytes() for n in (0, 3, 4)}
+    assert files[0] == b"\x60\xea\xea" * 2                    # aucun code : deux « rts »
+    assert files[3][0] == 0x4C and files[3][3] == 0x60          # squelette, pas de miroir
+    assert files[4][0] == 0x60 and files[4][3] == 0x4C          # miroir, pas de squelette
+    window = int(re.search(r"^OVL_ADDR = \$(\w+)", (out / "roomdata.inc").read_text(), re.M)[1], 16)
+    mem = (out / "memory.dump").read_bytes()
+    assert mem[window:window + len(files[4])] == files[4]

@@ -13,6 +13,7 @@ Copier **tout** le contenu de `build/carte/` à la racine de la clé :
 | `BLITBNCH.NEO`, `CHTAB1.BIN` | prototype de rendu et mesures du blitter |
 | `S0105.NEO`, `S0402.NEO` | rendu de salle (niveau 1 salle 5, niveau 4 salle 2) avec le code d'origine |
 | `POP.NEO`, `KIDGFX.BIN`, `LEVEL1.BIN`, `LEVEL2.BIN`, `LEVEL3.BIN`, `LEVEL4.BIN`, `CHS*.BIN` | jeu jouable aux niveaux 1 à 4 (jamais encore essayé sur la carte) |
+| `OVL0.BIN`, `OVL3.BIN`, `OVL4.BIN` | code propre au niveau |
 | `CHARGEUR.NEO` | chargeur résident piloté par la sonde SWD |
 | `BGDUN.BIN`, `BGPAL.BIN` | images du décor du donjon et du palais, pour le rendu de salle |
 

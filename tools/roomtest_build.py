@@ -44,20 +44,23 @@ MARKMETERS, MARKKIDMETER, MARKOPPMETER = (MISC_ADDR + 3 * n for n in (4, 10, 11)
 FIRSTGUARD, UNHOLY, CHECKALERT, BONESRISE = (MISC_ADDR + 3 * n for n in (3, 8, 16, 12))
 # routines de combat de MISC, assemblées à part dans la zone des sons (stubs en $EA00)
 COMBAT_ADDR, COMBAT_END = 0xEA10, 0xEE00
-COMBAT_ENTRIES = ["VANISHCHAR", "FIRSTGUARD", "STABCHAR", "UNHOLY", "CHECKALERT", "POTIONEFFECT",
-                  "BONESRISE",
-                  "REFLECTION"]
+COMBAT_ENTRIES = ["VANISHCHAR", "FIRSTGUARD", "STABCHAR", "UNHOLY", "CHECKALERT", "POTIONEFFECT"]
 # tranches du MISC traduit : (première ligne, début de la ligne qui suit la tranche)
 COMBAT_SLICES = [("VANISHCHAR", "V_rts_1499 rts"), ("FIRSTGUARD", " ;  Mark strength meters"),
                  ("V_rts_1665 rts", " ;  Mouse rescues you"),     # fioles
-                 ("STABCHAR", " ;   R E F L E C T I O N"), ("gfightthres", "DISPVERSION"),
-                 ("skelscrn", "        .endif"),                 # réveil du squelette
-                 ("REFLECTION", "skelscrn")]                   # miroir et naissance de l'ombre
+                 ("STABCHAR", " ;   R E F L E C T I O N"), ("gfightthres", "DISPVERSION")]
+# Code propre à un niveau : une fenêtre chargée au changement de niveau (fichiers OVLn.BIN, n :
+# numéro du niveau, 0 : aucun code). Elle commence par ces sauts ; « rts » pour les routines
+# qu'elle ne contient pas, car MISC les appelle à chaque niveau.
+OVL_ENTRIES = ["BONESRISE", "REFLECTION"]
+OVERLAYS = {0: [], 3: [("skelscrn", "        .endif")],     # réveil du squelette
+            4: [("REFLECTION", "skelscrn")]}               # miroir et naissance de l'ombre
 RESTART_VEC = 0x6003                      # « jmp restart » du banc de test
 MISC_SYMBOLS = ["CharID", "KidStrength", "OppStrength", "ChgKidStr", "ChgOppStr",
                 "height", "markred", "markwipe"]
 JOURNAL, JOURNAL_KID = 0x2000, 0xA800     # TOPCTRL occupe $2000 en mode KID
 PACKED, PACKED_KID = 0x9000, 0x2000       # écran relu, écrit après la dernière trame
+INPUTS_ADDR = 0x5220                      # commandes des essais : trou entre GAMEBG et AUTO
 PEEL_IMG, PEEL_IMG_END = 0xC500, 0xD000   # images de combat, après le tampon des fonds
 KID_TABLES = ["IMG.CHTAB1", "IMG.CHTAB2"]     # tables perso 0 et 1 (chtable1, chtable2)
 # 3e table (CHTAB3) : la mémoire graphique est pleine, elle est chargée en RAM
@@ -322,7 +325,7 @@ def place_images(picked, regions, low_top=KID_RAM_ADDR):
     return placed, parts, low_addr
 
 
-def combat_source(text):
+def combat_source(text, ranges=COMBAT_SLICES, org=COMBAT_ADDR, jumps=()):
     """Routines de combat découpées dans le MISC traduit (code d'origine, sans retouche),
     précédées de ses équates et assemblées en COMBAT_ADDR."""
     lines = text.splitlines()
@@ -331,7 +334,7 @@ def combat_source(text):
     start = next(i for i, l in enumerate(lines) if l.startswith("VANISHCHAR"))
     preamble = lines[:origin] + lines[table_end + 1:start]
     slices = []
-    for first, stop in COMBAT_SLICES:
+    for first, stop in ranges:
         # la dernière occurrence : la première est celle de la version de démonstration
         a = max(i for i, l in enumerate(lines) if l == first or l.startswith(first + " "))
         b = next(i for i in range(a, len(lines)) if lines[i].startswith(stop))
@@ -349,23 +352,40 @@ def combat_source(text):
             body.append(f"{label}_{n} rts")
             text = re.sub(rf"\b{label}\b", f"{label}_{n}", text)
         body += text.split("\n")
-    return "\n".join(preamble + [f"        * = ${COMBAT_ADDR:04x}"] + body) + "\n"
+    head = [f"        * = ${org:04x}"]
+    for name in jumps:                # saut vers la routine, ou « rts » si elle est absente
+        present = any(re.match(rf"{name}\b", l) for l in body)
+        head += [f"        jmp {name}"] if present else ["        rts", "        nop", "        nop"]
+    return "\n".join(preamble + head + body) + "\n"
 
 
-def build_combat(out):
-    """Assemble les routines de combat ; renvoie (binaire, {nom: adresse})."""
+def assemble_slices(out, name, ranges, org, jumps=()):
+    """Assemble des tranches du MISC traduit ; renvoie (binaire, {symbole: adresse})."""
     asmbin.load("MISC")                               # produit build/asm/MISC.asm
-    src, binary, labels = out / "combat.asm", out / "combat.bin", out / "combat.sym"
-    src.write_text(combat_source((asmbin.CACHE / "MISC.asm").read_text(encoding="utf-8")),
-                   encoding="utf-8")
+    src, binary, labels = out / f"{name}.asm", out / f"{name}.bin", out / f"{name}.sym"
+    src.write_text(combat_source((asmbin.CACHE / "MISC.asm").read_text(encoding="utf-8"),
+                                 ranges, org, jumps), encoding="utf-8")
     r = subprocess.run(["64tass", "--mw65c02", "--nostart", "-q", "-C", "-o", str(binary),
                         "-l", str(labels), str(src)], capture_output=True, text=True)
     if r.returncode:
-        raise RuntimeError(f"assemblage des routines de combat :\n{r.stderr}")
-    if COMBAT_ADDR + binary.stat().st_size > COMBAT_END:
-        raise ValueError("les routines de combat débordent sur MOVER")
+        raise RuntimeError(f"assemblage de {name} :\n{r.stderr}")
     found = dict(re.findall(r"^(\S+)\s*=\s*\$([0-9a-fA-F]+)", labels.read_text(), re.M))
-    return binary, {n: int(found[n], 16) for n in COMBAT_ENTRIES}
+    return binary, {n: int(v, 16) for n, v in found.items()}
+
+
+def build_combat(out):
+    """Assemble les routines de combat puis les codes propres aux niveaux, à leur suite ;
+    renvoie (binaire, {nom: adresse}, {niveau: binaire}, début et fin de la fenêtre)."""
+    binary, found = assemble_slices(out, "combat", COMBAT_SLICES, COMBAT_ADDR)
+    entries = {n: found[n] for n in COMBAT_ENTRIES}
+    window = COMBAT_ADDR + binary.stat().st_size
+    overlays = {n: assemble_slices(out, f"ovl{n}", ranges, window, OVL_ENTRIES)[0]
+                for n, ranges in OVERLAYS.items()}
+    end = window + max(p.stat().st_size for p in overlays.values())
+    if end > COMBAT_END:
+        raise ValueError("les routines de combat débordent sur MOVER")
+    entries.update({n: window + 3 * i for i, n in enumerate(OVL_ENTRIES)})
+    return binary, entries, overlays, (window, end)
 
 
 def build_misc(out, symbols, combat):
@@ -426,9 +446,9 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         table_end = KID_RAM_ADDR + len(ram_table)
         if table_end > JOURNAL_KID:
             raise ValueError("la table en RAM recouvre le journal")
-        combat_bin, combat_sym = build_combat(out)
+        combat_bin, combat_sym, overlays, window = build_combat(out)
         gaps = {"D": (mods["SPECIALK"].start + len(mods["SPECIALK"].data), TEXTLINE),
-                "E": (COMBAT_ADDR + combat_bin.stat().st_size, COMBAT_END)}
+                "E": (window[1], COMBAT_END)}
         boot_set = LEVEL_SET.get(level_no, 0) if boot_set is None else boot_set
 
         def image_set(n, directory):
@@ -472,6 +492,8 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         (out / "rampeel.bin").write_bytes(boot.parts["B"])
         for letter in "DE":
             (out / f"gap{letter}.bin").write_bytes(boot.parts[letter])
+        for n, path in overlays.items():
+            (storage / f"OVL{n}.BIN").write_bytes(path.read_bytes())
     last = last_level or (max(PLAYABLE_LEVELS) if level_no in PLAYABLE_LEVELS else level_no)
     lines = ["; Généré par tools/roomtest_build.py — ne pas modifier.",
              f"LEVELNO = {level_no}", f"SCRN = {scrn}", f"BGSET = {data.bgset1[level_no]}",
@@ -499,11 +521,14 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         lines.append(f"POP_{r} = ${mods[mod].symbols[r]:04x}")
     if kid:
         lines.append(f"BOOTSET = {boot_set}")
+        lines.append(f"OVL_ADDR = ${window[0]:04x}")
         levels = range(1, last + 1)
         table = ["level_sets"] + ["        .byte " + ", ".join(
             str(LEVEL_SET.get(n, boot_set)) for n in levels)]
         table += ["level_bgset"] + ["        .byte " + ", ".join(
             str(data.bgset1[n]) for n in levels)]
+        table += ["level_ovl"] + ["        .byte " + ", ".join(
+            str(n if n in OVERLAYS else 0) for n in levels)]
         table += ["set_addr"] + ["        .word " + ", ".join(
             f"${part.addr[l] if part.parts[l] else 0:04x}" for l in CHSET_PARTS)
             for part in sets]
@@ -511,7 +536,10 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
     (out / "roomdata.inc").write_text("\n".join(lines) + "\n")
     # une commande par trame animée (complétées par « rien »)
     held = (list(inputs) + [0] * frames)[:max(frames - 1, 1)]
-    (out / "inputs.inc").write_text("inputs\n" + "".join(f"        .byte {v}\n" for v in held))
+    (out / "inputs.inc").write_text(f"inputs = ${INPUTS_ADDR:04x}\n")
+    (out / "inputs.bin").write_bytes(bytes(held))
+    if kid and len(held) > mods["AUTO"].start - INPUTS_ADDR:
+        raise ValueError("commandes : trop longues pour le trou avant AUTO")
 
     mdir = out / "modules"
     mdir.mkdir(exist_ok=True)
@@ -534,6 +562,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
             stub.write_bytes(bytes([0x60, 0xEA, 0xEA]) * entries)
             blocks.append((addr, stub))
         blocks.append((COMBAT_ADDR, combat_bin))
+        blocks.append((window[0], overlays[level_no if level_no in OVERLAYS else 0]))
         misc_bin = build_misc(out, sym, combat_sym)
         if MISC_ADDR + misc_bin.stat().st_size > EXTRA_ADDR:
             raise ValueError("MISC réduit : recouvre le bloc haut")
@@ -545,6 +574,8 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
     lpath = mdir / f"LEVEL{level_no}.bin"
     lpath.write_bytes(initialised_level(level_no, start, potion, exit_open, pieces))
     blocks.append((LEVEL_ADDR, lpath))
+    if not play:
+        blocks.append((INPUTS_ADDR, out / "inputs.bin"))
     if kid:                                   # rechargé à chaque redémarrage
         (storage / f"LEVEL{level_no}.BIN").write_bytes(lpath.read_bytes())
         if level_no in PLAYABLE_LEVELS:       # niveaux suivants, chargés à la sortie

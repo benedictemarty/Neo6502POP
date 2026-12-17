@@ -49,10 +49,11 @@ Carte mémoire du mode jeu (provisoire, US-024) :
 | Zone | Contenu |
 |---|---|
 | `$6000` | banc de test et boucle de jeu |
-| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images, puis images de combat en RAM jusqu'à `$8FFF` ; la limite dépend du jeu d'images (100 octets libres au plus juste, au palais, v0.24.0) |
+| `$6400`-`$8FFF` | HAL, ses tampons et les index d'images, puis images de combat en RAM jusqu'à `$8FFF` ; la limite dépend du jeu d'images (229 octets libres au plus juste, au palais, v0.25.0) |
 | `$DB40` | tampon de relecture d'une ligne (tests seulement, après la dernière trame) |
 | `$9000`-`$A7FF` | images `CHTAB3` puis images de combat (page blitter `$00`) |
 | `$A800`-`$A8FF` | journal (écrit aussi en jeu) |
+| `$5220`-`$53FF` | commandes enregistrées (tests seulement) ; trou entre `GAMEBG` et `AUTO` |
 | `$A900`-`$ABFF` | enregistrements par trame (tests seulement) |
 | `$C100`-`$C4FF` | fonds sauvegardés sous les personnages (1 bit par pixel) |
 | `$DE26`-`$DFD7` | images de combat (après `SPECIALK` ; le tampon de relecture des essais s'écrit ailleurs) |
@@ -179,3 +180,9 @@ CHTAB4.GD (garde, emplacement 7) et les 19 images de CHTAB5 des postures 150 à 
 3. le reste sous CHTAB3 (`ramlow.bin`, 4406 octets), au-dessus de la HAL.
 
 La mémoire d'images est pleine : toute nouvelle table demandera de libérer de la place ou de charger à la demande.
+
+## Code propre à un niveau (US-056)
+
+À la suite des routines de combat, une fenêtre reçoit le fichier `OVLn.BIN` du niveau (`load_ovl`, API 3,2), relu à chaque début de niveau et après une mort. Elle commence par deux sauts fixes, visés par la table de `misc.asm` : `+0` `BONESRISE`, `+3` `REFLECTION`. Une routine absente est remplacée par `rts`, car `REFLECTION` est appelée à chaque trame à tous les niveaux. Fenêtre : la taille du plus grand fichier (148 octets) ; les images commencent après.
+
+Pour ajouter le code d'un niveau : une tranche de `MISC` dans `OVERLAYS` (`tools/roomtest_build.py`), et au besoin un saut de plus dans `OVL_ENTRIES`. Le code des modules d'origine (`MIRAPPEAR`, `SMASHMIRROR`) reste à sa place.

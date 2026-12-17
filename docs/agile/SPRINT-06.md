@@ -130,3 +130,9 @@
 - Critères : le miroir apparaît quand la dalle ouvre la sortie ; le reflet s'affiche ; le saut avec élan libère l'ombre, dessinée en contours ; aucune erreur de la HAL ; écran conforme (hors flammes et jauge clignotante).
 - L'ADR-003 prévoyait des contours précalculés en flash : ils sont calculés à la volée (ADR-004).
 - Les essais posent le miroir ou ouvrent la sortie depuis la salle 4. Non vérifié : le niveau à pied, la carte réelle.
+
+## Revue (US-056 : code par niveau sur la clé, v0.25.0, 2026-12-17)
+- Critères : le fichier du niveau est en mémoire après le chargement, y compris au passage 2 → 3 ; suite complète réussie.
+- Gain mesuré : 129 octets au palais (de 100 à 229). Il est modeste, car seuls le réveil du squelette et le reflet sont découpables ; l'intérêt est que les prochains niveaux n'ajoutent que ce qui dépasse la plus grande fenêtre.
+- Banques Trinity écartées : elles écrivent en flash (ADR-004).
+- Non vérifié sur la carte.
