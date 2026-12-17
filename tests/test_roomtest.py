@@ -418,10 +418,26 @@ def test_hal_index_stops_at_last_image_of_each_table():
 
     where = {("T", i, False, "normal"): Placement() for i in (1, 3)}
     lines = hal_build.index_lines(where, {0: ("T", "normal")})
-    entries = lines[lines.index(next(l for l in lines if l.startswith("idx_0 "))) + 1:]
+    entries = lines[lines.index(next(l for l in lines if l.startswith("idx_0 "))) + 1:
+                    lines.index("inv1_keys")]
     assert len(entries) == 4                                  # images 0 à 3, pas 128
     assert entries[1] == "        .byte $34, $12, 4, $01"     # adresse, hauteur, octets
     assert lines[lines.index("slot_count") + 1] == "        .byte 4"
+
+
+def test_hal_index_keeps_only_present_inverted_images():
+    class Image:
+        height, width_px, stride = 4, 7, 1
+
+    class Placement:
+        image, offset = Image(), 0x1234
+
+    where = {("T", i, False, "inverted"): Placement() for i in (3, 109)}
+    lines = hal_build.index_lines(where, {1: ("T", "inverted")})
+    assert lines[lines.index("slot_count") + 2] == "        .byte 2"
+    start = lines.index(next(l for l in lines if l.startswith("idx_1 "))) + 1
+    assert len(lines[start:lines.index("inv1_keys")]) == 2
+    assert lines[lines.index("inv1_keys") + 1:][:2] == ["        .byte 3", "        .byte 109"]
 
 
 @needs_neo
@@ -442,6 +458,7 @@ def test_fight_images_loaded_and_intact(tmp_path_factory):
     pages = set()
     for (slot, number), (_, data) in picked.items():
         first = next(i for i, line in enumerate(hal) if line.startswith(f"idx_{slot} "))
+        assert slot not in hal_build.SPARSE_SLOTS      # index dense : rang = numéro
         fields = hal[first + 1 + number].split(".byte")[1].split(",")
         lo, hi, width = (int(fields[i].strip().lstrip("$"), 16) for i in (0, 1, 3))
         page, addr = 0x00 if width & 0x80 else 0x90, lo | hi << 8

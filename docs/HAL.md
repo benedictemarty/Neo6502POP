@@ -124,7 +124,7 @@ Chaque jeu est indépendant : `place_images` répartit ses images de combat dans
 | Fichier | Zone |
 |---|---|
 | `CHSnG.BIN` | mémoire graphique complète (décor, `CHTAB1`, `CHTAB2`, images) : elle ne se charge que depuis son début (3,2 vers `$FFFF`) |
-| `CHSnA.BIN` | après `CHTAB3`, jusqu'à `$A800` |
+| `CHSnA.BIN` | après `CHTAB3`, jusqu'à `$AC00` |
 | `CHSnB.BIN` | `$C500`-`$CFFF` |
 | `CHSnC.BIN` | sous `$9000`, au-dessus de la HAL |
 | `CHSnD.BIN` | après `SPECIALK`, jusqu'à `$DFD8` |
@@ -197,7 +197,7 @@ La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère
 ## Images de combat (US-044)
 CHTAB4.GD (garde, emplacement 7) et les 19 images de CHTAB5 des postures 150 à 179 (emplacement 8) sont réparties par `place_images` (`tools/roomtest_build.py`), les plus grandes d'abord :
 1. fin du fichier `KIDGFX.BIN`, en mémoire graphique (32759 octets sur 32768 utilisés) ;
-2. après CHTAB3 en RAM, jusqu'au journal `$A800` (fin à `$A7F9`) ;
+2. après CHTAB3 en RAM, jusqu'aux listes d'images `$AC00` ;
 3. le reste sous CHTAB3 (`ramlow.bin`, 4406 octets), au-dessus de la HAL.
 
 La mémoire d'images est pleine : toute nouvelle table demandera de libérer de la place ou de charger à la demande.
@@ -207,3 +207,7 @@ La mémoire d'images est pleine : toute nouvelle table demandera de libérer de 
 À la suite des routines de combat, une fenêtre reçoit le fichier `OVLn.BIN` du niveau (`load_ovl`, API 3,2), relu à chaque début de niveau et après une mort. Elle commence par deux sauts fixes, visés par la table de `misc.asm` : `+0` `BONESRISE`, `+3` `REFLECTION`. Une routine absente est remplacée par `rts`, car `REFLECTION` est appelée à chaque trame à tous les niveaux. Fenêtre : la taille du plus grand fichier (148 octets) ; les images commencent après.
 
 Pour ajouter le code d'un niveau : une tranche de `MISC` dans `OVERLAYS` (`tools/roomtest_build.py`), et au besoin un saut de plus dans `OVL_ENTRIES`. Le code des modules d'origine (`MIRAPPEAR`, `SMASHMIRROR`) reste à sa place.
+
+## Index des images (US-060)
+
+4 octets par image (adresse, hauteur, largeur). Une table s'arrête à sa dernière image présente. Les deux tables « inversées » du décor (mode AND, 6 images) ne gardent que leurs images réelles, précédées de la liste de leurs numéros (`inv1_keys`, `inv3_keys`) : `lookup` y cherche le numéro.

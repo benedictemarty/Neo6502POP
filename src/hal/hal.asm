@@ -795,13 +795,35 @@ op_mask:
 ; ------------------------------------------------------------------
 ; lookup : slot, eimg -> roff, rw, rh, rstride, rwreal0, rbytes ; C=1 si absente
 lookup:
-        ldx slot                      ; image au-delà de l'index de sa table : absente
+        ldx slot
         lda eimg
         and #$7F
-        cmp slot_count,x
-        bcc +
+        sta lk_idx
+        cpx #1                        ; tables inversées : le numéro devient un rang
+        bne lk_not1
+        ldx slot_count+1
+-       dex
+        bmi lk_absent
+        cmp inv1_keys,x
+        bne -
+        bra lk_ranked
+lk_not1:
+        cpx #3
+        bne lk_dense
+        ldx slot_count+3
+-       dex
+        bmi lk_absent
+        cmp inv3_keys,x
+        bne -
+lk_ranked:
+        stx lk_idx
+        bra lk_found
+lk_dense:
+        cmp slot_count,x              ; au-delà de l'index de sa table : absente
+        bcc lk_found
+lk_absent:
         jmp lk_none
-+
+lk_found:
         lda slot
         asl a
         tax
@@ -811,9 +833,8 @@ lookup:
         sta ptr+1
         ora ptr
         beq lk_none                   ; table non chargée
-        lda eimg
-        and #$7F
-        sta tmp                       ; + idx*4
+        lda lk_idx
+        sta tmp                       ; + rang*4
         stz tmp+1
         asl tmp
         rol tmp+1
@@ -1306,6 +1327,7 @@ py       .byte 0
 pad      .byte 0
 tmp      .word 0
 rowbuf   .fill 8, 0
+lk_idx   .byte 0
 
 srcrect  .byte 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0
 tgtrect  .byte 0, 0, $80, 0, <320, >320, 0, 0, 0, 0, 0, 0

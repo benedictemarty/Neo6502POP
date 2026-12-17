@@ -25,6 +25,9 @@ HAL_SYMBOLS = ["genCLS", "bgX", "bgY", "bgIMG", "bgOP", "fgX", "fgY", "fgIMG", "
 #   0-3 : décor, table 1/2 x normal/inversé (bit 7 de l'image, mode AND)
 #   4-10 : tables des personnages 0-6 (chtable1..7, midTAB)
 N_SLOTS = 11
+# tables inversées du décor : quelques images seulement (mode AND), l'index ne garde qu'elles,
+# précédé de la liste de leurs numéros (inv1_keys, inv3_keys)
+SPARSE_SLOTS = (1, 3)
 
 
 def bg_slots(bg_names):
@@ -57,9 +60,11 @@ def index_lines(where, slots, ram=None):
     ram = ram or {}
     lines = []
     # un index s'arrête à la dernière image présente de sa table (la place manque)
-    count = {slot: max((i + 1 for i in range(128)
-                        if where.get((name, i, False, variant)) is not None), default=0)
-             for slot, (name, variant) in slots.items()}
+    present = {slot: [i for i in range(128) if where.get((name, i, False, variant)) is not None]
+               for slot, (name, variant) in slots.items()}
+    numbers = {slot: found if slot in SPARSE_SLOTS else list(range(max(found, default=-1) + 1))
+               for slot, found in present.items()}
+    count = {slot: len(found) for slot, found in numbers.items()}
     lines.append("slot_count")
     lines += [f"        .byte {count.get(slot, 0)}" for slot in range(N_SLOTS)]
     lines.append("idx_ptr")
@@ -67,10 +72,13 @@ def index_lines(where, slots, ram=None):
         lines.append(f"        .word idx_{slot}" if slot in slots else "        .word 0")
     for slot, (name, variant) in sorted(slots.items()):
         lines.append(f"idx_{slot}                           ; {name} {variant}")
-        for idx in range(count[slot]):
+        for idx in numbers[slot]:
             p = where.get((name, idx, False, variant))
             lo, hi, height, width = index_entry(p, slot, ram)
             lines.append(f"        .byte ${lo:02x}, ${hi:02x}, {height}, ${width:02x}")
+    for slot in SPARSE_SLOTS:
+        lines.append(f"inv{slot}_keys")
+        lines += [f"        .byte {n}" for n in numbers.get(slot, [])]
     return lines
 
 

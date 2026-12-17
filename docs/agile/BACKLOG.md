@@ -34,6 +34,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-057 | En tant que développeur, je veux une carte mémoire unique et contrôlée. | P1 | 3 | Terminé (sprint 7, v0.26.0) dans l'émulateur |
 | US-058 | En tant que développeur, je veux connaître la RAM réellement libre et m'en servir. | P1 | 5 | Terminé (sprint 7, v0.27.0) dans l'émulateur |
 | US-059 | En tant que développeur, je veux un jeu sans code ni mémoire réservés aux essais. | P1 | 3 | Terminé (sprint 7, v0.28.0) dans l'émulateur |
+| US-060 | En tant que développeur, je veux un index d'images compact. | P1 | 3 | Terminé (sprint 7, v0.29.0) dans l'émulateur |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |
