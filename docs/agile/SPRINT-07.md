@@ -32,3 +32,6 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 
 ## Revue (US-065, v0.34.0, 2026-12-17)
 - 344 tests passent dans l'émulateur. Gain sur la carte non mesuré. Bloc haut : 7 octets libres.
+
+## Revue (US-066, v0.35.0, 2026-12-17)
+- Sur la carte : 511 ms avec sept fichiers, 293 ms avec un seul ; niveau 3 atteint, écran identique à l'émulateur sous la ligne 40.

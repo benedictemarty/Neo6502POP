@@ -90,7 +90,20 @@ python3 ~/depot-civ/patient.py carte_pi.py ecran ecran.bin
 
 Firmware Trinity 0.16.119. `POP` démarre et affiche la salle de départ du niveau 1 ([copie de l'écran](carte-pop-20261217.png), relue par la sonde). Comparée à l'œil seulement. **Non essayés** : les touches, la manette, la vitesse, le changement de salle.
 
-Version 0.34.0 déposée ensuite : le même écran s'affiche au démarrage. Le chargement d'un jeu d'images (`CHSn.BIN`, US-065) n'a lieu qu'au changement d'adversaire : il n'est **pas encore essayé sur la carte**. Les anciens fichiers `CHSnG.BIN` à `CHSnI.BIN` restent dans `\POP`, inutilisés.
+### Changement d'images d'adversaire (US-066)
+
+Version d'essai à commandes enregistrées : le prince prend la sortie du niveau 2. `carte_pi.py chrono` mesure par la sonde le temps entre le début du chargement et la fin du début du niveau 3 (images de l'adversaire et code du niveau). Trois essais par version, aucune erreur.
+
+| Version | Durée |
+|---|---|
+| 0.33.0, sept fichiers | 511, 511, 512 ms |
+| 0.34.0, un fichier | 293, 293, 293 ms |
+
+Gain : environ 218 ms, soit 36 ms par ouverture évitée. C'est deux fois moins que ce que le banc laissait prévoir (environ 70 ms) ; la cause n'est pas connue.
+
+L'écran final, relu par la sonde ([copie](carte-niveau3-20261217.png)), est identique au pixel près à celui de l'émulateur sous la ligne 40 ; le haut est recouvert par le bandeau de NeoDOS, réaffiché à la fin du programme d'essai.
+
+Les versions d'essai restent sur la clé dans `\POP\E33` et `\POP\E34`. Les anciens fichiers `CHSnG.BIN` à `CHSnI.BIN` restent dans `\POP`, inutilisés.
 
 Mesures du banc (une seule exécution, aucune erreur) :
 

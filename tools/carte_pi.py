@@ -7,10 +7,12 @@ dossier \\POP de la clé, sauvegarde tout fichier qu'il remplace et relit ce qu'
 Rien n'est écrit en flash.
 
 Usage (depuis ~/depot-pop, fichiers à déposer dans ./fichiers) :
-  carte_pi.py deposer
+  carte_pi.py deposer [--dossier /POP/SOUS]
   carte_pi.py taper TEXTE [TEXTE ...]     chaque texte suivi d'Entrée
   carte_pi.py lire NOM SORTIE             fichier \\POP\\NOM
   carte_pi.py ecran SORTIE                mémoire vidéo brute (76 800 octets)
+  carte_pi.py chrono NOM JEU NIVEAU AVANT ADR_JEU ADR_NIVEAU ADR_ERREURS
+                                          lance NOM et chronomètre son changement d'images
 """
 import argparse
 import hashlib
@@ -26,6 +28,7 @@ FR_EXIST = 8
 # file du clavier et mémoire vidéo de Trinity 0.16.119 (arm-none-eabi-nm sur l'ELF)
 FILE, TETE, QUEUE = 0x20007D68, 0x20039AE2, 0x20039AE3
 VIDEO, VIDEO_TAILLE = 0x2002681C, 76800
+RAM_6502 = 0x2000DF60                 # cpuMemory
 
 
 def taper(sonde, texte, pause=2.0):
@@ -40,13 +43,40 @@ def taper(sonde, texte, pause=2.0):
     time.sleep(pause)
 
 
-def deposer(depot, fichiers, anciens):
+def dans_le_projet(dossier):
+    """Seuls \\POP et ses sous-dossiers sont écrits."""
+    morceaux = dossier.split("/")
+    if not (dossier == DOSSIER or (dossier.startswith(DOSSIER + "/") and ".." not in morceaux)):
+        sys.exit(f"dossier refusé : {dossier} (seulement {DOSSIER})")
+    return dossier
+
+
+def chrono(sonde, texte, jeu, niveau, avant, adr_jeu, adr_niveau, delai=240.0, horloge=time.monotonic):
+    """Secondes entre le début du chargement (« loadedset » passe à JEU) et la fin du début de
+    niveau (POP_level passe à NIVEAU), une fois le programme TEXTE parti au niveau AVANT."""
+    def octet(a):
+        return sonde.lire(RAM_6502 + a, 1)[0]
+
+    def attendre(condition, quoi):
+        fin = horloge() + delai
+        while not condition():
+            if horloge() > fin:
+                sys.exit(f"délai dépassé : {quoi}")
+        return horloge()
+
+    taper(sonde, texte, pause=0)
+    attendre(lambda: octet(adr_niveau) == avant and octet(adr_jeu) != jeu, "départ du programme")
+    debut = attendre(lambda: octet(adr_jeu) == jeu, "début du chargement")
+    return attendre(lambda: octet(adr_niveau) == niveau, "fin du chargement") - debut
+
+
+def deposer(depot, fichiers, anciens, dossier=DOSSIER):
     """[(nom, état)] ; état : « identique » (rien écrit), « écrit » ou « remplacé »."""
-    depot._nom(DOSSIER)
+    depot._nom(dans_le_projet(dossier))
     depot.commande(6, tolere=(FR_EXIST,))
     bilan = []
     for f in fichiers:
-        chemin = f"{DOSSIER}/{f.name}"
+        chemin = f"{dossier}/{f.name}"
         donnees = f.read_bytes()
         ancien = depot.lire_fichier(chemin)
         if ancien == donnees:
@@ -66,7 +96,11 @@ def deposer(depot, fichiers, anciens):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("deposer")
+    sub.add_parser("deposer").add_argument("--dossier", default=DOSSIER)
+    c = sub.add_parser("chrono")
+    c.add_argument("nom")
+    for champ in ("jeu", "niveau", "avant", "adr_jeu", "adr_niveau", "adr_erreurs"):
+        c.add_argument(champ, type=lambda v: int(v, 0))
     sub.add_parser("taper").add_argument("textes", nargs="+")
     lire = sub.add_parser("lire")
     lire.add_argument("nom")
@@ -84,6 +118,10 @@ def main(argv=None):
         if args.cmd == "taper":
             for texte in args.textes:
                 taper(sonde, texte)
+        elif args.cmd == "chrono":
+            s = chrono(sonde, args.nom, args.jeu, args.niveau, args.avant, args.adr_jeu, args.adr_niveau)
+            time.sleep(3)
+            print(f"chargement {s * 1000:.0f} ms, erreurs {sonde.lire(RAM_6502 + args.adr_erreurs, 1)[0]}")
         elif args.cmd == "ecran":
             args.sortie.write_bytes(sonde.lire(VIDEO, VIDEO_TAILLE))
         else:
@@ -91,7 +129,7 @@ def main(argv=None):
             depot.prendre()
             try:
                 if args.cmd == "deposer":
-                    bilan = deposer(depot, sorted(Path("fichiers").iterdir()), Path("anciens"))
+                    bilan = deposer(depot, sorted(Path("fichiers").iterdir()), Path("anciens"), args.dossier)
                     print(f"{len(bilan)} fichiers, {sum(e != 'identique' for _, e in bilan)} écrits")
                 else:
                     donnees = depot.lire_fichier(f"{DOSSIER}/{args.nom}")

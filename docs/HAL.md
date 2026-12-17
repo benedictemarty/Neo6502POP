@@ -219,7 +219,7 @@ Palais, images du garde (jeu 2, comme le niveau 4) et aucun code propre (`OVL0.B
 ## Images de l'adversaire : un fichier par jeu (US-065)
 
 - `CHSn.BIN` (n : jeu) contient les sept parties G, A, B, C, D, E, I à la suite. Devant chacune, 4 octets : adresse (`$FFFF` : mémoire graphique) et longueur (0 : partie vide). Ce sont les paramètres de sa lecture par `3,8`.
-- `load_chset` ouvre le fichier une fois (`3,4`, canal 2), le lit à la suite et le ferme. Sur la carte, chaque ouverture coûte environ 70 ms (mesure dans `CARTE.md`) : il y en avait sept, il n'y en a plus qu'une. Le gain réel n'est **pas encore mesuré**.
+- `load_chset` ouvre le fichier une fois (`3,4`, canal 2), le lit à la suite et le ferme. Sur la carte, chaque ouverture coûte environ 70 ms (mesure dans `CARTE.md`) : il y en avait sept, il n'y en a plus qu'une. Gain mesuré sur la carte : 511 ms avant, 293 ms après (`CARTE.md`).
 - Un fichier tronqué compte une erreur : seule la dernière lecture est contrôlée, toute troncature la raccourcit.
 - Le plan prévoyait `3,27` ; `3,8` suffit, car il accepte aussi la mémoire graphique, et son code est plus court.
 - Place : le bloc haut n'a plus que 7 octets libres, et la variante d'essai « redessin complet » est pleine à quelques octets près. Le prochain ajout demandera de refaire de la place.
