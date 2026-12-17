@@ -142,7 +142,7 @@ Chaque jeu est indépendant : `place_images` répartit ses images de combat dans
 - `ctrlplayer`, la séquence `climbstairs` et la dalle de sortie sont ceux d'origine. La séquence incrémente `NextLevel` ; `check_level` (`roomtest.asm`, bloc `$F990`) reprend le test de `MainLoop`.
 - Le niveau suivant passe par le même chemin que la mort : `level_start` relit le niveau depuis la clé. La force maximale atteinte est conservée, et l'épée est donnée à partir du niveau 2.
 - `entrance` (TOPCTRL) referme la porte d'arrivée. Un essai qui déplace le départ ne l'appelle pas : il refermerait la sortie de la salle choisie.
-- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 6. Au-delà, le niveau courant recommence.
+- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 7. Au-delà, le niveau courant recommence.
 - Les images de la montée (postures 217 à 228) sont dans `CHTAB1`, déjà chargée.
 - Non repris : `yellowcheck` (protection contre la copie), écrans de la princesse, messages et musiques.
 
@@ -247,6 +247,25 @@ Ajouter un niveau : le mettre dans `PLAYABLE_LEVELS` et `LEVEL_SET` (`tools/room
 - Palais et gros garde : jeu d'images 3 (`IMG.CHTAB4.FAT`), groupe 18 de `POP.BNK`. Marges : 2 octets en mémoire graphique, 2 370 sous la HAL.
 - L'ombre de la salle 1 est celle d'origine : `ADDGUARD` la place, `ShadLevel6` (`AUTO`) la fait avancer sur la dalle quand le prince est en posture 43 (saut avec élan) à une abscisse inférieure à `$80`.
 - Tomber de la salle 1 mène au niveau suivant. Ce test fait partie de `NextFrame` (`TOPCTRL.S`), que la boucle du portage remplace : il est reporté dans `roomtest.asm`, après `cutguard`. Le test du niveau 12, au même endroit, reste à reporter.
-- Le niveau 7 n'étant pas porté, la chute fait recommencer le niveau 6.
 - Non traités : la musique de danger de la salle 1 et la scène de la princesse entre certains niveaux.
 - Non vérifié par un essai : le franchissement complet du vrai gouffre (l'essai de l'ombre le comble).
+
+## Niveau 7 (US-072)
+
+- Donjon et garde : jeu d'images 0. `bgset` 2 et `chset` 2 de l'original ne demandent pas d'images nouvelles (le code ne distingue que la valeur 1, palais).
+- Le prince arrive en tombant de la salle 17 (`STARTKID` d'origine) ; bouton maintenu, il s'agrippe au rebord de la salle 1.
+- `yellowflag` est mis à `$80` au début du niveau : sans cela, `STARTKID` arme `timebomb`, la seconde protection contre la copie, qui abîme le décodage des images.
+- `level_start` arme `CUTTIMER` à 2, comme `drawbg` : sans cela, le prince, encore au-dessus de l'écran, passait aussitôt dans la salle du dessous.
+
+## Ce que la boucle reprend de `MainLoop` et `DoKid`
+
+La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaît sans erreur. Ajoutés avec US-072 : `misctimers` (avant `NextFrame`) et `wtlessflash` (dans `DoKid`, sans quoi l'apesanteur d'une fiole ne finissait jamais). Non repris : l'inversion de l'écran d'une potion, les sons, les musiques, les messages.
+
+## Index et changement de décor (US-073)
+
+- Seuls le répertoire et l'index sont rechargés avec un jeu d'images. Le code, lui, contenait l'adresse des listes `inv1_keys` et `inv3_keys`, différente au donjon et au palais : après un changement de décor en cours de partie (niveau 3 vers 4, 6 vers 7), des images du décor manquaient.
+- Ces listes sont maintenant à place et taille fixes (8 numéros) devant les index. Un essai vérifie que le code est identique pour tous les jeux.
+
+## Remises à zéro de `RESTART` (US-074)
+
+`level_start` reproduit une partie de `RESTART` (`TOPCTRL.S`). Il lui manquait `initCDbuf` (tampons de détection des collisions), `PreRecPtr` et `PlayCount` (séquence enregistrée de l'ombre) et `cutorder`. Sans `initCDbuf`, au premier lancement, les tampons vierges pouvaient repousser le prince à la première trame : constaté sur un départ d'essai, sur la rangée du bas de la salle 15.

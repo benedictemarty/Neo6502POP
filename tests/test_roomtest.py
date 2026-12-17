@@ -418,8 +418,7 @@ def test_hal_index_stops_at_last_image_of_each_table():
 
     where = {("T", i, False, "normal"): Placement() for i in (1, 3)}
     lines = hal_build.index_lines(where, {0: ("T", "normal")})
-    entries = lines[lines.index(next(l for l in lines if l.startswith("idx_0 "))) + 1:
-                    lines.index("inv1_keys")]
+    entries = lines[lines.index(next(l for l in lines if l.startswith("idx_0 "))) + 1:]
     assert len(entries) == 4                                  # images 0 à 3, pas 128
     assert entries[1] == "        .byte $34, $12, 4, $01"     # adresse, hauteur, octets
     assert lines[lines.index("slot_count") + 1] == "        .byte 4"
@@ -436,7 +435,7 @@ def test_hal_index_keeps_only_present_inverted_images():
     lines = hal_build.index_lines(where, {1: ("T", "inverted")})
     assert lines[lines.index("slot_count") + 2] == "        .byte 2"
     start = lines.index(next(l for l in lines if l.startswith("idx_1 "))) + 1
-    assert len(lines[start:lines.index("inv1_keys")]) == 2
+    assert len(lines[start:]) == 2
     assert lines[lines.index("inv1_keys") + 1:][:2] == ["        .byte 3", "        .byte 109"]
 
 
@@ -1308,9 +1307,52 @@ def test_shadow_steps_forward_when_the_prince_jumps(tmp_path_factory, run, jump,
 
 
 @needs_neo
-def test_falling_from_room_1_of_level_6_ends_the_level(tmp_path_factory):
-    """Le niveau 7 n'est pas porté : le niveau 6 recommence (sans cela, chute sans fin)."""
-    res = level_6(tmp_path_factory, "plunge", PLUNGE_ROOM, 19, [0] * SETTLE + [LEFT] * 24 + [0] * 70)
-    falling = [f for f in res["frames"] if f[0] == 106]
-    assert falling and res["frames"][-1][0] == 15           # debout : le niveau a recommencé
-    assert res["var"]("level") == res["var"]("NextLevel") == 6
+def test_falling_from_room_1_of_level_6_loads_level_7(tmp_path_factory):
+    """Niveau 7 : le prince arrive en tombant de la salle 17 dans la salle 1. La protection
+    contre la copie (« timebomb ») reste désarmée."""
+    held = [0] * SETTLE + [LEFT] * 24 + [BUTTON] * 62        # bouton : s'agripper au rebord
+    res = level_6(tmp_path_factory, "plunge", PLUNGE_ROOM, 19, held,
+                  view=(7, level.load(7).room(17).down))
+    assert any(f[0] == 106 for f in res["frames"])
+    assert res["var"]("level") == res["var"]("NextLevel") == 7
+    assert res["var"]("KidScrn") == level.load(7).room(17).down
+    assert res["var"]("timebomb") == 0 and res["var"]("KidLife") == 0xFF
+    assert res["frames"][-1][0] == 91                       # suspendu au rebord
+    assert_chset_in_memory(res["out"], 0)                   # donjon et garde
+    assert outside_meter(res) == []
+
+
+# ---------------------------------------------------------------------------
+# US-072 : niveau 7 et fin de l'apesanteur
+# ---------------------------------------------------------------------------
+@needs_neo
+def test_float_potion_wears_off(tmp_path_factory):
+    """DoKid d'origine : « wtlessflash » décompte l'apesanteur (200 trames)."""
+    res = drink(tmp_path_factory, FLASK_BLOCK - 1, "r", potion=3)
+    assert 0 < res["var"]("weightless") < 200
+    assert res["errors"] == {"0000"}
+
+
+def test_hal_code_is_the_same_for_every_set(tmp_path):
+    """Seuls le répertoire et l'index sont rechargés avec un jeu : le code de la couche
+    matérielle, avant eux, ne doit dépendre d'aucun jeu."""
+    roomtest_build.build(tmp_path, 1, 1, kid=True)
+    codes = []
+    for n in range(len(roomtest_build.SETS)):
+        directory = tmp_path / f"hal_set{n}"
+        start = int(re.search(r"^slot_count\s*=\s*\$(\w+)", (directory / "hal.sym").read_text(),
+                              re.M)[1], 16)
+        codes.append((directory / "hal.bin").read_bytes()[:start - hal_build.HAL_ADDR])
+    assert codes == [codes[0]] * len(codes)
+
+
+@needs_neo
+def test_stairs_of_level_3_lead_to_the_palace(tmp_path_factory):
+    """Niveau 4 : le décor passe du donjon au palais en cours de partie."""
+    old = level.load(3)
+    room, block = next((r.number, i) for r in old.rooms for i, t in enumerate(r.tiles)
+                       if level.PIECES[t.piece] == "exit" and r.number != old.kid_room)
+    res = stairs(tmp_path_factory, "level4", 3, room, block, (4, level.load(4).kid_room))
+    assert res["var"]("level") == 4
+    assert_chset_in_memory(res["out"], 2)
+    assert outside_meter(res) == []

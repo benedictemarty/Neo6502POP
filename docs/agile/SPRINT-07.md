@@ -55,3 +55,7 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 ## Revue (US-071, v0.39.1, 2026-12-17)
 - Paquet carte complet ; l'essai compare désormais chaque fichier lu par le jeu au paquet.
 - Essais : 362 réussis dans l'émulateur.
+
+## Revue (US-072, v0.40.0, 2026-12-17)
+- Niveau 7 jouable. Trois défauts antérieurs trouvés et corrigés (US-073, US-074, apesanteur).
+- Essais : 365 réussis dans l'émulateur. Pas déposé sur la carte.

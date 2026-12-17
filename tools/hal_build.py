@@ -28,6 +28,9 @@ N_SLOTS = 11
 # tables inversées du décor : quelques images seulement (mode AND), l'index ne garde qu'elles,
 # précédé de la liste de leurs numéros (inv1_keys, inv3_keys)
 SPARSE_SLOTS = (1, 3)
+# Leurs listes de numéros sont à place et taille fixes, devant les index de taille variable :
+# leur adresse est dans le code, qui n'est pas rechargé avec un jeu d'images.
+SPARSE_KEYS = 8
 
 
 def bg_slots(bg_names):
@@ -70,15 +73,18 @@ def index_lines(where, slots, ram=None):
     lines.append("idx_ptr")
     for slot in range(N_SLOTS):
         lines.append(f"        .word idx_{slot}" if slot in slots else "        .word 0")
+    for slot in SPARSE_SLOTS:
+        keys = numbers.get(slot, [])
+        if len(keys) > SPARSE_KEYS:
+            raise ValueError(f"table inversée {slot} : plus de {SPARSE_KEYS} images")
+        lines.append(f"inv{slot}_keys")
+        lines += [f"        .byte {n}" for n in keys + [0] * (SPARSE_KEYS - len(keys))]
     for slot, (name, variant) in sorted(slots.items()):
         lines.append(f"idx_{slot}                           ; {name} {variant}")
         for idx in numbers[slot]:
             p = where.get((name, idx, False, variant))
             lo, hi, height, width = index_entry(p, slot, ram)
             lines.append(f"        .byte ${lo:02x}, ${hi:02x}, {height}, ${width:02x}")
-    for slot in SPARSE_SLOTS:
-        lines.append(f"inv{slot}_keys")
-        lines += [f"        .byte {n}" for n in numbers.get(slot, [])]
     return lines
 
 

@@ -112,6 +112,7 @@ anim_loop:
         stz POP_ChgKidStr     ; MainLoop d'origine
         stz POP_ChgOppStr
         stz POP_SongCue       ; pas de son : la musique de mort est déjà « finie »
+        jsr POP_misctimers    ; MainLoop d'origine, avant NextFrame
         jsr POP_animmobs
         jsr POP_animtrans
         jsr POP_bonesrise     ; niveau 3 : le squelette se relève
@@ -121,6 +122,7 @@ anim_loop:
         jsr POP_rereadblocks
         jsr POP_unholy
         jsr POP_ctrlplayer
+        jsr POP_wtlessflash   ; DoKid : l'apesanteur d'une fiole prend fin
         lda POP_CharScrn
         beq kid_skip
         jsr POP_animchar
@@ -748,6 +750,8 @@ level_start:
         lda level_bgset-1,x   ; donjon ou palais
         sta POP_BGset1
         stz POP_timebomb      ; decodeim fait « ora timebomb »
+        lda #$80              ; protection contre la copie passée : sinon STARTKID, au
+        sta POP_yellowflag    ; niveau 7, arme « timebomb »
         lda #86               ; pas d'adversaire
         sta POP_ShadFace
         stz POP_nummob
@@ -776,7 +780,6 @@ level_start:
         stz POP_msgtimer
         stz POP_message
         stz POP_vibes
-        stz POP_CUTTIMER
         stz POP_cutplan
         stz POP_joyon         ; clavier
         stz POP_ManCtrl
@@ -792,7 +795,12 @@ level_start:
         lda #$ff              ; initgame : pas de limite de temps
         sta POP_MinLeft
         sta POP_SecLeft
-        jsr POP_startkid
+        stz POP_PreRecPtr     ; séquence enregistrée de l'ombre (niveau 5) : à rejouer
+        stz POP_PlayCount
+        lda #$ff
+        sta POP_cutorder
+        jsr POP_initCDbuf     ; tampons de collision : ceux de la salle précédente, ou
+        jsr POP_startkid      ; vierges au premier lancement, repoussaient le prince
 .if KIDHURT > 0
         lda POP_KidStrength   ; essais : points de vie déjà perdus
         sec
@@ -810,6 +818,8 @@ level_start:
         lda POP_VisScrn
         sta POP_SCRNUM
         ; DoSure : décor
+        lda #2                ; drawbg : pas de changement de salle avant 2 trames (au
+        sta POP_CUTTIMER      ; niveau 7, le prince entre en tombant, encore hors écran)
         jsr POP_ZEROLSTS
         jsr POP_SURE
         jsr POP_zeropeels
