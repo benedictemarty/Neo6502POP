@@ -1406,3 +1406,25 @@ def test_the_mouse_opens_the_gate_and_leaves(tmp_path_factory):
     gate = mem[roomtest_build.LEVEL_ADDR + level.OFF_BLUESPEC + (MOUSE_ROOM - 1) * 30 + 3]
     assert gate > 100                                       # la grille est montée
     assert res["var"]("ShadFace") == 86                     # la souris est repartie
+
+
+# ---------------------------------------------------------------------------
+# US-076 : niveau 9
+# ---------------------------------------------------------------------------
+@needs_neo
+def test_stairs_of_level_8_lead_to_level_9(tmp_path_factory):
+    old = level.load(8)
+    room, block = next((r.number, i) for r in old.rooms for i, t in enumerate(r.tiles)
+                       if level.PIECES[t.piece] == "exit" and r.number != old.kid_room)
+    res = stairs(tmp_path_factory, "level9", 8, room, block, (9, level.load(9).kid_room))
+    assert res["var"]("level") == res["var"]("NextLevel") == 9
+    assert res["var"]("KidScrn") == level.load(9).kid_room
+    assert_chset_in_memory(res["out"], 0)                   # donjon et garde
+    assert outside_meter(res) == []
+
+
+def test_level_9_has_two_upside_down_potions():
+    """Type 4 (écran retourné, pas encore rendu) : salles 7 et 10."""
+    rooms = [r.number for r in level.load(9).rooms for t in r.tiles
+             if level.PIECES[t.piece] == "flask" and t.spec == 4]
+    assert rooms == [7, 10]

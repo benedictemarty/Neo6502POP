@@ -62,3 +62,6 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 
 ## Revue (US-075, v0.41.0, 2026-12-18)
 Niveau 8 porté (MOUSERESCUE). 368 tests passent. Non essayé sur la carte. Limite connue : 5 pixels restent au bord de la grille de la salle 16 en rendu incrémental, cause non établie.
+
+## Revue (US-076, v0.42.0, 2026-12-18)
+Niveau 9 porté. 370 tests passent. Non essayé sur la carte. Retournement d'écran à porter (US-077).

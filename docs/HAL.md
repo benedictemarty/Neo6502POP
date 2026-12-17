@@ -142,7 +142,7 @@ Chaque jeu est indépendant : `place_images` répartit ses images de combat dans
 - `ctrlplayer`, la séquence `climbstairs` et la dalle de sortie sont ceux d'origine. La séquence incrémente `NextLevel` ; `check_level` (`roomtest.asm`, bloc `$F990`) reprend le test de `MainLoop`.
 - Le niveau suivant passe par le même chemin que la mort : `level_start` relit le niveau depuis la clé. La force maximale atteinte est conservée, et l'épée est donnée à partir du niveau 2.
 - `entrance` (TOPCTRL) referme la porte d'arrivée. Un essai qui déplace le départ ne l'appelle pas : il refermerait la sortie de la salle choisie.
-- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 8. Au-delà, le niveau courant recommence.
+- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 9. Au-delà, le niveau courant recommence.
 - Les images de la montée (postures 217 à 228) sont dans `CHTAB1`, déjà chargée.
 - Non repris : `yellowcheck` (protection contre la copie), écrans de la princesse, messages et musiques.
 
@@ -276,3 +276,8 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 - Une fois la sortie ouverte, rester en salle 16 pendant 150 trames fait venir la souris (`misctimers`). `MOUSERESCUE`, routine de `MISC`, est le code propre du niveau 8 (rang 6 de la table de sauts, fenêtre à la suite des routines de combat). `MouseProg` (`AUTO`) la pilote et ses images sont dans `CHTAB2`.
 - La référence des essais lit maintenant `LINKMAP` en mémoire : une dalle enfoncée se dessine à plat.
 - Limite connue : après la montée de la grille de la salle 16, 5 pixels restent au bord (colonne 112) en rendu incrémental ; le redessin complet est exact. Cause non établie, et non vérifié sur d'autres grilles.
+
+## Niveau 9 (US-076)
+- Donjon et garde : jeu d'images 0. Aucun code propre au niveau trouvé.
+- Types de fioles dans le fichier de niveau (`BLUESPEC`, avant décalage au chargement) : 1 soin, 2 vie en plus, 3 apesanteur, 4 écran retourné, 5 poison.
+- Salles 7 et 10 : type 4. `inverty` est un `rts` : la potion est bue, sans effet visible. Retournement à porter (US-077).
