@@ -51,3 +51,7 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 - Niveau 6 jouable ; la vérification de chute de `NextFrame`, absente de la boucle du portage, est reportée.
 - Le niveau 7 n'est pas porté : la chute fait recommencer le niveau 6.
 - Essais : 362 réussis dans l'émulateur. Franchissement du vrai gouffre non couvert. Pas essayé sur la carte.
+
+## Revue (US-071, v0.39.1, 2026-12-17)
+- Paquet carte complet ; l'essai compare désormais chaque fichier lu par le jeu au paquet.
+- Essais : 362 réussis dans l'émulateur.

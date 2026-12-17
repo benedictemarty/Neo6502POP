@@ -200,6 +200,13 @@ def test_key_package_contains_playable_game(tmp_path):
     build_carte.build(tmp_path / "carte")
     assert (tmp_path / "carte/POP.NEO").stat().st_size > 0
     assert (tmp_path / "carte/KIDGFX.BIN").stat().st_size > 0
+    # tout ce que le jeu lit sur la clé est dans le paquet, banques comprises
+    import roomtest_build
+    storage = tmp_path / "carte_work/play/storage"
+    assert (tmp_path / "carte/POP.BNK").stat().st_size > 0
+    for f in storage.iterdir():
+        assert (tmp_path / "carte" / f.name).read_bytes() == f.read_bytes()
+    assert set(roomtest_build.read_bank(tmp_path / "carte/POP.BNK")) >= set(roomtest_build.PLAYABLE_LEVELS)
     # variante carte : pas de sortie réservée à l'émulateur
     src = (tmp_path / "carte_work/play/roomtest.asm").read_text(encoding="utf-8")
     assert "\nNEO = 0\n" in src

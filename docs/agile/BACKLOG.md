@@ -45,6 +45,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-068 | En tant qu'équipe, je veux savoir si des programmes chaînés conviennent pour le titre et les scènes. | P1 | 2 | Terminé (sprint 7, v0.37.0) dans l'émulateur |
 | US-069 | En tant que joueur, je veux que les niveaux et leurs images viennent d'un seul fichier de banques sur la clé, pour pouvoir porter tous les niveaux. | P1 | 3 | Terminé (sprint 7, v0.38.0) dans l'émulateur |
 | US-070 | En tant que joueur, je veux jouer le niveau 6 : le gros garde, l'ombre et la chute. | P1 | 3 | Terminé (sprint 7, v0.39.0) dans l'émulateur |
+| US-071 | En tant qu'équipe, je veux que le paquet destiné à la carte contienne le fichier de banques. | P1 | 1 | Terminé (sprint 7, v0.39.1) dans l'émulateur |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |

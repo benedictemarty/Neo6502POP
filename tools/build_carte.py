@@ -6,7 +6,7 @@ Usage : tools/build_carte.py [-o DOSSIER]     (défaut build/carte)
 Produit :
   BLITBNCH.NEO + CHTAB1.BIN      prototype de rendu (lancé en $800) et ses images
   S0105.NEO, S0402.NEO           rendu de salle (niveau 1 salle 5, niveau 4 salle 2), lancé en $6000
-  POP.NEO + KIDGFX.BIN           jeu jouable (niveau 1), à essayer au clavier ou à la manette
+  POP.NEO, KIDGFX.BIN, POP.BNK   jeu jouable (depuis le niveau 1), à essayer au clavier ou à la manette
   CHARGEUR.NEO                   chargeur résident piloté par sonde SWD (tools/carte.py)
   BGDUN.BIN, BGPAL.BIN           images du décor pour le rendu de salle (donjon, palais)
 Aucun programme n'écrit dans la mémoire flash de la carte (ADR-004).
@@ -75,7 +75,7 @@ def build(out, neo_flag=0):
     pdir = work / "play"
     game = roomtest_run.package(pdir, 1, 1, "POP.NEO", emulator=False, play=True)
     shutil.copy(game, out / game.name)
-    for f in sorted((pdir / "storage").glob("*.BIN")):
+    for f in sorted((pdir / "storage").iterdir()):     # images et banques (POP.BNK)
         shutil.copy(f, out / f.name)
     return neo
 
