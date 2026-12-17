@@ -130,3 +130,19 @@ Mesures du banc (une seule exécution, aucune erreur) :
 Avec la sonde : `deposer`, puis `lancer BANC`, qui relit le rapport dans le journal ; l'enregistrer et le donner à `tools/banc.py`.
 
 Les chiffres sont connus (ci-dessus) : le chargement par `3,27` (étape 6 du plan mémoire) est justifié.
+
+## Chaînage de programmes (US-068)
+
+`python3 tools/chaine.py` prépare `build/chaine/`. `DEPART.NEO` remplit la mémoire graphique, pose des repères en RAM, ouvre un fichier, puis charge `SUITE.NEO` par `3,2` et saute à son adresse (`jmp $FF08`). `DEPART2.NEO` fait de même avec `GRANDE.NEO` (40 Ko, à peu près la taille du jeu). Chaque suite écrit `CHAINEn.TXT`.
+
+Mesuré sur la carte le 2026-12-17 (Trinity 0.16.119, trois essais chacun) :
+
+| Programme chargé | Durée | Page zéro, RAM haute | Mémoire graphique | Fichier resté ouvert |
+|---|---|---|---|---|
+| `SUITE.NEO` (432 octets) | 20 à 30 ms | conservées | conservée | lisible à la suite |
+| `GRANDE.NEO` (41 Ko) | 90 à 100 ms | conservées | conservée | lisible à la suite |
+
+- Le chronomètre compte par pas de 10 ms.
+- Les repères testés sont en `$00E0`, `$E000` et dans la mémoire graphique ; les autres zones n'ont pas été contrôlées.
+- Le bout de code qui charge (ici en `$0300`) ne doit pas être recouvert par le programme chargé.
+

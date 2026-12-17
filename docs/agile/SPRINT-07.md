@@ -38,3 +38,6 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 
 ## Revue (US-067, v0.36.0, 2026-12-17)
 - Marges du jeu : programme principal 377 octets, bloc haut 165 (7 avant). Rien de changé à l'écran ; non essayé sur la carte.
+
+## Revue (US-068, v0.37.0, 2026-12-17)
+- Sur la carte : 20 à 30 ms pour 432 octets, 90 à 100 ms pour 41 Ko ; RAM, mémoire graphique et fichier ouvert conservés.
