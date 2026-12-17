@@ -25,6 +25,7 @@ SLOT    = 13                          ; DECSTR
 ALERT   = 16
 BONES   = 12
 REFLECT = 9
+MOUSE   = 6
 
         * = $F900
 
@@ -47,6 +48,8 @@ REFLECT = 9
         jmp CMB_BONESRISE
         .elsif i == REFLECT
         jmp CMB_REFLECTION
+        .elsif i == MOUSE
+        jmp CMB_MOUSERESCUE
         .elsif i == POTION
         jmp CMB_POTIONEFFECT
         .elsif i == MARKKID

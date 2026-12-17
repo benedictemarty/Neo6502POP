@@ -1127,10 +1127,11 @@ def test_every_level_has_its_code(tmp_path_factory):
     res = mirror_room(tmp_path_factory, "ovl", [0] * SETTLE, 6)
     out = tmp_path_factory.mktemp("codes")
     roomtest_build.build(out, 1, 1, play=True)                # tous les niveaux jouables
-    code = {n: roomtest_build.read_level(out / "storage/POP.BNK", n)[1] for n in (1, 3, 4, 5)}
-    assert code[1] == code[5] == b"\x60\xea\xea" * 2            # aucun code : deux « rts »
-    assert code[3][0] == 0x4C and code[3][3] == 0x60          # squelette, pas de miroir
-    assert code[4][0] == 0x60 and code[4][3] == 0x4C          # miroir, pas de squelette
+    code = {n: roomtest_build.read_level(out / "storage/POP.BNK", n)[1] for n in (1, 3, 4, 5, 8)}
+    assert code[1] == code[5] == b"\x60\xea\xea" * 3            # aucun code : trois « rts »
+    # un saut par routine présente : squelette, miroir, souris
+    assert [code[n][0:9:3] for n in (3, 4, 8)] == [b"\x4c\x60\x60", b"\x60\x4c\x60",
+                                                  b"\x60\x60\x4c"]
     assert_overlay_in_memory(res["out"], 4)
 
 
@@ -1356,3 +1357,52 @@ def test_stairs_of_level_3_lead_to_the_palace(tmp_path_factory):
     assert res["var"]("level") == 4
     assert_chset_in_memory(res["out"], 2)
     assert outside_meter(res) == []
+
+
+# ---------------------------------------------------------------------------
+# US-075 : niveau 8, la souris
+# ---------------------------------------------------------------------------
+MOUSE, MOUSE_ROOM, MOUSE_TIMER = 24, 16, 150
+
+
+def level_8(tmp_path_factory, name, frames, timer):
+    """Le prince attend en salle 16, sortie ouverte ; le compteur de la souris part de TIMER."""
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(8, MOUSE_ROOM, tmp_path_factory.mktemp(name), NEO, kid=True,
+                           frames=frames + 1, inputs=[0] * frames, start=(MOUSE_ROOM, 1, "r"),
+                           exit_open=timer)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
+    res["frames"] = [[int(v, 16) for v in f] for f in frame_lines(res["journal"])]
+    assert all(f[4:] == [0, 0] for f in res["frames"]), res["journal"]
+    return res
+
+
+@needs_neo
+def test_no_mouse_before_its_time(tmp_path_factory):
+    res = level_8(tmp_path_factory, "early", 30, 1)
+    assert res["var"]("ShadFace") == 86                     # pas encore de souris
+    assert res["var"]("exitopen") == 31                     # le compteur avance
+
+
+@needs_neo
+def test_the_mouse_comes_to_the_rescue(tmp_path_factory):
+    res = level_8(tmp_path_factory, "mouse", 20, MOUSE_TIMER - 10)
+    from popdata import asmbin
+    assert res["var"]("ShadFace") != 86
+    shadow = asmbin.load("CTRL").symbols["ShadPosn"]
+    mem = (res["out"] / "memory.dump").read_bytes()
+    assert mem[shadow] in (186, 187, 188)                   # posture de la souris
+    assert any(e[3] & 0x7F in (0x44, 0x45, 0x46) for e in res["fast_lists"]["mid"])
+    assert outside_meter(res) == []
+
+
+@needs_neo
+def test_the_mouse_opens_the_gate_and_leaves(tmp_path_factory):
+    res = level_8(tmp_path_factory, "leaves", 60, MOUSE_TIMER - 5)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    gate = mem[roomtest_build.LEVEL_ADDR + level.OFF_BLUESPEC + (MOUSE_ROOM - 1) * 30 + 3]
+    assert gate > 100                                       # la grille est montée
+    assert res["var"]("ShadFace") == 86                     # la souris est repartie

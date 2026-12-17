@@ -49,6 +49,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-072 | En tant que joueur, je veux jouer le niveau 7. | P1 | 3 | Terminé (sprint 7, v0.40.0) dans l'émulateur |
 | US-073 | En tant que joueur, je veux un décor complet après un passage du donjon au palais ou l'inverse. | P1 | 2 | Terminé (sprint 7, v0.40.0) dans l'émulateur |
 | US-074 | En tant que joueur, je veux qu'un niveau commence comme dans l'original, sans collision fantôme. | P1 | 1 | Terminé (sprint 7, v0.40.0) dans l'émulateur |
+| US-075 | En tant que joueur, je veux jouer le niveau 8. | P1 | 3 | Terminé (sprint 7, v0.41.0) dans l'émulateur |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |

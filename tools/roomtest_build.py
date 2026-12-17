@@ -53,9 +53,10 @@ COMBAT_SLICES = [("VANISHCHAR", "V_rts_1499 rts"), ("FIRSTGUARD", " ;  Mark stre
 # Code propre à un niveau : une fenêtre chargée au changement de niveau (rangé avec lui dans POP.BNK ; n :
 # numéro du niveau, 0 : aucun code). Elle commence par ces sauts ; « rts » pour les routines
 # qu'elle ne contient pas, car MISC les appelle à chaque niveau.
-OVL_ENTRIES = ["BONESRISE", "REFLECTION"]
+OVL_ENTRIES = ["BONESRISE", "REFLECTION", "MOUSERESCUE"]
 OVERLAYS = {0: [], 3: [("skelscrn", "        .endif")],     # réveil du squelette
-            4: [("REFLECTION", "skelscrn")]}               # miroir et naissance de l'ombre
+            4: [("REFLECTION", "skelscrn")],               # miroir et naissance de l'ombre
+            8: [("MOUSERESCUE", " ;  Stab character")]}    # la souris qui vient à la rescousse
 RESTART_VEC = 0x6003                      # « jmp restart » du banc de test
 MISC_SYMBOLS = ["CharID", "KidStrength", "OppStrength", "ChgKidStr", "ChgOppStr",
                 "height", "markred", "markwipe"]
@@ -77,7 +78,7 @@ CHSETS = ("IMG.CHTAB4.GD", "IMG.CHTAB4.SKEL", "IMG.CHTAB4.FAT")
 # jeux d'images chargés ensemble (US-054) : (décor, images de l'adversaire). Au niveau 4, « chset »
 # vaut 2 : aucun fichier à son nom, les images du garde (jeu 0) sont reprises.
 SETS = (("DUN", 0), ("DUN", 1), ("PAL", 0), ("PAL", 2))
-LEVEL_SET = {1: 0, 2: 0, 3: 1, 4: 2, 5: 2, 6: 3, 7: 0}
+LEVEL_SET = {1: 0, 2: 0, 3: 1, 4: 2, 5: 2, 6: 3, 7: 0, 8: 0}
 # parties d'un jeu : mémoire graphique, après CHTAB3, bloc $C500, bloc bas, après SPECIALK,
 # après les routines de combat, index de la HAL
 CHSET_PARTS = "GABCDEI"
@@ -102,7 +103,7 @@ KID_SYMBOLS = ["timebomb", "yellowflag", "misctimers", "wtlessflash", "weightles
                "NextLevel", "entrance", "milestone", "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr", "lightcolor"]
 OFF_KIDSTART = lvlmod.OFF_INFO + 0x40    # INFO : salle, case et sens de départ du prince
 LEVEL_ADDR = memmap.LEVEL
-PLAYABLE_LEVELS = (1, 2, 3, 4, 5, 6, 7)
+PLAYABLE_LEVELS = (1, 2, 3, 4, 5, 6, 7, 8)
 EXIT_OPEN = 43 * 4                        # MOVER « emaxval » : sortie grande ouverte
 HARNESS = memmap.HARNESS
 EXTRA_ADDR = memmap.HIGH
@@ -323,6 +324,9 @@ def decor_screen(level_no, scrn, mem):
             raw[lvlmod.OFF_BLUETYPE + i] = mem[LEVEL_ADDR + lvlmod.OFF_BLUETYPE + i]
         if piece in (sword, flask, bones):    # ramassé ou relevé, la case devient du sol
             raw[lvlmod.OFF_BLUETYPE + i] = mem[LEVEL_ADDR + lvlmod.OFF_BLUETYPE + i]
+    # compte à rebours des dalles : une dalle enfoncée en cours de partie se dessine à plat
+    links = slice(lvlmod.OFF_LINKMAP, lvlmod.OFF_LINKMAP + 256)
+    raw[links] = mem[LEVEL_ADDR + links.start:LEVEL_ADDR + links.stop]
     lists = room.Room(data, lvlmod.parse(bytes(raw)), level_no, scrn).build()
     kind = "PAL" if data.bgset1[level_no] == 1 else "DUN"
     tables = [imgtab.load(f"IMG.BGTAB{n}.{kind}") for n in (1, 2)]
