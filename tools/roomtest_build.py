@@ -80,7 +80,7 @@ LEVEL_SET = {1: 0, 2: 0, 3: 1, 4: 2}
 # après les routines de combat, index de la HAL
 CHSET_PARTS = "GABCDEI"
 TEXTLINE = memmap.TEXTLINE
-RECORDS = memmap.RECORDS             # mode KID : 6 octets par trame (posn, y, x, salle, erreurs, non gérées)
+REC_FILE = "RECORDS.BIN"      # essais : 6 octets par trame             # mode KID : 6 octets par trame (posn, y, x, salle, erreurs, non gérées)
 KID_SYMBOLS = ["timebomb", "ShadFace", "nummob", "createshad", "mergetimer", "backtolife",
                "ChgKidStr", "origstrength", "gotsword", "zerored", "zeropeels",
                "startkid", "fast", "LoadKid", "SaveKid", "animchar", "gravity",
@@ -408,7 +408,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
     """last_level, boot_set (tests) : dernier niveau atteignable, et jeu de personnages présent
     au lancement à la place de celui du niveau (il est alors rechargé depuis la clé)."""
     kid = kid or play
-    if kid and not play and frames > 129:     # RECORDS ($A900) s'arrête aux listes d'images ($AC00)
+    if kid and not play and frames > 129:     # limite historique des essais
         raise ValueError("128 trames animées au plus")
     out.mkdir(parents=True, exist_ok=True)
     modules = dict(MODULES, **(KID_MODULES if kid else {}))
@@ -444,8 +444,8 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
                           max_banks=1, mirrors=False, eor=False)
         ram_table = bytes(rs.banks[0]).rstrip(b"\0") + bytes(8)
         table_end = KID_RAM_ADDR + len(ram_table)
-        if table_end > JOURNAL_KID:
-            raise ValueError("la table en RAM recouvre le journal")
+        if table_end > memmap.IMLISTS:
+            raise ValueError("la table en RAM recouvre les listes d'images")
         combat_bin, combat_sym, overlays, window = build_combat(out)
         gaps = {"D": (mods["SPECIALK"].start + len(mods["SPECIALK"].data), TEXTLINE),
                 "E": (window[1], COMBAT_END)}
@@ -457,7 +457,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
             bg_names = [f"IMG.BGTAB1.{bg}", f"IMG.BGTAB2.{bg}"]
             gfx, where = bg_bank(bg_names, KID_TABLES)
             where.update({p.image.key: p for p in rs.placements})
-            regions = {"G": (len(gfx), neogfx.GFX_SIZE, 0x90), "A": (table_end, JOURNAL_KID, 0),
+            regions = {"G": (len(gfx), neogfx.GFX_SIZE, 0x90), "A": (table_end, memmap.IMLISTS, 0),
                        "B": (PEEL_IMG, PEEL_IMG_END, 0)}
             regions.update({name: (start, end, 0) for name, (start, end) in gaps.items()})
             placed, parts, low_addr = place_images(
@@ -509,7 +509,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
              f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}", f"FRAMES = {frames}",
              f"PLAY = {1 if play else 0}", f"ENTRANCE = {int(start is None)}", f"KIDMILE = {int(milestone)}", f"KIDEXIT = {int(exit_open)}", f"KIDSTR = {strength}", f"KIDSWORD = {int(sword)}", f"KIDHURT = {hurt}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
-             f"PACKED = ${PACKED_KID if kid else PACKED:04x}", f"RECORDS = ${RECORDS:04x}",
+             f"PACKED = ${PACKED_KID if kid else PACKED:04x}",
              f"POP_addchars = ${mods['TOPCTRL'].symbols['addchars']:04x}" if kid else "POP_addchars = 0"]
     if kid:
         lines += [f"POP_{k} = ${sym[k]:04x}" for k in KID_SYMBOLS]

@@ -133,6 +133,8 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), 
     dump = out / "memory.dump"
     if dump.exists():
         dump.unlink()
+    records = out / "storage" / roomtest_build.REC_FILE
+    records.unlink(missing_ok=True)
     timeout = timeout or int(os.environ.get("NEO_TIMEOUT", "600"))
     env = dict(os.environ, NEO_NO_HOST_INPUT="1")
     finished = run_emulator([str(neo), neo_file.name], out, env, timeout)
@@ -146,9 +148,9 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), 
     end = mem[0x1FFE] | mem[0x1FFF] << 8
     journal = mem[roomtest_build.JOURNAL_KID if kid else roomtest_build.JOURNAL:end].decode("latin-1").replace("\r", "\n")
     if kid and frames > 1:          # enregistrements binaires -> lignes « F ... » du journal
-        lines = "".join("F " + " ".join(f"{v:02X}" for v in mem[a:a + 6]) + "\n"
-                        for a in range(roomtest_build.RECORDS,
-                                       roomtest_build.RECORDS + 6 * (frames - 1), 6))
+        data = records.read_bytes() if records.exists() else b""
+        lines = "".join("F " + " ".join(f"{v:02X}" for v in data[a:a + 6]) + "\n"
+                        for a in range(0, len(data), 6))
         journal = journal.replace("\nE", "\n" + lines + "E", 1)
     sym = {}
     for name in roomtest_build.MODULES:

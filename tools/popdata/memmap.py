@@ -10,13 +10,12 @@ Zone = namedtuple("Zone", "name start end use content")
 HARNESS = 0x6000           # programme principal
 HAL = 0x6400               # couche matérielle, puis images jusqu'à CHTAB3
 CHTAB3 = 0x9000            # table du prince en RAM, puis images
-JOURNAL = 0xA800
-RECORDS = 0xA900
 IMLISTS = 0xAC00           # listes d'images d'origine (GRAFIX)
 LEVEL = 0xB700
 PEELBUF = 0xC100           # $C000-$C0FF : commutateurs Apple écrits par le code d'origine
 PEEL_IMG = 0xC500
 IMGBUF = 0x5216            # HAL : image retournée ou contours (trou entre GAMEBG et AUTO)
+JOURNAL = 0x5380           # journal des bancs d'essai
 PEELTAB = 0x5DC1           # HAL : rectangles des fonds sauvegardés (trou après AUTO)
 INPUTS = 0xE966            # commandes des essais : trou entre SUBS et le module son
 ROWBUF = 0xF8AA            # HAL : une ligne relue (trou après les rts de MASTER)
@@ -34,9 +33,7 @@ GFX_SIZE = 0x8000          # mémoire graphique (page blitter $90), hors espace 
 ZONES = (
     Zone("programme", HARNESS, HAL, "jeu", "boucle de jeu (`src/room/roomtest.asm`)"),
     Zone("hal", HAL, CHTAB3, "jeu", "couche matérielle, index, puis images de combat"),
-    Zone("chtab3", CHTAB3, JOURNAL, "jeu", "table `CHTAB3`, puis images de combat"),
-    Zone("journal", JOURNAL, RECORDS, "jeu", "journal"),
-    Zone("enregistrements", RECORDS, IMLISTS, "essai", "un enregistrement par trame"),
+    Zone("chtab3", CHTAB3, IMLISTS, "jeu", "table `CHTAB3`, puis images de combat"),
     Zone("listes", IMLISTS, LEVEL, "jeu", "listes d'images du code d'origine"),
     Zone("niveau", LEVEL, 0xC000, "jeu", "niveau, relu de la clé"),
     Zone("fonds", PEELBUF, PEEL_IMG, "jeu", "fonds sauvegardés sous les personnages"),
@@ -47,7 +44,8 @@ ZONES = (
     Zone("misc", MISC, HIGH, "jeu", "MISC réduit (`src/game/misc.asm`)"),
     Zone("haut", HIGH, KERNEL, "jeu", "début de niveau et redémarrage"),
     Zone("commandes", INPUTS, SOUND_STUB, "essai", "commandes enregistrées"),
-    Zone("tampon_image", IMGBUF, 0x5400, "jeu", "couche matérielle : image retournée, contours"),
+    Zone("tampon_image", IMGBUF, JOURNAL, "jeu", "couche matérielle : image retournée, contours"),
+    Zone("journal", JOURNAL, 0x5400, "essai", "journal des bancs d'essai"),
     Zone("tampon_fonds", PEELTAB, 0x5E00, "jeu", "couche matérielle : table des fonds sauvegardés"),
     Zone("tampon_ligne", ROWBUF, ROWBUF + 80, "jeu", "couche matérielle : ligne relue"),
 )

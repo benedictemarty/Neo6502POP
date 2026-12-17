@@ -13,7 +13,8 @@
 ; les trames suivantes avec les commandes du joueur (ctrlplayer d'origine) :
 ;   PLAY=0 : FRAMES-1 trames, commandes prises dans « inputs » (inputs.inc) ;
 ;   PLAY=1 : boucle sans fin à 12 images/s, clavier ou manette (7,1).
-; Journal en JOURNAL ($2000 ; $A800 en mode KID car TOPCTRL occupe $2000), fin en $1FFE.
+; Bancs d'essai (PLAY=0) : journal en JOURNAL ($2000 ; ailleurs en mode KID car TOPCTRL occupe
+; $2000), longueur en $1FFE. Le jeu (PLAY=1) n'écrit ni journal ni enregistrements.
 ; Données générées : roomdata.inc, inputs.inc.
 
 NEO = 0
@@ -33,7 +34,6 @@ ptr2    = $F2
 tptr    = $F4
 pptr    = $F6
 jptr    = $F8
-recptr  = $FA                ; libre : la HAL n'utilise que $F0-$F7
 
         .include "roomdata.inc"
 
@@ -55,6 +55,7 @@ boot:
         stz $0300,x
         inx
         bne -
+.if !PLAY
         lda #<JOURNAL
         sta logLen
         lda #>JOURNAL
@@ -62,14 +63,17 @@ boot:
         ldx #<s_title
         ldy #>s_title
         jsr println
+.endif
 
         jsr HAL_INIT          ; mode 0 + images -> mémoire graphique
+.if !PLAY
         pha
         lda #'G'
         jsr wchar
         pla
         jsr hex8
         jsr cr
+.endif
 
 .if KID
         lda #KIDSTR           ; initmaxstr : 3 points de vie (autre valeur : tests)
@@ -77,6 +81,7 @@ boot:
         lda #KIDMILE          ; initgame : point de reprise non atteint (1 : essais)
         sta POP_milestone
         jsr level_start
+.if !PLAY
         lda #'S'
         jsr wchar
         lda POP_KidScrn
@@ -91,6 +96,7 @@ boot:
         lda POP_fgX
         jsr hex8
         jsr cr
+.endif
 
 .if PLAY || FRAMES > 1
         ; ---- trames suivantes : NextFrame d'origine sans gardes, sons ni messages
@@ -99,10 +105,7 @@ boot:
         sta lasttick
 .else
         stz frameno
-        lda #<RECORDS
-        sta recptr
-        lda #>RECORDS
-        sta recptr+1
+        jsr rec_open
 .endif
 anim_loop:
         jsr read_input
@@ -190,37 +193,14 @@ frame_done:
         sta lasttick
         jmp anim_loop
 .else
-        ldy #0                ; enregistrement de 6 octets par trame (RECORDS)
-        lda POP_CharPosn
-        sta (recptr),y
-        iny
-        lda POP_CharY
-        sta (recptr),y
-        iny
-        lda POP_CharX
-        sta (recptr),y
-        iny
-        lda POP_VisScrn
-        sta (recptr),y
-        iny
-        lda HAL_ERRORS
-        sta (recptr),y
-        iny
-        lda HAL_UNSUP
-        sta (recptr),y
-        clc
-        lda recptr
-        adc #6
-        sta recptr
-        bcc +
-        inc recptr+1
-+
+        jsr rec_write         ; essais : 6 octets par trame dans RECORDS.BIN
         inc frameno
         lda frameno
         cmp #FRAMES-1
         beq +
         jmp anim_loop
 +
+        jsr rec_close
 .if REDRAW                    ; redessin complet (contrôle : même écran qu'en incrémental)
         lda POP_VisScrn
         sta POP_SCRNUM
@@ -289,6 +269,7 @@ frame_done:
         jsr POP_drawall       ; table de sauts d'origine de GRAFIX -> HAL
 .endif
 
+.if !PLAY                    ; la boucle de jeu ne finit pas : ni bilan ni relecture
         lda #'E'
         jsr wchar
         lda HAL_ERRORS
@@ -305,6 +286,53 @@ frame_done:
         jmp $FFFF
 .endif
         rts
+.endif
+
+; ------------------------------------------------------------------
+; rec_open, rec_write, rec_close : essais, une ligne par trame dans un fichier de la clé
+; (canal 1) plutôt qu'en mémoire.
+.if KID && !PLAY && FRAMES > 1
+rec_open:
+        lda #<rec_name
+        sta P+1
+        lda #>rec_name
+        sta P+2
+        lda #3                ; création
+        sta P+3
+        lda #4                ; 3,4
+        bra rec_api
+rec_write:
+        lda POP_CharPosn
+        sta recbuf
+        lda POP_CharY
+        sta recbuf+1
+        lda POP_CharX
+        sta recbuf+2
+        lda POP_VisScrn
+        sta recbuf+3
+        lda HAL_ERRORS
+        sta recbuf+4
+        lda HAL_UNSUP
+        sta recbuf+5
+        lda #<recbuf
+        sta P+1
+        lda #>recbuf
+        sta P+2
+        lda #6
+        sta P+3
+        stz P+4
+        lda #9                ; 3,9
+        bra rec_api
+rec_close:
+        lda #5                ; 3,5
+rec_api:
+        ldx #1                ; canal
+        stx P
+        ldx #3
+        jmp api
+recbuf    .fill 6, 0
+rec_name  .ptext "RECORDS.BIN"
+.endif
 
 ; ------------------------------------------------------------------
 ; do_shad : DoShad d'origine (TOPCTRL.S) — le garde
@@ -389,6 +417,7 @@ frame_count:                  ; 5,37
 
 ; ------------------------------------------------------------------
 ; readback : zone de jeu -> PACKED (bit 7 = pixel de gauche, 35 octets par ligne)
+.if !PLAY
 readback:
         stz py
         lda #<PACKED
@@ -482,6 +511,7 @@ pk_bit:
         beq +
         jmp rb_line
 +       rts
+.endif
 
 ; ------------------------------------------------------------------
 api:

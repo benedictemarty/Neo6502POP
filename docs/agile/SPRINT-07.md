@@ -9,3 +9,6 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 - Toute la suite passe avec la mémoire non chargée remplie d'un motif. Marges : HAL 1 995 / 2 832 / 881 octets.
 - L'audit ne voit ni les lectures sans écriture ni les salles que les essais ne visitent pas.
 - Essayé puis abandonné : source des rectangles au format « bits » (le blitter arrondit la largeur à 8).
+
+## Revue (US-059, v0.28.0, 2026-12-17)
+- Marges : HAL 3 034 / 3 805 / 1 930 octets ; programme principal 455 ; bloc haut 8.

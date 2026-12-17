@@ -60,14 +60,13 @@ Source unique : `tools/popdata/memmap.py`. Le tableau est produit par `python3 t
 | `$3A00`-`$44FE` | 2815 | module d'origine `CTRL` |
 | `$4500`-`$4BF1` | 1778 | module d'origine `COLL` |
 | `$4C00`-`$5215` | 1558 | module d'origine `GAMEBG` |
-| `$5216`-`$53FF` | 490 | couche matérielle : image retournée, contours |
+| `$5216`-`$537F` | 362 | couche matérielle : image retournée, contours |
+| `$5380`-`$53FF` | 128 | journal des bancs d'essai (essais seulement) |
 | `$5400`-`$5DC0` | 2497 | module d'origine `AUTO` |
 | `$5DC1`-`$5DFF` | 63 | couche matérielle : table des fonds sauvegardés |
 | `$6000`-`$63FF` | 1024 | boucle de jeu (`src/room/roomtest.asm`) |
 | `$6400`-`$8FFF` | 11264 | couche matérielle, index, puis images de combat |
-| `$9000`-`$A7FF` | 6144 | table `CHTAB3`, puis images de combat |
-| `$A800`-`$A8FF` | 256 | journal |
-| `$A900`-`$ABFF` | 768 | un enregistrement par trame (essais seulement) |
+| `$9000`-`$ABFF` | 7168 | table `CHTAB3`, puis images de combat |
 | `$AC00`-`$B6FF` | 2816 | listes d'images du code d'origine |
 | `$B700`-`$BFFF` | 2304 | niveau, relu de la clé |
 | `$C100`-`$C4FF` | 1024 | fonds sauvegardés sous les personnages |

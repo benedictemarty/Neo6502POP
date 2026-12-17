@@ -15,6 +15,7 @@ import pytest
 import hal_build
 import play as play_tool
 import roomtest_build
+from popdata import memmap
 import roomtest_run
 import run_neo
 from popdata import level, room
@@ -267,7 +268,7 @@ def test_climb_leaves_hal_intact_and_reports_no_error(tmp_path_factory, side):
     out = res["out"]
     assert frames[-1][1] < frames[-41][1], res["journal"]              # monté d'un étage (40 trames « haut »)
     assert all(f[4:] == [0, 0] for f in frames), res["journal"]
-    # les index d'images, en fin de HAL, ne doivent pas être écrasés (journal, enregistrements)
+    # les index d'images, en fin de HAL, ne doivent pas être écrasés 
     sym = (out / "hal/hal.sym").read_text()
     start, end = (int(re.search(rf"^{n}\s*=\s*\$(\w+)", sym, re.M)[1], 16) for n in ("idx_0", "hal_end"))
     mem = (out / "memory.dump").read_bytes()
@@ -851,7 +852,7 @@ def test_image_sets_fit_in_memory(tmp_path):
     for n in range(len(roomtest_build.SETS)):
         files, addr = chset_files(tmp_path, n), chset_addresses(tmp_path, n)
         assert len(files["G"]) <= 32768 and addr["G"] == 0xFFFF
-        limits = {"A": roomtest_build.JOURNAL_KID, "B": roomtest_build.PEEL_IMG_END,
+        limits = {"A": memmap.IMLISTS, "B": roomtest_build.PEEL_IMG_END,
                   "C": roomtest_build.KID_RAM_ADDR, "D": roomtest_build.TEXTLINE,
                   "E": roomtest_build.COMBAT_END}
         for part, limit in limits.items():
