@@ -71,3 +71,6 @@ Retournement porté (calc_vaddr de la HAL, redrawflg). 371 tests passent. Retour
 
 ## Revue (US-078, v0.44.0, 2026-12-18)
 Aucun code propre. 373 tests passent. Au niveau 10, la référence Python omet des pixels : l'essai compare au redessin complet. Non essayé sur la carte.
+
+## Revue (US-079, v0.45.0, 2026-12-18)
+Code d'origine repris pour le combat et la fusion ; seule la sortie par la salle 23 est ajoutée à la boucle. 378 essais (377 sur la suite complète, puis l'essai du vol de l'épée corrigé et rejoué avec les autres essais du niveau 12). Non couverts : pont invisible et trajet complet à pied.

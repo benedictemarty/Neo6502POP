@@ -1467,3 +1467,84 @@ def test_stairs_lead_to_the_last_palace_levels(tmp_path_factory, next_level):
             for x, (a, b) in enumerate(zip(got, want))     # hors flammes et jauge, qui clignote
             if a != b and y % 63 not in (4, 5, 6, 7, 8) and y < 184]
     assert diff == []
+
+
+# ---------------------------------------------------------------------------
+# US-079 : niveau 12, l'ombre
+# ---------------------------------------------------------------------------
+SHADOW_ROOM = 15
+# épée de la salle 15 déjà volée ; dalles fragiles remplacées : le prince arrive par la droite
+SHADOW_FLOOR = {(15, 1): "floor", (15, 5): "floor", (15, 6): "floor"}
+ARRIVE = [0] * 4 + [LEFT] * 10                             # passe sous x = 150 : l'ombre tombe
+MERGE = ARRIVE + [0] * 26 + [DOWN] * 2 + [0] * 10 + [LEFT] * 28 + [0] * 36
+
+
+def level_12(tmp_path_factory, name, held, room=SHADOW_ROOM, block=7, face="r", refused=0,
+             **options):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(12, room, tmp_path_factory.mktemp(name), NEO, kid=True, sword=True,
+                           frames=len(held) + 1, inputs=held, start=(room, block, face), **options)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    from popdata import asmbin
+    symbols = asmbin.load("CTRL").symbols
+
+    def var(n):
+        m = re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)
+        return mem[int(m[1], 16) if m else symbols[n]]
+
+    res["var"], res["mem"] = var, mem
+    assert all(int(line.split()[5], 16) <= refused and line.split()[6] == "00"
+               for line in res["journal"].splitlines() if line.startswith("F "))
+    return res
+
+
+@needs_neo
+def test_the_shadow_drops_when_the_prince_comes(tmp_path_factory):
+    res = level_12(tmp_path_factory, "drop", ARRIVE + [0] * 12, pieces=SHADOW_FLOOR)
+    assert res["var"]("ShadID") == SHADOW
+    assert res["var"]("ShadY") == res["var"]("KidY") == 55  # posée au même étage
+    assert outside_meter(res) == []
+
+
+@needs_neo
+def test_sheathing_and_touching_the_shadow_merges_them(tmp_path_factory):
+    res = level_12(tmp_path_factory, "merge", MERGE, pieces=SHADOW_FLOOR)
+    assert res["var"]("ShadID") == 0                        # l'ombre n'est plus là
+    assert res["var"]("MaxKidStr") == res["var"]("KidStrength") == 4
+    assert res["var"]("mergetimer") == 0xFF
+    assert res["var"]("KidScrn") == SHADOW_ROOM and res["var"]("KidY") == 55
+    assert outside_meter(res) == []
+
+
+@needs_neo
+def test_hurting_the_shadow_hurts_the_prince(tmp_path_factory):
+    """« chgmeters » d'origine : au niveau 12, les deux perdent ensemble."""
+    res = level_12(tmp_path_factory, "shared", ARRIVE + [0] * 80, pieces=SHADOW_FLOOR)
+    assert res["var"]("KidStrength") < 3
+    assert res["var"]("OppStrength") < 4
+
+
+@needs_neo
+def test_the_shadow_steals_the_sword(tmp_path_factory):
+    """« cutright » d'origine : en quittant la salle 18 (sous celle de l'épée) par la droite,
+    l'épée de la salle 15 disparaît."""
+    cell = roomtest_build.LEVEL_ADDR + level.OFF_BLUETYPE + (SHADOW_ROOM - 1) * 30 + 1
+    assert level.PIECES[level.load(12).room(SHADOW_ROOM).tiles[1].piece] == "sword"
+    path = {(21, 8): "floor", (21, 9): "floor", **{(18, i): "floor" for i in range(10)},
+            (19, 0): "floor", (19, 1): "floor", (19, 2): "floor"}
+    res = level_12(tmp_path_factory, "steal", [RIGHT] * 60, room=21, block=8, face="l",
+                   pieces=path, refused=1)          # défaut connu : un blit refusé à l'entrée
+    assert res["var"]("KidScrn") == 19
+    assert res["mem"][cell] & level.IDMASK == level.PIECES.index("floor")
+
+
+@needs_neo
+def test_leaving_room_23_ends_level_12(tmp_path_factory, monkeypatch):
+    """Le niveau 13 n'est pas porté : il est ajouté pour l'essai, avec les images du lancement,
+    pour observer le passage."""
+    monkeypatch.setattr(roomtest_build, "PLAYABLE_LEVELS",
+                        roomtest_build.PLAYABLE_LEVELS + (13,))
+    res = level_12(tmp_path_factory, "exit12", [0] * 6, room=23, block=17)
+    assert res["var"]("level") == res["var"]("NextLevel") == 13

@@ -142,7 +142,7 @@ Chaque jeu est indépendant : `place_images` répartit ses images de combat dans
 - `ctrlplayer`, la séquence `climbstairs` et la dalle de sortie sont ceux d'origine. La séquence incrémente `NextLevel` ; `check_level` (`roomtest.asm`, bloc `$F990`) reprend le test de `MainLoop`.
 - Le niveau suivant passe par le même chemin que la mort : `level_start` relit le niveau depuis la clé. La force maximale atteinte est conservée, et l'épée est donnée à partir du niveau 2.
 - `entrance` (TOPCTRL) referme la porte d'arrivée. Un essai qui déplace le départ ne l'appelle pas : il refermerait la sortie de la salle choisie.
-- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 11. Au-delà, le niveau courant recommence.
+- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 12. Au-delà, le niveau courant recommence.
 - Les images de la montée (postures 217 à 228) sont dans `CHTAB1`, déjà chargée.
 - Non repris : `yellowcheck` (protection contre la copie), écrans de la princesse, messages et musiques.
 
@@ -291,3 +291,12 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 ## Niveaux 10 et 11 (US-078)
 - Palais et garde : jeu d'images 2, celui des niveaux 4 et 5. Aucun test de `level` sur 10 ou 11 dans le code d'origine.
 - Salle de départ du niveau 10 : la référence Python (`decor_screen`) omet 13 pixels du décor (colonne 224) que le code d'origine dessine ; l'écran incrémental est identique au redessin complet. L'essai compare donc ces deux écrans. Cause de l'omission non établie. Ce n'est pas la limite du niveau 8, où l'écran incrémental diffère bien du redessin complet.
+
+## Niveau 12 (US-079)
+- Donjon et ombre : nouveau jeu d'images 4 (`IMG.CHTAB4.SHAD`), valeur 4 de la table `chset`.
+- Code d'origine repris tel quel : combat et fusion (`FinalShad`), dégâts partagés (`chgmeters`), vol de l'épée (`cutright`), minuteur de fusion (`misctimers`), pont invisible (`CTRL`).
+- Ajouté à la boucle du portage (`NextFrame` d'origine) : sortir par la salle 23 mène au niveau suivant.
+- Essais : l'ombre tombe, réunion, dégâts partagés, vol de l'épée, sortie. Le pont invisible (salles 2 et 13) et le trajet complet à pied ne sont pas couverts.
+
+## Défaut connu : blit refusé au changement de salle
+- Entrer dans une salle par son bord gauche peut produire un blit refusé par le firmware (`hal_errors`, motif `B`), sur l'image du prince à cheval sur le bord : observé aux niveaux 1 et 12, présent en v0.42.0. Une image manque alors. Cause non établie.

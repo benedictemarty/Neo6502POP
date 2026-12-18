@@ -158,6 +158,14 @@ kid_skip:
         jsr POP_cutcheck      ; le prince a-t-il quitté la salle ?
         jsr POP_PrepCut       ; appelle addguard
         jsr POP_cutguard      ; un garde tombé hors de l'écran disparaît
+        lda POP_level         ; NextFrame d'origine : au niveau 12, sortir par la salle 23
+        cmp #12               ; mène au niveau suivant
+        bne +
+        lda POP_KidScrn
+        cmp #23
+        bne +
+        inc POP_NextLevel
++
         lda POP_level         ; NextFrame d'origine : au niveau 6, tomber de la salle 1
         cmp #6                ; mène au niveau suivant
         bne +
