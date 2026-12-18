@@ -109,6 +109,10 @@ boot:
 .endif
 anim_loop:
         jsr read_input
+        jsr check_win         ; princesse rejointe : plus rien ne bouge
+        bcc +
+        jmp frame_done
++
         stz POP_ChgKidStr     ; MainLoop d'origine
         stz POP_ChgOppStr
         stz POP_SongCue       ; pas de son : la musique de mort est déjà « finie »
@@ -156,7 +160,10 @@ kid_skip:
         jsr POP_checkstab     ; coups d'épée
         jsr POP_chgmeters     ; applique les pertes de vie
         jsr POP_cutcheck      ; le prince a-t-il quitté la salle ?
-        jsr POP_PrepCut       ; appelle addguard
+        jsr win_room          ; « PrepCut » d'origine : salle 5 du niveau 14, victoire
+        bcc +
+        jmp frame_done
++       jsr POP_PrepCut       ; appelle addguard
         jsr POP_cutguard      ; un garde tombé hors de l'écran disparaît
         lda POP_level         ; NextFrame d'origine : au niveau 12, sortir par la salle 23
         cmp #12               ; mène au niveau suivant
@@ -404,6 +411,9 @@ api:
 
 frameno  .byte 0
 lasttick .byte 0
+won      .byte 0              ; 1 : princesse rejointe, 2 : bouton relâché depuis
+textptr  .word 0
+texty    .byte 0
 buttons  .byte 0
 savesp   .byte 0
         .include "inputs.inc"
@@ -945,6 +955,14 @@ death_prompt:
         lda POP_message
         cmp #2                ; ContMsg
         bne dp_done
+        lda #<prompt
+        ldx #>prompt
+        ldy #PROMPT_Y
+; say : texte (A-X, préfixé par sa longueur) à la ligne Y
+say:
+        sta textptr
+        stx textptr+1
+        sty texty
         lda #15               ; 5,64 couleur ; 5,65 fond opaque
         sta P
         lda #64
@@ -958,18 +976,70 @@ death_prompt:
         lda #PROMPT_X
         sta P
         stz P+1
-        lda #PROMPT_Y
+        lda texty
         sta P+2
         stz P+3
-        lda #<prompt
+        lda textptr
         sta P+4
-        lda #>prompt
+        lda textptr+1
         sta P+5
         lda #6                ; 5,6 texte
         ldx #5
         jsr api
 dp_done:
         rts
+
+.if PLAY || FRAMES > 1
+; « YouWin » d'origine : la scène de la princesse et l'épilogue ne sont pas portés. Un message,
+; puis un appui (après relâchement) recommence au niveau 1.
+win_room:                     ; C = 1 : le prince vient d'entrer chez la princesse
+        lda POP_level
+        cmp #14
+        bne wr_no
+        lda POP_cutscrn
+        cmp #5
+        bne wr_no
+        lda #1
+        sta won
+        lda #<victory
+        ldx #>victory
+        ldy #PROMPT_Y
+        jsr say
+        lda #<prompt
+        ldx #>prompt
+        ldy #PROMPT_Y+12
+        jsr say
+        sec
+        rts
+wr_no:
+        clc
+        rts
+
+check_win:                    ; C = 1 : partie gagnée
+        lda won
+        beq wr_no
+        lda POP_BTN0
+        bmi cw_down
+        lda #2                ; bouton relâché : le prochain appui compte
+        sta won
+        sec
+        rts
+cw_down:
+        lda won
+        cmp #2
+        bne cw_held           ; encore le bouton de l'arrivée
+        stz won
+        lda #1
+        sta curlevel
+        lda #KIDSTR           ; initgame : force et point de reprise d'une partie neuve
+        sta POP_origstrength
+        stz POP_milestone
+        jmp restart
+cw_held:
+        sec
+        rts
+victory   .ptext "You saved the princess!"
+.endif
 
 .endif
 curlevel  .byte LEVELNO             ; aussi en mode une trame (level_start)

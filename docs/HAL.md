@@ -142,7 +142,7 @@ Chaque jeu est indépendant : `place_images` répartit ses images de combat dans
 - `ctrlplayer`, la séquence `climbstairs` et la dalle de sortie sont ceux d'origine. La séquence incrémente `NextLevel` ; `check_level` (`roomtest.asm`, bloc `$F990`) reprend le test de `MainLoop`.
 - Le niveau suivant passe par le même chemin que la mort : `level_start` relit le niveau depuis la clé. La force maximale atteinte est conservée, et l'épée est donnée à partir du niveau 2.
 - `entrance` (TOPCTRL) referme la porte d'arrivée. Un essai qui déplace le départ ne l'appelle pas : il refermerait la sortie de la salle choisie.
-- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 13. Au-delà, le niveau courant recommence.
+- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 14. Au-delà, le niveau courant recommence.
 - Les images de la montée (postures 217 à 228) sont dans `CHTAB1`, déjà chargée.
 - Non repris : `yellowcheck` (protection contre la copie), écrans de la princesse, messages et musiques.
 
@@ -309,3 +309,8 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 
 ## Fenêtre de l'émulateur
 - `roomtest_run.run` lance l'émulateur sans fenêtre, y compris hors de pytest ; `NEO_SHOW=1` la montre.
+
+## Niveau 14 et victoire (US-082)
+- Palais avec le jeu de personnages du vizir : jeu d'images 6.
+- Victoire : « PrepCut » d'origine appelle `YouWin` en entrant dans la salle 5 (scène de la princesse, scène 7, épilogue), non portés. La boucle intercepte ce cas avant `PrepCut` (`win_room`), affiche un message, fige le jeu (`check_win`), puis un appui après relâchement recommence au niveau 1.
+- Essais : escalier du niveau 13 au 14, victoire, nouvelle partie. Le trajet à pied à travers le niveau 14 n'est pas couvert.

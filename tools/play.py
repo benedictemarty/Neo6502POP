@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lance le prince jouable au niveau 1 dans l'émulateur Trinity.
 
-Usage : tools/play.py [--level 1 à 13] [--no-run] [--neo CHEMIN]
+Usage : tools/play.py [--level 1 à 14] [--no-run] [--neo CHEMIN]
 
 Commandes : flèches ou WASD (courir, sauter, se baisser), Z/X/C/V ou O/P/K/L (bouton),
 ou une manette USB. Fermer la fenêtre pour quitter.

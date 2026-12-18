@@ -77,3 +77,6 @@ Code d'origine repris pour le combat et la fusion ; seule la sortie par la salle
 
 ## Revue (US-081, v0.46.0, 2026-12-18)
 Code d'origine repris tel quel ; seuls le jeu d'images et la liste des niveaux jouables changent dans le jeu. 381 essais passés. Non couvert : le trajet à pied jusqu'au vizir puis à la sortie.
+
+## Revue (US-082, v0.47.0, 2026-12-18)
+Interception avant PrepCut, qui appelait YouWin vers des modules absents. 384 essais passés. Non couvert : le trajet à pied à travers le niveau 14.

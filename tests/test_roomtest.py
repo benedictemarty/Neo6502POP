@@ -1599,3 +1599,50 @@ def test_loose_floors_crumble_above_the_start_room(tmp_path_factory):
     cells = res["cells"](level.OFF_BLUETYPE, 17)
     assert [c & level.IDMASK for c in cells[22:28]] == [level.PIECES.index("space")] * 6
 
+
+# ---------------------------------------------------------------------------
+# US-082 : niveau 14 et victoire
+# ---------------------------------------------------------------------------
+PRINCESS_PATH = {**{(1, i): "floor" for i in range(10)}, **{(5, i): "floor" for i in (7, 8, 9)}}
+TO_PRINCESS = [LEFT] * 50
+
+
+def level_14(tmp_path_factory, name, held):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(14, 1, tmp_path_factory.mktemp(name), NEO, kid=True,
+                           frames=len(held) + 1, inputs=held, start=(1, 3, "r"),
+                           pieces=PRINCESS_PATH)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
+    assert all(line.split()[5:7] == ["00", "00"]
+               for line in res["journal"].splitlines() if line.startswith("F "))
+    return res
+
+
+@needs_neo
+def test_stairs_lead_to_level_14(tmp_path_factory):
+    old = level.load(13)
+    block = next(i for i, t in enumerate(old.room(3).tiles) if level.PIECES[t.piece] == "exit")
+    res = stairs(tmp_path_factory, "level14", 13, 3, block, (14, level.load(14).kid_room))
+    assert res["var"]("level") == res["var"]("NextLevel") == 14
+    assert res["var"]("KidScrn") == level.load(14).kid_room
+    assert_chset_in_memory(res["out"], 6)                   # palais, images du vizir
+
+
+@needs_neo
+def test_reaching_the_princess_wins_and_freezes_the_game(tmp_path_factory):
+    there, later = (level_14(tmp_path_factory, f"win{n}", TO_PRINCESS + [0] * n) for n in (0, 8))
+    assert there["var"]("KidScrn") == 5 and there["var"]("level") == 14
+    assert there["var"]("VisScrn") != 5                     # la salle n'est pas dessinée
+    assert there["screen"][-10:] == later["screen"][-10:]
+
+
+@needs_neo
+def test_a_button_after_the_victory_starts_a_new_game(tmp_path_factory):
+    res = level_14(tmp_path_factory, "again", TO_PRINCESS + [0] * 5 + [BUTTON] * 2 + [0] * 8)
+    assert res["var"]("level") == res["var"]("NextLevel") == 1
+    assert res["var"]("KidScrn") == level.load(1).kid_room
+    assert res["var"]("gotsword") == 0 and res["var"]("KidStrength") == 3
+
