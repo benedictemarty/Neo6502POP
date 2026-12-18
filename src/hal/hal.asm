@@ -736,8 +736,7 @@ op_eor:                               ; ombre (DrawEored), ADR-003 : image en no
         lda #COLOR
         jmp blit_img
 op_ora:
-        jsr list_color
-        jmp blit_img
+        jmp blit_fill
 op_and:
         lda #0
         jmp blit_img
@@ -754,8 +753,7 @@ op_sta:
         lda list
         cmp #3
         beq op_meter
-        jsr list_color
-        jmp blit_img
+        jmp blit_fill
 op_meter:
         ; jauges : l'Apple II rend ces pixels alternés en orange plein ; on les dessine
         ; deux fois, à un pixel d'écart, sur le fond noir du rectangle
@@ -793,8 +791,7 @@ op_mask:
         cmp #1
         beq +
         rts
-+       lda #COLOR
-        jmp blit_img
++       jmp blit_mid
 
 ; ------------------------------------------------------------------
 ; Couleurs (US-009) : le décor (listes bg et fore) prend la teinte du jeu d'images, bleu pour le
@@ -810,9 +807,106 @@ list_color:
         lda list
         and #1                        ; 0 bg, 2 fore : décor ; 1 mid, 3 msg : blanc
         bne +
-        bra bg_color
+        lda list
+        bne bg_color                  ; fore
+        lda eimg                      ; flammes des torches (SETUPFLAME : $52-$56, $61-$64 de la
+        cmp #$52                      ; table 1) : orange
+        bcc bg_color
+        cmp #$57
+        bcc flame
+        cmp #$61
+        bcc bg_color
+        cmp #$65
+        bcs bg_color
+flame:  lda #METER
+        rts
 +       lda #COLOR
         rts
+
+; blit_fill : couleur finale de l'image courante selon sa liste (décor : teinte ; mid : blanc et
+; orange, blit_mid)
+blit_fill:
+        lda list
+        cmp #1
+        beq blit_mid
+        jsr list_color
+        jmp blit_img
+
+; blit_mid : personnages. Les pixels qui ont un voisin allumé à gauche ou à droite sont blancs
+; (vêtements) ; les pixels isolés, orange (peau, détails), comme les artefacts NTSC de l'Apple II.
+; L'image visible (rows lignes depuis roff) est copiée en RAM puis séparée en deux plans.
+blit_mid:
+        lda inbuf
+        bne +
+        lda rows                      ; copy_to_buf copie rh lignes depuis roff : seulement les visibles
+        sta rh
+        jsr copy_to_buf
++       lda roff
+        sta dptr
+        lda roff+1
+        sta dptr+1
+        lda #<isobuf
+        sta ptr
+        lda #>isobuf
+        sta ptr+1
+        ldx rows
+bm_line:
+        stz lsbmask                   ; pas de pixel à gauche de la ligne
+        ldy #0
+bm_byte:
+        lda (dptr),y
+        sta tmp                       ; b
+        lsr a                         ; voisin de gauche : bit au-dessus (MSB = pixel de gauche)
+        ora lsbmask                   ; ... ou dernier pixel de l'octet précédent
+        sta tmp+1                     ; L
+        lda tmp
+        and #1
+        beq +
+        lda #$80
++       sta lsbmask                   ; pour l'octet suivant
+        lda tmp
+        asl a                         ; voisin de droite : bit au-dessous
+        sta lastbyte
+        iny
+        cpy rstride
+        bcs +                         ; dernier octet de la ligne : rien à droite
+        lda (dptr),y
+        bpl +
+        inc lastbyte                  ; MSB de l'octet suivant
++       dey
+        lda lastbyte
+        ora tmp+1                     ; L | R
+        and tmp                       ; pixels avec voisin : blancs
+        sta lastbyte
+        eor tmp                       ; pixels isolés
+        sta (ptr),y
+        lda lastbyte
+        sta (dptr),y
+        iny
+        cpy rstride
+        bne bm_byte
+        clc
+        lda dptr
+        adc rstride
+        sta dptr
+        bcc +
+        inc dptr+1
++       clc
+        lda ptr
+        adc rstride
+        sta ptr
+        bcc +
+        inc ptr+1
++       dex
+        bne bm_line
+        lda #COLOR
+        jsr blit_img                  ; plan blanc, dans le tampon à roff
+        lda #<isobuf
+        sta roff
+        lda #>isobuf
+        sta roff+1
+        lda #METER
+        jmp blit_img                  ; plan orange
 
 ; hal_palette : définit les couleurs du décor (API 5,32 : indice, rouge, vert, bleu)
 hal_palette:
@@ -826,8 +920,8 @@ hal_palette:
         lda pal_blue,x
         sta P+3
         phx
-        lda #5
-        ldx #32
+        lda #32                       ; api : A = fonction, X = groupe (5,32)
+        ldx #5
         jsr api
         plx
         inx
@@ -1375,8 +1469,8 @@ pb_tone:
         lda #snd_volume
         sta P+8
         phy
-        lda #8
-        ldx #7
+        lda #7                        ; api : A = fonction, X = groupe (8,7)
+        ldx #8
         jsr api
         ply
         lda API_ERROR
@@ -1436,6 +1530,9 @@ vtop     .byte 0
 vbot     .byte 0
 col      .byte 0
 inbuf    .byte 0
+lsbmask  .byte 0
+lastbyte .byte 0
+isobuf   .fill 362, 0                 ; plan des pixels isolés d'une image de personnage
 cropped  .byte 0
 visible  .byte 0
 bitmask  .byte $80, $40, $20, $10, $08, $04, $02, $01

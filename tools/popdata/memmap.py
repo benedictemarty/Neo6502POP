@@ -28,7 +28,7 @@ MASTER_STUB = 0xF880
 MISC = 0xF900
 HIGH = 0xF990              # début de niveau, redémarrage, invite
 KERNEL = 0xFC00
-TESTCODE = 0x7C00          # essais : code à part, entre la HAL et les images de tous les jeux
+TESTCODE = 0x7D00          # essais : code à part, entre la HAL et les images de tous les jeux
 TESTEND = 0x8000
 GFX_SIZE = 0x8000          # mémoire graphique (page blitter $90), hors espace du 65C02
 

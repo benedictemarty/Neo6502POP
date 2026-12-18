@@ -92,3 +92,6 @@ Effets sonores portés : la HAL met en file les tons sur le synthétiseur ; fré
 
 ## Revue (US-009, première étape, v0.50.0, 2026-12-18)
 Teinte par liste : décor bleu (donjon) ou orange (palais), personnages blancs. Aucun coût de mémoire graphique (la mémoire du jeu 6 est pleine) : une couleur par appel de blit. Les motifs de l'original (trame bleu/blanc ou orange/blanc) ne sont pas reproduits : il faudrait un plan par couleur, donc de la mémoire graphique (ADR-002). Les essais comparent l'écran en noir et blanc : ils ne vérifient pas les couleurs.
+
+## Revue (couleurs des personnages, v0.51.0, 2026-12-18)
+Retour de bmarty (captures) : décor brun, torches et personnages mal colorés. Cause du décor : palette et son appelés avec A et X inversés. Personnages : plan blanc et plan orange calculés à chaque blit. Leçon : un essai qui ne compte que les appels ne prouve pas que le firmware les a pris ; vérifier à l'écran ou à l'oreille.

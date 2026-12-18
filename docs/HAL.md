@@ -218,7 +218,7 @@ Palais, images du garde (jeu 2, comme le niveau 4) et aucun code propre (deux `r
 
 ## Code des essais à part (US-067)
 
-- Le code réservé aux essais (journal, relecture de l'écran, enregistrements, redessin de contrôle) occupait le programme principal, et les variantes d'essai n'y tenaient plus. Il est chargé en `$7C00-$7FFF`, entre la fin de la couche matérielle et les images des trois jeux (436 octets au plus sur 1 024). Le jeu jouable n'y charge rien.
+- Le code réservé aux essais (journal, relecture de l'écran, enregistrements, redessin de contrôle) occupait le programme principal, et les variantes d'essai n'y tenaient plus. Il est chargé en `$7D00-$7FFF`, entre la fin de la couche matérielle et les images des trois jeux (à peu près 436 octets, sur 768). Le jeu jouable n'y charge rien.
 - Le chargement des images passe du bloc haut au programme principal.
 - Marges du jeu : programme principal 377 octets, bloc haut 165. Marges des essais : au moins 276 et 161.
 - Un essai vérifie que la zone reste libre pour les trois jeux.
@@ -334,3 +334,8 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 - Le fond sauvegardé sous les personnages, et les rectangles « wipe », prennent la teinte du décor.
 - Écart avec l'original (vidéo de référence) : les motifs tramés (bleu/blanc au donjon, orange/blanc au palais) deviennent des aplats ; flammes, gardes (tuniques) et fioles restent sans leur couleur propre. Aller plus loin demande un plan de 1 bit par couleur (ADR-002), donc de la mémoire graphique.
 - Les essais comparent l'écran en noir et blanc : ils ne vérifient pas les couleurs, seulement l'absence d'erreur. Réglage : `pal_red`, `pal_green`, `pal_blue` dans `src/hal/hal.asm`.
+
+## Couleurs des personnages et appels de l'API (v0.51.0)
+- `api` : **A = fonction, X = groupe** (la notation « 5,32 » de la documentation Trinity est groupe,fonction : `lda #32` puis `ldx #5`). Une inversion ne produit aucune erreur : la palette et le son ont été appelés à l'envers de la 0.49.0 à la 0.50.x.
+- Flammes (liste bg, images `$52`-`$56` et `$61`-`$64` de la table 1, `SETUPFLAME`) : orange (11). La salle de la princesse (table de personnages 6) n'est pas traitée.
+- Personnages (liste mid) : `blit_mid` copie l'image visible dans `mbuf`, sépare les pixels sans voisin horizontal dans `isobuf` (362 octets), blit le plan blanc puis le plan orange. L'union des deux plans est l'image d'origine : les comparaisons d'écran des essais (noir et blanc) restent valables. Les pixels isolés ne sont pas répartis entre orange et bleu selon la parité de la colonne : tout en orange.
