@@ -1443,3 +1443,27 @@ def test_upside_down_potion_turns_the_screen(tmp_path_factory):
             for x, (a, b) in enumerate(zip(got, row))
             if a != b and (191 - y) % 63 not in (4, 5, 6, 7, 8) and 191 - y < 184]
     assert diff == []
+
+
+# ---------------------------------------------------------------------------
+# US-078 : niveaux 10 et 11 (palais et garde)
+# ---------------------------------------------------------------------------
+@needs_neo
+@pytest.mark.parametrize("next_level", [10, 11])
+def test_stairs_lead_to_the_last_palace_levels(tmp_path_factory, next_level):
+    """L'écran est comparé au redessin complet : au niveau 10, la référence Python omet des
+    pixels du décor (colonne 224) que le code d'origine dessine."""
+    old = level.load(next_level - 1)
+    room, block = next((r.number, i) for r in old.rooms for i, t in enumerate(r.tiles)
+                       if level.PIECES[t.piece] == "exit" and r.number != old.kid_room
+                       and r.guard is None)                 # un garde tuerait le prince
+    kid_room = level.load(next_level).kid_room
+    res, full = (stairs(tmp_path_factory, f"level{next_level}", next_level - 1, room, block,
+                        (next_level, kid_room), redraw=redraw) for redraw in (False, True))
+    assert res["var"]("level") == res["var"]("NextLevel") == next_level
+    assert res["var"]("KidScrn") == kid_room
+    assert_chset_in_memory(res["out"], 2)                   # palais et garde
+    diff = [(x, y) for y, (got, want) in enumerate(zip(res["screen"], full["screen"]))
+            for x, (a, b) in enumerate(zip(got, want))     # hors flammes et jauge, qui clignote
+            if a != b and y % 63 not in (4, 5, 6, 7, 8) and y < 184]
+    assert diff == []

@@ -52,6 +52,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-075 | En tant que joueur, je veux jouer le niveau 8. | P1 | 3 | Terminé (sprint 7, v0.41.0) dans l'émulateur |
 | US-076 | En tant que joueur, je veux jouer le niveau 9. | P1 | 1 | Terminé (sprint 7, v0.42.0) dans l'émulateur |
 | US-077 | En tant que joueur, je veux que la potion du niveau 9 retourne l'écran. | P1 | 2 | Terminé (sprint 7, v0.43.0) dans l'émulateur |
+| US-078 | En tant que joueur, je veux jouer les niveaux 10 et 11. | P1 | 1 | Terminé (sprint 7, v0.44.0) dans l'émulateur |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |

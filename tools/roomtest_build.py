@@ -78,7 +78,7 @@ CHSETS = ("IMG.CHTAB4.GD", "IMG.CHTAB4.SKEL", "IMG.CHTAB4.FAT")
 # jeux d'images chargés ensemble (US-054) : (décor, images de l'adversaire). Au niveau 4, « chset »
 # vaut 2 : aucun fichier à son nom, les images du garde (jeu 0) sont reprises.
 SETS = (("DUN", 0), ("DUN", 1), ("PAL", 0), ("PAL", 2))
-LEVEL_SET = {1: 0, 2: 0, 3: 1, 4: 2, 5: 2, 6: 3, 7: 0, 8: 0, 9: 0}
+LEVEL_SET = {1: 0, 2: 0, 3: 1, 4: 2, 5: 2, 6: 3, 7: 0, 8: 0, 9: 0, 10: 2, 11: 2}
 # parties d'un jeu : mémoire graphique, après CHTAB3, bloc $C500, bloc bas, après SPECIALK,
 # après les routines de combat, index de la HAL
 CHSET_PARTS = "GABCDEI"
@@ -103,7 +103,7 @@ KID_SYMBOLS = ["redrawflg", "CharLife", "invert", "timebomb", "yellowflag", "mis
                "NextLevel", "entrance", "milestone", "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr", "lightcolor"]
 OFF_KIDSTART = lvlmod.OFF_INFO + 0x40    # INFO : salle, case et sens de départ du prince
 LEVEL_ADDR = memmap.LEVEL
-PLAYABLE_LEVELS = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+PLAYABLE_LEVELS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
 EXIT_OPEN = 43 * 4                        # MOVER « emaxval » : sortie grande ouverte
 HARNESS = memmap.HARNESS
 EXTRA_ADDR = memmap.HIGH

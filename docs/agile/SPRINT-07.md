@@ -68,3 +68,6 @@ Niveau 9 porté. 370 tests passent. Non essayé sur la carte. Retournement d'éc
 
 ## Revue (US-077, v0.43.0, 2026-12-18)
 Retournement porté (calc_vaddr de la HAL, redrawflg). 371 tests passent. Retours à l'endroit à la mort et au chargement non couverts. Non essayé sur la carte.
+
+## Revue (US-078, v0.44.0, 2026-12-18)
+Aucun code propre. 373 tests passent. Au niveau 10, la référence Python omet des pixels : l'essai compare au redessin complet. Non essayé sur la carte.
