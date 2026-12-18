@@ -89,3 +89,6 @@ Limite de temps portée : `KEEPTIME` et `SHOWTIME` d'origine appelés par la bou
 
 ## Revue (US-013 et US-022, v0.49.0, 2026-12-18)
 Effets sonores portés : la HAL met en file les tons sur le synthétiseur ; fréquence calculée d'après les cycles de la boucle `tone` de l'Apple II. À l'oreille sur la carte : non vérifié. Pas de musique (`CUESONG`).
+
+## Revue (US-009, première étape, v0.50.0, 2026-12-18)
+Teinte par liste : décor bleu (donjon) ou orange (palais), personnages blancs. Aucun coût de mémoire graphique (la mémoire du jeu 6 est pleine) : une couleur par appel de blit. Les motifs de l'original (trame bleu/blanc ou orange/blanc) ne sont pas reproduits : il faudrait un plan par couleur, donc de la mémoire graphique (ADR-002). Les essais comparent l'écran en noir et blanc : ils ne vérifient pas les couleurs.

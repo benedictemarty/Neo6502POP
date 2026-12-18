@@ -166,7 +166,7 @@ La liste `obj` n'est pas dessinée par la HAL. Le `FAST` d'origine la transfère
 ## Pas encore géré
 - Liste `msg` : dessinée en dernier avec les images du décor et le décalage en pixels ; le bit 6 de l'opération (fond sauvegardé sous un message) n'est pas géré et serait signalé en erreur `O`.
 - Liste `wipe` : dessinée, mais aucun test ne la remplit encore.
-- Couleurs : US-009.
+- Couleurs : voir « Couleurs (US-009) » plus bas.
 - Carte mémoire définitive du jeu complet : US-024. Aujourd'hui, la HAL occupe `$6400-$7D78`.
 
 ## Validation (prince)
@@ -328,3 +328,9 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 - Portage : `hal_playback` (HAL) lit la table et met chaque ton en file sur le canal 0 (API 8,7 : fréquence, durée en centièmes de seconde, type, volume). `$EA00` contient un `jmp hal_playback` ; la boucle appelle `playback` puis `zerosound` à la fin de chaque trame (`MainLoop` d'origine).
 - Conversion (`tools/hal_build.py`, `SOUNDS`, `sound_lines`) : une bascule de `tone` dure `13 + milieu × (9 × interne + 10)` cycles à 1,023 MHz ; la fréquence est 1,023 MHz / (2 × cycles). Un ton de moins de 10 ms (la plupart des bruits de pas, de plaques et de portes) devient un déclic d'un centième de seconde en bruit blanc. Les tables sont dans `halsound.inc`, avant les index (taille variable), pour que le code de la HAL reste identique d'un jeu d'images à l'autre.
 - Essais : conversion (fréquences, table), pas joués sans erreur du firmware, silence à l'arrêt. **Non vérifié à l'oreille** (ni dans l'émulateur, ni sur la carte). Pas de musique ni de `CUESONG` ; le vizir n'attend donc toujours pas sa musique.
+
+## Couleurs (US-009, première étape)
+- Les images restent à 1 bit par pixel ; la couleur est choisie à chaque blit, selon la liste de l'entrée : `bg` (0) et `fore` (2) prennent la teinte du décor (`DUNGEON` = 12, bleu clair, ou `PALACE` = 13, orange, selon `BGset1`), `mid` (1) et `msg` (3) restent blancs (15) ; jauges orange (11). `hal_palette` définit les indices 12 et 13 au démarrage (API 5,32).
+- Le fond sauvegardé sous les personnages, et les rectangles « wipe », prennent la teinte du décor.
+- Écart avec l'original (vidéo de référence) : les motifs tramés (bleu/blanc au donjon, orange/blanc au palais) deviennent des aplats ; flammes, gardes (tuniques) et fioles restent sans leur couleur propre. Aller plus loin demande un plan de 1 bit par couleur (ADR-002), donc de la mémoire graphique.
+- Les essais comparent l'écran en noir et blanc : ils ne vérifient pas les couleurs, seulement l'absence d'erreur. Réglage : `pal_red`, `pal_green`, `pal_blue` dans `src/hal/hal.asm`.

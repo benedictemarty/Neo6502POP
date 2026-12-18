@@ -26,7 +26,9 @@ API_COMMAND    = $FF00
 API_FUNCTION   = $FF01
 API_ERROR      = $FF02
 P              = $FF04
-COLOR          = 15                   ; rendu monochrome (couleurs : US-009)
+COLOR          = 15                   ; personnages : blanc
+DUNGEON        = 12                   ; décor du donjon : bleu (palette définie par hal_palette)
+PALACE         = 13                   ; décor du palais : orange
 METER          = 11                   ; orange : jauges de vie (liste msg)
 ; PEELBUF, PEELEND (halcfg.inc) : fonds sauvegardés ($C000-$C0FF : commutateurs Apple)
 PEELMAX        = 12                   ; nombre de rectangles sauvegardés par trame
@@ -54,6 +56,7 @@ hal_init:
         lda #9
         ldx #5
         jsr api
+        jsr hal_palette               ; couleurs du décor
         lda #<gfx_name                ; 3,2 : images -> mémoire graphique
         sta P
         lda #>gfx_name
@@ -204,7 +207,7 @@ wp_loop:
         lda POP_wipeCOL,x             ; noir Apple $00/$80, sinon couleur
         and #$7F
         beq +
-        lda #COLOR
+        jsr bg_color
 +       jsr blit_ones
         ldx entry
         inx
@@ -365,7 +368,7 @@ restore_under:
         stz rpage
         ; deux passes sans état intermédiaire (l'écran n'a qu'une page) : les pixels allumés,
         ; puis les éteints avec le tampon inversé. Un rectangle noir préalable se voyait.
-        lda #COLOR
+        jsr bg_color
         jsr blit_img
         jsr invert_saved
         lda #0
@@ -733,7 +736,7 @@ op_eor:                               ; ombre (DrawEored), ADR-003 : image en no
         lda #COLOR
         jmp blit_img
 op_ora:
-        lda #COLOR
+        jsr list_color
         jmp blit_img
 op_and:
         lda #0
@@ -751,7 +754,7 @@ op_sta:
         lda list
         cmp #3
         beq op_meter
-        lda #COLOR
+        jsr list_color
         jmp blit_img
 op_meter:
         ; jauges : l'Apple II rend ces pixels alternés en orange plein ; on les dessine
@@ -792,6 +795,49 @@ op_mask:
         rts
 +       lda #COLOR
         jmp blit_img
+
+; ------------------------------------------------------------------
+; Couleurs (US-009) : le décor (listes bg et fore) prend la teinte du jeu d'images, bleu pour le
+; donjon et orange pour le palais, comme les artefacts NTSC de l'Apple II ; les personnages (mid)
+; et les messages restent blancs. bg_color : toujours la teinte du décor.
+bg_color:
+        lda POP_BGset1
+        and #1
+        clc
+        adc #DUNGEON
+        rts
+list_color:
+        lda list
+        and #1                        ; 0 bg, 2 fore : décor ; 1 mid, 3 msg : blanc
+        bne +
+        bra bg_color
++       lda #COLOR
+        rts
+
+; hal_palette : définit les couleurs du décor (API 5,32 : indice, rouge, vert, bleu)
+hal_palette:
+        ldx #0
+-       lda pal_index,x
+        sta P
+        lda pal_red,x
+        sta P+1
+        lda pal_green,x
+        sta P+2
+        lda pal_blue,x
+        sta P+3
+        phx
+        lda #5
+        ldx #32
+        jsr api
+        plx
+        inx
+        cpx #2
+        bne -
+        rts
+pal_index .byte DUNGEON, PALACE
+pal_red   .byte 110, 235
+pal_green .byte 170, 140
+pal_blue  .byte 255, 50
 
 ; ------------------------------------------------------------------
 ; lookup : slot, eimg -> roff, rw, rh, rstride, rwreal0, rbytes ; C=1 si absente
