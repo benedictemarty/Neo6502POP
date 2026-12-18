@@ -791,7 +791,7 @@ op_mask:
         cmp #1
         beq +
         rts
-+       jmp blit_mid
++       jmp blit_fill
 
 ; ------------------------------------------------------------------
 ; Couleurs (US-009) : le décor (listes bg et fore) prend la teinte du jeu d'images, bleu pour le
@@ -805,10 +805,16 @@ bg_color:
         rts
 list_color:
         lda list
-        and #1                        ; 0 bg, 2 fore : décor ; 1 mid, 3 msg : blanc
-        bne +
-        lda list
-        bne bg_color                  ; fore
+        cmp #1
+        bne lc_not_mid
+        bit etyp                      ; mid : une image de personnage (table perso, bit 7) est
+        bmi lc_white                  ; blanche ; une image du décor (sol, grille...) garde la teinte
+        bra bg_color
+lc_not_mid:
+        cmp #3
+        beq lc_white                  ; messages : blanc
+        cmp #2
+        beq bg_color                  ; fore : décor
         lda eimg                      ; flammes des torches (SETUPFLAME : $52-$56, $61-$64 de la
         cmp #$52                      ; table 1) : orange
         bcc bg_color
@@ -820,7 +826,8 @@ list_color:
         bcs bg_color
 flame:  lda #METER
         rts
-+       lda #COLOR
+lc_white:
+        lda #COLOR
         rts
 
 ; blit_fill : couleur finale de l'image courante selon sa liste (décor : teinte ; mid : blanc et
@@ -828,8 +835,10 @@ flame:  lda #METER
 blit_fill:
         lda list
         cmp #1
-        beq blit_mid
-        jsr list_color
+        bne +
+        lda etyp
+        bmi blit_mid                  ; personnage : deux plans
++       jsr list_color
         jmp blit_img
 
 ; blit_mid : personnages. Les pixels qui ont un voisin allumé à gauche ou à droite sont blancs
