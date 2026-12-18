@@ -117,6 +117,37 @@ Code : `oric/lecture.s`, `oric/hires.s`, `oric/images.py`, mesures par `oric/mes
 
 **Conclusion provisoire** : l'accès aux données par la LOCI fonctionne et coûte peu côté processeur ; le dessin au processeur est le vrai risque. Prochaine étape utile, avant tout portage : un essai de dessin avec images prédécalées et boucle optimisée, pour savoir si une image complète (décor, deux personnages) tient dans le budget d'une trame.
 
-## 11. Décision attendue
+## 11. Essai 3 : images prédécalées (2026-12-18)
+
+Code : `oric/hires2.s` (`-DMASQUE=0` : OU seul ; `-DMASQUE=1` : ET puis OU), `oric/images.py` (`decale`), tests dans `tests/test_oric.py`. Même image (49×41 px, 410 octets par version décalée de 10 octets par ligne), mêmes six positions que l'essai 2. Écran identique au calcul Python dans les deux cas.
+
+| Méthode | Cycles par dessin | Rapport |
+|---|---|---|
+| Décalage à l'exécution (essai 2) | 26 400 à 54 000 | 1 |
+| Prédécalée, OU seul | **10 200** | 2,6 à 5,3 fois plus rapide |
+| Prédécalée, ET puis OU (masque) | **12 800** | 2,1 à 4,2 fois plus rapide |
+
+Soit 25 cycles par octet affiché en OU seul (boucle `lda (src),y / ora (dst),y / sta (dst),y / dey`) et 31 avec masque, constants quel que soit le décalage. Un déroulage ou un code auto-modifié gagnerait encore, sans mesure à ce jour.
+
+**Le coût est en mémoire** (octets, au format Oric, une version de chaque décalage de 0 à 5, sans masque / avec masques) :
+
+| Table | Images | Une version | Prédécalée ×6 | Avec masques |
+|---|---|---|---|---|
+| `CHTAB1` (prince) | 65 | 11 202 | 81 204 | 162 408 |
+| `CHTAB2` | 70 | 11 208 | 82 764 | 165 528 |
+| `CHTAB3` | 78 | 7 512 | 56 124 | 112 248 |
+| `CHTAB4.GD` (garde) | 32 | 6 261 | 43 950 | 87 900 |
+| `BGTAB1.DUN` (décor) | 127 | 10 967 | 80 592 | 161 184 |
+
+Le prince seul prédécalé (81 Ko) dépasse déjà la RAM de l'Oric (56 Ko avec l'overlay, avec le code en plus). **Le prédécalage complet est donc impossible en mémoire.**
+
+**Conséquences**
+- Il faut un compromis : n'avoir en mémoire que les frames utiles à la salle et à l'action en cours (chargées par la LOCI), et/ou ne prédécaler que deux versions (par exemple 0 et 3 pixels) avec un décalage d'au plus deux pixels à l'exécution. Ces variantes ne sont **pas mesurées**.
+- La précision horizontale réellement nécessaire n'est pas établie. Je n'ai pas vérifié si le jeu d'origine positionne ses personnages au pixel près ou par pas plus gros ; si c'est plus gros, moins de versions suffisent.
+- **Non mesuré** : le nombre de dessins par image du jeu complet. Sans lui, je ne peux pas dire si une scène (décor, prince, garde) tient dans les 83 000 cycles d'une image. Mesure à faire côté Neo6502 en comptant les dessins et les octets par image dans les essais existants.
+
+**Conclusion provisoire** : le dessin d'un personnage à 10 000 à 13 000 cycles laisse de la marge, mais seulement si les images tiennent en mémoire, ce qui exige un chargement par la LOCI à l'exécution (vitesse inconnue, section 10). Le projet reste plausible, pas démontré.
+
+## 12. Décision attendue
 
 L'étape 1 de la section 7 est largement faite. Les prochaines étapes sont l'essai d'accès aux données (lire 40 Ko par la LOCI sous Phosphoric, avec mesure) et l'essai d'écran (une image du prince en hires, avec mesure). Aucun code Oric avant l'accord de bmarty.

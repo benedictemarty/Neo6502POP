@@ -14,10 +14,10 @@ ROM = os.environ.get("ORIC_ROM", str(Path.home() / "Projets/Phosphoric/roms/basi
 TAILLE = 0x8000
 
 
-def assembler(src):
+def assembler(src, defs=()):
     tmp = Path(tempfile.mkdtemp(prefix="oric-"))
     binf, lab = tmp / "p.bin", tmp / "p.lab"
-    subprocess.run(["64tass", "-q", "--nostart", "-o", str(binf), "-l", str(lab), str(src)], check=True)
+    subprocess.run(["64tass", "-q", "--nostart", *[f"-D{d}" for d in defs], "-o", str(binf), "-l", str(lab), str(src)], check=True)
     labels = {}
     for ligne in lab.read_text().splitlines():
         m = re.match(r"(\w+)\s*=\s*\$([0-9a-fA-F]+)", ligne)

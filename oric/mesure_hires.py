@@ -30,10 +30,10 @@ def png(mem, chemin, zoom=3):
     im.resize((im.width * zoom, im.height * zoom), Image.NEAREST).save(chemin)
 
 
-def executer():
+def executer(source="hires.s", defs=()):
     """Assemble et exécute hires.s ; rend (cycles de chaque dessin, mémoire de l'écran)."""
     subprocess.run([sys.executable, str(ICI / "images.py")], check=True, stdout=subprocess.DEVNULL)
-    binf, lab = mesure.assembler(ICI / "hires.s")
+    binf, lab = mesure.assembler(ICI / source, defs)
     e = mesure.Emu(tempfile.mkdtemp(prefix="usb-"))
     try:
         e.cmd(f"load-mem {binf} 500")

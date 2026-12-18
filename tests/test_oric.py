@@ -28,3 +28,13 @@ def test_le_dessin_hires_decale_au_pixel_pres_est_exact():
     assert ecran == mesure_hires.attendu()
     # le coût croît avec le décalage (boucle de décalage de l'octet) : 0 < 1 < ... < 5
     assert cycles[1:] == sorted(cycles[1:])
+
+
+@pytest.mark.parametrize("defs, maximum", [(["MASQUE=0"], 11000), (["MASQUE=1"], 13500)])
+def test_le_dessin_predecale_est_exact_et_rapide(defs, maximum):
+    cycles, ecran = mesure_hires.executer("hires2.s", defs)
+    assert ecran == mesure_hires.attendu()
+    # le premier intervalle comprend l'effacement de l'écran ; les autres sont des dessins seuls
+    assert max(cycles[1:]) <= maximum
+    # au moins 2 fois plus rapide que le décalage à l'exécution (oric/hires.s : 31 900 à 54 000 cycles)
+    assert max(cycles[1:]) * 2 < 31900
