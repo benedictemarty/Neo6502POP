@@ -83,3 +83,6 @@ Interception avant PrepCut, qui appelait YouWin vers des modules absents. 384 es
 
 ## Revue (US-080, v0.47.1, 2026-12-18)
 Cause trouvée en copiant les rectangles du blit au moment de l'échec : `px = -1` (halo du masque) ajouté sans signe. Correctif de 3 lignes dans `calc_vaddr` ; la marge du programme principal est inchangée.
+
+## Revue (US-083, v0.48.0, 2026-12-18)
+Limite de temps portée : `KEEPTIME` et `SHOWTIME` d'origine appelés par la boucle, message de temps en texte, défaite à zéro. Les messages de temps s'ajoutent un à un (un par message, comme à l'origine) : un saut d'horloge les met en file. Mémoire : programme principal 103 octets libres, bloc haut 34.

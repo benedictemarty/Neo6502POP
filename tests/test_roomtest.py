@@ -1646,3 +1646,56 @@ def test_a_button_after_the_victory_starts_a_new_game(tmp_path_factory):
     assert res["var"]("KidScrn") == level.load(1).kid_room
     assert res["var"]("gotsword") == 0 and res["var"]("KidStrength") == 3
 
+
+
+# ---------------------------------------------------------------------------
+# US-083 : la limite de temps (KEEPTIME, SHOWTIME, « YouLose » d'origine)
+# ---------------------------------------------------------------------------
+MINUTE = 725                                                # trames par « minute » (SPECIALK.S)
+
+
+def timed(tmp_path_factory, name, clock, frames, after=()):
+    """Niveau 1, départ habituel ; `clock` trames déjà écoulées."""
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(1, 1, tmp_path_factory.mktemp(name), NEO, kid=True, frames=frames + len(after) + 1,
+                           inputs=[0] * frames + list(after), start=(1, 3, "r"), clock=clock)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    sym = (res["out"] / "roomtest.sym").read_text()
+
+    def var(n):
+        if (m := re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)):
+            return mem[int(m[1], 16)]
+        return mem[int(re.search(rf"^{n}\s*= \$(\w+)", sym, re.M | re.I)[1], 16)]
+
+    res["var"], res["mem"] = var, mem
+    return res
+
+
+@needs_neo
+def test_the_clock_runs_while_the_prince_lives(tmp_path_factory):
+    res = timed(tmp_path_factory, "tick", 100, 8)
+    assert 106 <= res["var"]("FrameCount") <= 108           # une trame de plus par tour de boucle
+
+
+@needs_neo
+def test_the_time_is_announced_in_minutes(tmp_path_factory):
+    """À 5 minutes de la fin, « 5 minutes left » : message 3 (TimeMsg), MinLeft en BCD."""
+    res = timed(tmp_path_factory, "announce", 55 * MINUTE - 3, 12)
+    assert res["var"]("message") == 3 and res["var"]("MinLeft") == 5
+    assert res["var"]("won") == 0
+
+
+@needs_neo
+def test_running_out_of_time_loses_the_game(tmp_path_factory):
+    res = timed(tmp_path_factory, "late", 60 * MINUTE - 3, 12)
+    assert res["var"]("MinLeft") == 0 and res["var"]("SecLeft") == 0
+    assert res["var"]("won") in (1, 2)                      # partie figée, comme la victoire
+
+
+@needs_neo
+def test_a_new_game_after_the_time_is_up_restarts_the_clock(tmp_path_factory):
+    res = timed(tmp_path_factory, "newgame", 60 * MINUTE - 3, 40, after=[BUTTON] * 2 + [0] * 8)
+    assert res["var"]("won") == 0 and res["var"]("level") == 1
+    assert res["var"]("FrameCount") < 40 and res["var"]("MinLeft") == 0x60   # BCD : 60 minutes

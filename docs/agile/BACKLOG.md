@@ -57,6 +57,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-079 | Niveau 12 : l'ombre | P1 | 5 | Terminé (sprint 7, v0.45.0) dans l'émulateur |
 | US-081 | Niveau 13 : le vizir | P1 | 5 | Terminé (sprint 7, v0.46.0) dans l'émulateur |
 | US-082 | Niveau 14 et victoire | P1 | 5 | Terminé (sprint 7, v0.47.0) dans l'émulateur |
+| US-083 | Limite de temps : 60 minutes, messages, défaite à zéro | P1 | 3 | Terminé (sprint 7, v0.48.0) dans l'émulateur |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |

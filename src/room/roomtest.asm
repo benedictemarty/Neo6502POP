@@ -224,6 +224,11 @@ do_fast:
         jsr POP_drawall
         jsr flash
         jsr death_prompt
+.if KIDTIME               ; bancs d'essai : sans message de temps, sauf essai demandé
+        jsr time_prompt
+        jsr timekeep          ; fin de NextFrame d'origine : le temps passe, ou est écoulé
+        bcs frame_done
+.endif
         jsr check_level       ; escaliers gravis : niveau suivant
 frame_done:
 .if PLAY
@@ -400,6 +405,87 @@ frame_count:                  ; 5,37
         rts
 .endif
 
+.if PLAY || FRAMES > 1
+; Limite de temps : fin de NextFrame d'origine (TOPCTRL.S:575). C = 1 : temps écoulé, partie perdue
+; (« YouLose » d'origine : scène de la princesse et titre, non portés ; même suite que la victoire).
+timekeep:
+        lda POP_level
+        cmp #14
+        bcs tk_show           ; niveau 14 : le temps ne compte plus
+        cmp #13
+        bcc tk_tick
+        lda POP_exitopen
+        bne tk_show           ; niveau 13 : il s'arrête à la mort du vizir
+tk_tick:
+        jsr POP_KEEPTIME
+tk_show:
+        jsr POP_SHOWTIME
+        lda POP_level
+        cmp #13
+        bcs tk_safe           ; une dernière chance aux niveaux 13 et 14
+        lda POP_MinLeft
+        ora POP_SecLeft
+        bne tk_safe
+        lda #1
+        sta won
+        lda #<timeup
+        ldx #>timeup
+        ldy #PROMPT_Y
+        jsr say
+        lda #<prompt
+        ldx #>prompt
+        ldy #PROMPT_Y+12
+        jsr say
+        sec
+        rts
+tk_safe:
+        clc
+        rts
+
+; « XX Minutes Left » (TIMELEFTMSG d'origine) : minutes, ou secondes pendant la dernière minute
+time_prompt:
+        lda POP_msgtimer
+        beq tp_done
+        lda POP_message
+        cmp #3                ; TimeMsg
+        bne tp_done
+        jsr POP_getminleft
+        lda POP_MinLeft
+        cmp #2
+        bcs +
+        lda POP_SecLeft
++       pha                   ; compte à rebours en BCD : chiffres écrits dans les deux modèles
+        lsr
+        lsr
+        lsr
+        lsr
+        beq tp_blank          ; zéro de tête effacé
+        ora #'0'
+        bra tp_hi
+tp_blank:
+        lda #' '
+tp_hi:  sta timemin+1
+        sta timesec+1
+        pla
+        and #$0f
+        ora #'0'
+        sta timemin+2
+        sta timesec+2
+        lda #<timemin
+        ldx #>timemin
+        ldy POP_MinLeft
+        cpy #2
+        bcs +
+        lda #<timesec
+        ldx #>timesec
++       ldy #PROMPT_Y
+        jmp say
+tp_done:
+        rts
+timemin  .ptext "00 minutes left"
+timesec  .ptext "00 seconds left"
+timeup   .ptext "Time is up!"
+.endif
 
 ; ------------------------------------------------------------------
 api:
@@ -414,6 +500,7 @@ lasttick .byte 0
 won      .byte 0              ; 1 : princesse rejointe, 2 : bouton relâché depuis
 textptr  .word 0
 texty    .byte 0
+clockset .byte 0              ; essais : l'horloge de départ est chargée
 buttons  .byte 0
 savesp   .byte 0
         .include "inputs.inc"
@@ -825,9 +912,19 @@ level_start:
         dex
         bpl -
         stz POP_SongCue
-        lda #$ff              ; initgame : pas de limite de temps
+        lda #$ff              ; initgame : le temps est compté par KEEPTIME (timekeep)
         sta POP_MinLeft
         sta POP_SecLeft
+.if KIDCLOCK
+        lda clockset          ; essais : le temps écoulé au départ, en trames, une seule fois
+        bne +
+        inc clockset
+        lda #<KIDCLOCK
+        sta POP_FrameCount
+        lda #>KIDCLOCK
+        sta POP_FrameCount+1
++
+.endif
         stz POP_PreRecPtr     ; séquence enregistrée de l'ombre (niveau 5) : à rejouer
         stz POP_PlayCount
         lda #$ff
@@ -1034,6 +1131,13 @@ cw_down:
         lda #KIDSTR           ; initgame : force et point de reprise d'une partie neuve
         sta POP_origstrength
         stz POP_milestone
+        stz POP_FrameCount    ; initgame : le temps repart de zéro
+        stz POP_FrameCount+1
+        stz POP_NextTimeMsg
+        stz POP_timerequest
+        lda #$ff
+        sta POP_MinLeft
+        sta POP_SecLeft
         jmp restart
 cw_held:
         sec

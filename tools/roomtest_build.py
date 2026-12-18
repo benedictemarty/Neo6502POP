@@ -101,7 +101,7 @@ KID_SYMBOLS = ["redrawflg", "CharLife", "invert", "timebomb", "yellowflag", "mis
                "PrepCut", "chgmeters", "KidLife", "KidStrength", "ChgOppStr",
                "LoadKidwOp", "LoadShadwOp", "SaveShad", "ShadCtrl", "checkslice2", "enemycoll",
                "checkstrike", "checkstab", "cutguard", "initialguards", "ShadID",
-               "NextLevel", "entrance", "milestone", "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr", "lightcolor"]
+               "NextLevel", "entrance", "milestone", "SongCue", "MinLeft", "SecLeft", "KEEPTIME", "SHOWTIME", "getminleft", "FrameCount", "NextTimeMsg", "timerequest", "PAGE", "MaxKidStr", "lightcolor"]
 OFF_KIDSTART = lvlmod.OFF_INFO + 0x40    # INFO : salle, case et sens de départ du prince
 LEVEL_ADDR = memmap.LEVEL
 PLAYABLE_LEVELS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
@@ -465,7 +465,7 @@ def build_misc(out, symbols, combat):
 
 def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redraw=False,
           strength=3, start=None, sword=False, hurt=0, potion=None, exit_open=False,
-          last_level=None, boot_set=None, milestone=False, pieces=None, foe=0):
+          last_level=None, boot_set=None, milestone=False, pieces=None, foe=0, clock=None):
     """last_level, boot_set (tests) : dernier niveau atteignable, et jeu de personnages présent
     au lancement à la place de celui du niveau (il est alors rechargé depuis la clé)."""
     kid = kid or play
@@ -563,7 +563,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
              f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}", f"FRAMES = {frames}",
-             f"PLAY = {1 if play else 0}", f"ENTRANCE = {int(start is None)}", f"KIDMILE = {int(milestone)}", f"KIDEXIT = {int(exit_open)}", f"KIDSTR = {strength}", f"KIDSWORD = {int(sword)}", f"KIDHURT = {hurt}", f"KIDFOE = {foe}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
+             f"PLAY = {1 if play else 0}", f"ENTRANCE = {int(start is None)}", f"KIDMILE = {int(milestone)}", f"KIDEXIT = {int(exit_open)}", f"KIDSTR = {strength}", f"KIDSWORD = {int(sword)}", f"KIDHURT = {hurt}", f"KIDFOE = {foe}", f"KIDCLOCK = {clock or 0}", f"KIDTIME = {int(bool(play) or clock is not None)}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
              f"PACKED = ${PACKED_KID if kid else PACKED:04x}",
              f"POP_addchars = ${mods['TOPCTRL'].symbols['addchars']:04x}" if kid else "POP_addchars = 0"]
     if kid:

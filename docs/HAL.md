@@ -315,3 +315,10 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 - Palais avec le jeu de personnages du vizir : jeu d'images 6.
 - Victoire : « PrepCut » d'origine appelle `YouWin` en entrant dans la salle 5 (scène de la princesse, scène 7, épilogue), non portés. La boucle intercepte ce cas avant `PrepCut` (`win_room`), affiche un message, fige le jeu (`check_win`), puis un appui après relâchement recommence au niveau 1.
 - Essais : escalier du niveau 13 au 14, victoire, nouvelle partie. Le trajet à pied à travers le niveau 14 n'est pas couvert.
+
+## Limite de temps (US-083)
+- Code d'origine repris tel quel : `KEEPTIME` (compteur de trames, une « minute » = 725 trames, soit environ 60 s à 12 images/s), `SHOWTIME`, `GETMINLEFT`. La boucle du portage les appelle à la fin de chaque trame (`timekeep`, fin de `NextFrame`, TOPCTRL.S:575) : le temps s'arrête aux niveaux 13 (mort du vizir) et 14.
+- Affichage : « NN minutes left » (secondes pendant la dernière minute), en texte au bas de la zone de jeu (`time_prompt`) ; les images de message d'origine ne sont pas portées.
+- Temps écoulé (aux niveaux 1 à 12) : « Time is up! », la partie se fige comme à la victoire ; un appui recommence au niveau 1, horloge remise à zéro (`initgame`). La scène de la princesse (`YouLose`) n'est pas portée.
+- Bancs d'essai : sans message de temps, sauf si l'essai demande l'option `clock` (trames déjà écoulées).
+- Non couvert : le raccourci clavier d'affichage du temps, `SHORTENTIME`, la fin de niveau avec la durée affichée.
