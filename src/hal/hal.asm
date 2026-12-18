@@ -1295,6 +1295,67 @@ report:
         inc hal_errors
         rts
 
+; ------------------------------------------------------------------
+; hal_playback : PLAYBACK d'origine (SOUND.S, entrée $EA00). Joue les sons de la table de la
+; trame : chaque ton est mis en file sur le canal 0 du synthétiseur (API 8,7), à la place des
+; basculements du haut-parleur de l'Apple II. Fréquences et durées : tools/hal_build.py.
+hal_playback:
+        lda POP_soundon
+        beq pb_rts                    ; son coupé
+        ldx POP_soundtable            ; nombre de sons de la trame
+        beq pb_rts
+pb_loop:
+        phx
+        lda POP_soundtable,x
+        cmp #snd_count
+        bcs pb_next                   ; numéro inconnu
+        tax
+        ldy snd_off,x
+        lda snd_off+1,x
+        sta tmp                       ; fin de la suite de tons
+pb_tone:
+        stz P                         ; canal 0
+        lda snd_tones,y
+        sta P+1
+        lda snd_tones+1,y
+        sta P+2
+        lda snd_tones+2,y
+        sta P+3                       ; durée, en centièmes de seconde
+        stz P+4
+        stz P+5                       ; pas de glissement
+        stz P+6
+        lda snd_tones+3,y
+        sta P+7                       ; 0 : carré, 1 : bruit
+        lda #snd_volume
+        sta P+8
+        phy
+        lda #8
+        ldx #7
+        jsr api
+        ply
+        lda API_ERROR
+        beq +
+        lda #'S'
+        jsr report
+        bra pb_next
++       inc hal_sounds
+        iny
+        iny
+        iny
+        iny
+        cpy tmp
+        bcc pb_tone
+pb_next:
+        plx
+        dex
+        bne pb_loop
+pb_rts: rts
+hal_sounds .byte 0                    ; tons mis en file (essais)
+; textes du temps (messages de la boucle du jeu) : chaînes préfixées par leur longueur
+hal_tmin .ptext "00 minutes left"
+hal_tsec .ptext "00 seconds left"
+hal_tup  .ptext "Time is up!"
+
 api:
         sta API_FUNCTION
         stx API_COMMAND
@@ -1371,5 +1432,6 @@ revbits                           ; inversion des 8 bits d'un octet
         .byte ((i & 1) << 7) | ((i & 2) << 5) | ((i & 4) << 3) | ((i & 8) << 1) | ((i & 16) >> 1) | ((i & 32) >> 3) | ((i & 64) >> 5) | ((i & 128) >> 7)
         .endfor
 
+        .include "halsound.inc"       ; tons des sons (générés) : avant les index, de taille variable
         .include "haldata.inc"        ; nom du fichier d'images, index des images (générés)
 hal_end

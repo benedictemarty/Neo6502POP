@@ -65,14 +65,14 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-010 | Décoder les fichiers LEVEL en une structure lisible (JSON), avec tests. | P1 | 3 | Terminé (sprint 2) |
 | US-011 | Convertir les tables d'images (IMG.CHTAB*, IMG.BGTAB*) en PNG, afin de les visualiser. | P1 | 5 | Terminé (sprint 2) |
 | US-012 | Convertir les images au format 1 bit par pixel du blitter Neo6502 (ADR-002). | P1 | 5 | Terminé (sprint 3) |
-| US-013 | Convertir les sons. | P3 | 3 | À faire |
+| US-013 | Convertir les sons. | P3 | 3 | Terminé (sprint 7, v0.49.0) dans l'émulateur |
 
 ## Épopée E2 : Couche matérielle (HAL) Neo6502
 | ID | Story | Prio | Pts | Statut |
 |---|---|---|---|---|
 | US-020 | Remplacer l'affichage hires (double page) par un rendu Neo6502. | P1 | 13 | À faire |
 | US-021 | Remplacer la lecture clavier et manette. | P1 | 3 | À faire |
-| US-022 | Remplacer le haut-parleur par l'API son du Neo6502. | P2 | 3 | À faire |
+| US-022 | Remplacer le haut-parleur par l'API son du Neo6502. | P2 | 3 | Terminé (sprint 7, v0.49.0) dans l'émulateur |
 | US-023 | Remplacer les chargements disque par des lectures de fichiers. | P1 | 5 | À faire |
 | US-024 | Remplacer la gestion mémoire Apple (RAM auxiliaire, language card) par une carte mémoire à plat. | P1 | 8 | À faire |
 

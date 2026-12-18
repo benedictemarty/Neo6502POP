@@ -86,3 +86,6 @@ Cause trouvée en copiant les rectangles du blit au moment de l'échec : `px = -
 
 ## Revue (US-083, v0.48.0, 2026-12-18)
 Limite de temps portée : `KEEPTIME` et `SHOWTIME` d'origine appelés par la boucle, message de temps en texte, défaite à zéro. Les messages de temps s'ajoutent un à un (un par message, comme à l'origine) : un saut d'horloge les met en file. Mémoire : programme principal 103 octets libres, bloc haut 34.
+
+## Revue (US-013 et US-022, v0.49.0, 2026-12-18)
+Effets sonores portés : la HAL met en file les tons sur le synthétiseur ; fréquence calculée d'après les cycles de la boucle `tone` de l'Apple II. À l'oreille sur la carte : non vérifié. Pas de musique (`CUESONG`).

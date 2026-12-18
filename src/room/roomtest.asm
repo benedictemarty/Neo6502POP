@@ -231,6 +231,10 @@ do_fast:
 .endif
         jsr check_level       ; escaliers gravis : niveau suivant
 frame_done:
+.if KID
+        jsr POP_playback      ; MainLoop d'origine : jouer les sons de la trame, puis vider la table
+        jsr POP_zerosound
+.endif
 .if PLAY
 -       jsr frame_count       ; 12 images/s : 5 retours de trame à 60 Hz
         sec
@@ -428,8 +432,8 @@ tk_show:
         bne tk_safe
         lda #1
         sta won
-        lda #<timeup
-        ldx #>timeup
+        lda #<HAL_TUP
+        ldx #>HAL_TUP
         ldy #PROMPT_Y
         jsr say
         lda #<prompt
@@ -464,27 +468,24 @@ time_prompt:
         bra tp_hi
 tp_blank:
         lda #' '
-tp_hi:  sta timemin+1
-        sta timesec+1
+tp_hi:  sta HAL_TMIN+1
+        sta HAL_TSEC+1
         pla
         and #$0f
         ora #'0'
-        sta timemin+2
-        sta timesec+2
-        lda #<timemin
-        ldx #>timemin
+        sta HAL_TMIN+2
+        sta HAL_TSEC+2
+        lda #<HAL_TMIN
+        ldx #>HAL_TMIN
         ldy POP_MinLeft
         cpy #2
         bcs +
-        lda #<timesec
-        ldx #>timesec
+        lda #<HAL_TSEC
+        ldx #>HAL_TSEC
 +       ldy #PROMPT_Y
         jmp say
 tp_done:
         rts
-timemin  .ptext "00 minutes left"
-timesec  .ptext "00 seconds left"
-timeup   .ptext "Time is up!"
 .endif
 
 ; ------------------------------------------------------------------
@@ -816,6 +817,17 @@ rec_write:
         stz P+4
         lda #9                ; 3,9
         bra rec_api
+.if KIDCLOCK
+clock_init:                   ; le temps écoulé au départ, en trames, chargé une seule fois
+        lda clockset
+        bne +
+        inc clockset
+        lda #<KIDCLOCK
+        sta POP_FrameCount
+        lda #>KIDCLOCK
+        sta POP_FrameCount+1
++       rts
+.endif
 rec_close:
         lda #5                ; 3,5
 rec_api:
@@ -912,18 +924,13 @@ level_start:
         dex
         bpl -
         stz POP_SongCue
+        lda #1                ; MASTER d'origine : son en marche
+        sta POP_soundon
         lda #$ff              ; initgame : le temps est compté par KEEPTIME (timekeep)
         sta POP_MinLeft
         sta POP_SecLeft
-.if KIDCLOCK
-        lda clockset          ; essais : le temps écoulé au départ, en trames, une seule fois
-        bne +
-        inc clockset
-        lda #<KIDCLOCK
-        sta POP_FrameCount
-        lda #>KIDCLOCK
-        sta POP_FrameCount+1
-+
+.if KIDCLOCK && !PLAY
+        jsr clock_init        ; essais : le temps écoulé au départ
 .endif
         stz POP_PreRecPtr     ; séquence enregistrée de l'ombre (niveau 5) : à rejouer
         stz POP_PlayCount

@@ -101,7 +101,7 @@ KID_SYMBOLS = ["redrawflg", "CharLife", "invert", "timebomb", "yellowflag", "mis
                "PrepCut", "chgmeters", "KidLife", "KidStrength", "ChgOppStr",
                "LoadKidwOp", "LoadShadwOp", "SaveShad", "ShadCtrl", "checkslice2", "enemycoll",
                "checkstrike", "checkstab", "cutguard", "initialguards", "ShadID",
-               "NextLevel", "entrance", "milestone", "SongCue", "MinLeft", "SecLeft", "KEEPTIME", "SHOWTIME", "getminleft", "FrameCount", "NextTimeMsg", "timerequest", "PAGE", "MaxKidStr", "lightcolor"]
+               "NextLevel", "entrance", "milestone", "SongCue", "MinLeft", "SecLeft", "KEEPTIME", "SHOWTIME", "playback", "zerosound", "soundon", "getminleft", "FrameCount", "NextTimeMsg", "timerequest", "PAGE", "MaxKidStr", "lightcolor"]
 OFF_KIDSTART = lvlmod.OFF_INFO + 0x40    # INFO : salle, case et sens de départ du prince
 LEVEL_ADDR = memmap.LEVEL
 PLAYABLE_LEVELS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
@@ -558,7 +558,8 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"LINEBUF = ${memmap.LINEBUF:04x}",
              f"TESTCODE = ${memmap.TESTCODE:04x}", f"TESTEND = ${memmap.TESTEND:04x}",
              f"HAL_ERRORS = ${hal_sym['hal_errors']:04x}", f"HAL_UNSUP = ${hal_sym['hal_unsup']:04x}",
-             f"HAL_PEELN = ${hal_sym['peel_n']:04x}", f"LEVEL_ADDR = ${LEVEL_ADDR:04x}",
+             f"HAL_PEELN = ${hal_sym['peel_n']:04x}", f"HAL_TMIN = ${hal_sym['hal_tmin']:04x}",
+             f"HAL_TSEC = ${hal_sym['hal_tsec']:04x}", f"HAL_TUP = ${hal_sym['hal_tup']:04x}", f"LEVEL_ADDR = ${LEVEL_ADDR:04x}",
              f"LASTLEVEL = {last}", "PROMPT_X = 88", "PROMPT_Y = 206",
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
@@ -612,6 +613,9 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
         for name, (addr, entries) in STUBS.items():
             stub = mdir / f"{name}_STUB.bin"
             stub.write_bytes(bytes([0x60, 0xEA, 0xEA]) * entries)
+            if name == "SOUND":               # PLAYBACK : la HAL joue les sons
+                stub.write_bytes(bytes([0x4C, hal_sym["hal_playback"] & 255,
+                                        hal_sym["hal_playback"] >> 8]) + stub.read_bytes()[3:])
             blocks.append((addr, stub))
         blocks.append((COMBAT_ADDR, combat_bin))
         blocks.append((window[0], overlays[level_no if level_no in OVERLAYS else 0]))

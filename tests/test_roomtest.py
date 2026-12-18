@@ -1699,3 +1699,33 @@ def test_a_new_game_after_the_time_is_up_restarts_the_clock(tmp_path_factory):
     res = timed(tmp_path_factory, "newgame", 60 * MINUTE - 3, 40, after=[BUTTON] * 2 + [0] * 8)
     assert res["var"]("won") == 0 and res["var"]("level") == 1
     assert res["var"]("FrameCount") < 40 and res["var"]("MinLeft") == 0x60   # BCD : 60 minutes
+
+
+# ---------------------------------------------------------------------------
+# US-013 / US-022 : les sons passent par le synthétiseur
+# ---------------------------------------------------------------------------
+def played_sounds(res):
+    sym = (res["out"] / "hal" / "hal.sym").read_text()
+    mem = (res["out"] / "memory.dump").read_bytes()
+    return mem[int(re.search(r"^hal_sounds\s*= \$(\w+)", sym, re.M)[1], 16)]
+
+
+@needs_neo
+def test_footsteps_are_played_without_an_error(tmp_path_factory):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(1, 1, tmp_path_factory.mktemp("steps"), NEO, kid=True, frames=31,
+                           inputs=[LEFT] * 30, start=(1, 3, "r"))
+    assert played_sounds(res) >= 3                          # DoFootstep, à chaque pas
+    assert all(line.split()[5] == "00" for line in res["journal"].splitlines() if line.startswith("F "))
+
+
+@needs_neo
+def test_no_sound_when_the_prince_stands_still(tmp_path_factory):
+    """Après son entrée (quelques pas), le prince immobile ne fait plus de bruit."""
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    counts = [played_sounds(roomtest_run.run(1, 1, tmp_path_factory.mktemp(f"quiet{n}"), NEO, kid=True,
+                                             frames=n + 1, inputs=[0] * n, start=(1, 3, "r")))
+              for n in (25, 60)]
+    assert counts[0] == counts[1]

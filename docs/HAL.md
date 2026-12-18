@@ -322,3 +322,9 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 - Temps écoulé (aux niveaux 1 à 12) : « Time is up! », la partie se fige comme à la victoire ; un appui recommence au niveau 1, horloge remise à zéro (`initgame`). La scène de la princesse (`YouLose`) n'est pas portée.
 - Bancs d'essai : sans message de temps, sauf si l'essai demande l'option `clock` (trames déjà écoulées).
 - Non couvert : le raccourci clavier d'affichage du temps, `SHORTENTIME`, la fin de niveau avec la durée affichée.
+
+## Sons (US-013, US-022)
+- Original : `SOUND.S` (entrée `$EA00` → `PLAYBACK`) joue les numéros de la table `soundtable` en basculant le haut-parleur de l'Apple II (`tone(hauteur, durée)`). 20 effets, de `DoPlateDown` à `DoJawsClash`.
+- Portage : `hal_playback` (HAL) lit la table et met chaque ton en file sur le canal 0 (API 8,7 : fréquence, durée en centièmes de seconde, type, volume). `$EA00` contient un `jmp hal_playback` ; la boucle appelle `playback` puis `zerosound` à la fin de chaque trame (`MainLoop` d'origine).
+- Conversion (`tools/hal_build.py`, `SOUNDS`, `sound_lines`) : une bascule de `tone` dure `13 + milieu × (9 × interne + 10)` cycles à 1,023 MHz ; la fréquence est 1,023 MHz / (2 × cycles). Un ton de moins de 10 ms (la plupart des bruits de pas, de plaques et de portes) devient un déclic d'un centième de seconde en bruit blanc. Les tables sont dans `halsound.inc`, avant les index (taille variable), pour que le code de la HAL reste identique d'un jeu d'images à l'autre.
+- Essais : conversion (fréquences, table), pas joués sans erreur du firmware, silence à l'arrêt. **Non vérifié à l'oreille** (ni dans l'émulateur, ni sur la carte). Pas de musique ni de `CUESONG` ; le vizir n'attend donc toujours pas sa musique.

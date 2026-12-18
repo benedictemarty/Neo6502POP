@@ -20,7 +20,7 @@ SCREEN_X0, SCREEN_Y0 = 20, 24
 HAL_SYMBOLS = ["invert", "genCLS", "bgX", "bgY", "bgIMG", "bgOP", "fgX", "fgY", "fgIMG", "fgOP",
                "midX", "midOFF", "midY", "midIMG", "midOP", "midTYP", "midTAB",
                "midCU", "midCD", "midCL", "midCR", "wipeX", "wipeY", "wipeH", "wipeW", "wipeCOL",
-               "objX", "msgX", "msgOFF", "msgY", "msgIMG", "msgOP"]
+               "objX", "msgX", "msgOFF", "msgY", "msgIMG", "msgOP", "soundon", "soundtable"]
 # répertoire des tables : emplacement -> (table d'images, variante)
 #   0-3 : décor, table 1/2 x normal/inversé (bit 7 de l'image, mode AND)
 #   4-10 : tables des personnages 0-6 (chtable1..7, midTAB)
@@ -56,6 +56,45 @@ def index_entry(p, slot, ram=None):
     else:
         off = p.offset
     return off & 0xFF, off >> 8, im.height, im.width_px // 7 | (0 if page == 0x90 else 0x80)
+
+# Sons (SOUND.S d'origine) : chaque effet est une suite de « tone(hauteur, durée) » sur le haut-parleur
+# de l'Apple II. La boucle de `tone` bascule le haut-parleur `durée` fois ; chaque bascule dure
+# environ 13 + n_milieu * (9 * n_interne + 10) cycles à 1,023 MHz. Hauteur = octet bas (boucle interne)
+# et octet haut (boucle du milieu) ; l'onde carrée a donc la fréquence 1,023 MHz / (2 * cycles).
+CPU_HZ = 1_023_000
+# numéro de son -> [(hauteur, durée), ...]
+_SPLAT, _KEY, _FLASH = [(1000, 3)], [(15, 50)], [(500, 15), (100, 25)] * 2
+SOUNDS = [[(70, 4)], [(90, 4)], [(70, 4)], _KEY, [(40, 50)], _SPLAT, _SPLAT, _SPLAT, _FLASH,
+          [(35, 3)], [(40, 6)], [(20, 2)], [(7, 8)], _SPLAT, _SPLAT, _SPLAT, _FLASH, _KEY, _KEY,
+          [(10, 50)]]
+SOUND_VOLUME = 50
+
+
+def tone_cycles(pitch):
+    inner, middle = max(pitch & 255, 1), max(pitch >> 8, 1)
+    return 13 + middle * (9 * inner + 10)
+
+
+def sound_lines():
+    """Tons au format de l'API 8,7 : fréquence (16 bits), durée (centièmes de seconde), type.
+    Un ton plus court qu'un centième de seconde devient un bruit d'un centième (un déclic)."""
+    lines, offsets, entries = [], [], []
+    for tones in SOUNDS:
+        offsets.append(len(entries) * 4)
+        for pitch, duration in tones:
+            cycles = tone_cycles(pitch)
+            seconds = duration * cycles / CPU_HZ
+            frequency = round(CPU_HZ / (2 * cycles))
+            click = seconds < 0.01
+            entries.append((frequency, max(1, round(seconds * 100)), 1 if click else 0))
+    offsets.append(len(entries) * 4)
+    lines.append("snd_count = %d" % len(SOUNDS))
+    lines.append("snd_off")
+    lines.append("        .byte " + ", ".join(map(str, offsets)))
+    lines.append("snd_tones")
+    lines += [f"        .byte ${f & 255:02x}, ${f >> 8:02x}, {cs}, {t}" for f, cs, t in entries]
+    lines.append(f"snd_volume = {SOUND_VOLUME}")
+    return lines
 
 
 def index_lines(where, slots, ram=None):
@@ -101,6 +140,7 @@ def build(out, symbols, where, slots, gfx_name, ram=None, limit=HAL_LIMIT):
     data = ["; Généré par tools/hal_build.py — ne pas modifier.", "gfx_name",
             f"        .byte {len(gfx_name)}\n        .text \"{gfx_name}\""] + index_lines(where, slots, ram)
     (out / "haldata.inc").write_text("\n".join(data) + "\n")
+    (out / "halsound.inc").write_text("; Généré par tools/hal_build.py — ne pas modifier.\n" + "\n".join(sound_lines()) + "\n")
     src = out / "hal.asm"
     src.write_text((ROOT / "src/hal/hal.asm").read_text(encoding="utf-8"), encoding="utf-8")
     binary, sym = out / "hal.bin", out / "hal.sym"
