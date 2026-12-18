@@ -103,6 +103,8 @@ La 0.49.0 (effets sonores) a été déposée et lancée de la même façon (2026
 
 La 0.50.0 (couleurs du décor) a été déposée et lancée de la même façon (2026-12-18) : quatre fichiers écrits, carte redémarrée. L'écran relu par la sonde contient les indices de couleur 0, 11, 12 et 15 : le décor est en 12, le prince en 15, les jauges en 11 (la sonde lit les indices, pas les teintes : **le rendu réel est à juger à l'œil**).
 
+La 0.51.2 a été déposée et lancée de la même façon (2026-12-18) : quatre fichiers écrits, carte redémarrée. Elle corrige la palette et les sons de la 0.50.0, appelés à l'envers (A = fonction, X = groupe). L'écran relu contient les indices 0, 11, 12 et 15 (décor 12, personnage 15, flamme et jauges 11). **Couleurs, sons et absence de clignotement : à juger sur la carte** (la sonde ne les voit ni ne les entend).
+
 ### Changement d'images d'adversaire (US-066)
 
 Version d'essai à commandes enregistrées : le prince prend la sortie du niveau 2. `carte_pi.py chrono` mesure par la sonde le temps entre le début du chargement et la fin du début du niveau 3 (images de l'adversaire et code du niveau). Trois essais par version, aucune erreur.
