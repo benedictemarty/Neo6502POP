@@ -298,8 +298,9 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 - Ajouté à la boucle du portage (`NextFrame` d'origine) : sortir par la salle 23 mène au niveau suivant.
 - Essais : l'ombre tombe, réunion, dégâts partagés, vol de l'épée, sortie. Le pont invisible (salles 2 et 13) et le trajet complet à pied ne sont pas couverts.
 
-## Défaut connu : blit refusé au changement de salle
-- Entrer dans une salle par son bord gauche peut produire un blit refusé par le firmware (`hal_errors`, motif `B`), sur l'image du prince à cheval sur le bord : observé aux niveaux 1 et 12, présent en v0.42.0. Une image manque alors. Cause non établie.
+## Correctif : blit refusé au bord gauche (US-080)
+- Cause : le halo du masque (`op_mask`) recule `px` d'un pixel ; à `px = 0` il devient −1 et `calc_vaddr` l'ajoutait comme un nombre non signé, ce qui poussait l'adresse cible dans la page suivante (au-delà de l'écran) : le firmware refusait le blit et l'image manquait.
+- Correction : `calc_vaddr` retire le report en trop quand `px` est négatif. Le test du vol de l'épée (niveau 12) n'admet plus aucun blit refusé.
 
 ## Niveau 13 (US-081)
 - Donjon et vizir : jeu d'images 5 (`IMG.CHTAB4.VIZ`), valeur 5 de la table `chset`.

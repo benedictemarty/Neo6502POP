@@ -80,3 +80,6 @@ Code d'origine repris tel quel ; seuls le jeu d'images et la liste des niveaux j
 
 ## Revue (US-082, v0.47.0, 2026-12-18)
 Interception avant PrepCut, qui appelait YouWin vers des modules absents. 384 essais passés. Non couvert : le trajet à pied à travers le niveau 14.
+
+## Revue (US-080, v0.47.1, 2026-12-18)
+Cause trouvée en copiant les rectangles du blit au moment de l'échec : `px = -1` (halo du masque) ajouté sans signe. Correctif de 3 lignes dans `calc_vaddr` ; la marge du programme principal est inchangée.

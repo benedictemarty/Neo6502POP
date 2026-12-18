@@ -1535,7 +1535,7 @@ def test_the_shadow_steals_the_sword(tmp_path_factory):
     path = {(21, 8): "floor", (21, 9): "floor", **{(18, i): "floor" for i in range(10)},
             (19, 0): "floor", (19, 1): "floor", (19, 2): "floor"}
     res = level_12(tmp_path_factory, "steal", [RIGHT] * 60, room=21, block=8, face="l",
-                   pieces=path, refused=1)          # défaut connu : un blit refusé à l'entrée
+                   pieces=path)                     # US-080 : plus aucun blit refusé à l'entrée
     assert res["var"]("KidScrn") == 19
     assert res["mem"][cell] & level.IDMASK == level.PIECES.index("floor")
 

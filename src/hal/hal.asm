@@ -1272,6 +1272,9 @@ cv_row: pha
         sta tgtrect+1
         bcc +
         inc tgtrect+2
++       lda px+1                      ; px négatif (halo du masque au bord gauche) : le report
+        bpl +                         ; de l'addition non signée est de trop
+        dec tgtrect+2
 +       clc
         lda tgtrect+2
         adc #$80
