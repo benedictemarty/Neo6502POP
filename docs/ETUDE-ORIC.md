@@ -83,6 +83,21 @@ Sources : lecture par sous-agents de `~/Projets/Phosphoric` et `~/Projets/Neo650
 
 **Acquis côté écran (Civ 5)** : hires 240×200, 40 octets par ligne, tuiles monochromes 24×22 (4 octets par ligne), blit au processeur en page zéro (`src/hal/oric/hires.s`). Mon estimation de la section 4 est confirmée.
 
-## 9. Décision attendue
+## 9. Projets existants à DOS minimal (lecture par sous-agent, à vérifier)
+
+bmarty a indiqué que certains de ses projets n'utilisent qu'un minimum de DOS. Deux correspondent :
+
+- **Neo6502AigleDorEngine** (`~/Projets/Neo6502AigleDorEngine`) : la disquette Sedoric ne sert qu'à l'amorçage (`ENGINE.COM` en AUTO, `tools/mkdsk.py`) ; le moteur ne revient jamais à Sedoric. Pilote disque maison pour le WD1793 en `$0310-$0318` (`src/hal_oric.s:593-650`), fichier de jeu lu par secteur logique à partir du secteur 544, trois emplacements de sauvegarde en fin de disque. L'overlay (`$0314 = $80`) met le code résident en `$C000-$FEFF` (16 128 octets, `src/kernel.s:48-56`, `src/mem_oric.inc:12-42`). Le moteur prend la machine (`SEI`, la ROM n'est plus appelée). C'est le modèle le plus proche de ce qu'il faudrait pour Prince of Persia.
+- **OricScoop** (`~/Projets/OricScoop`) : DOS minimal sans Sedoric. Lecteur de secteurs maison (`port/disque.s` : lecture, écriture, positionnement), amorçage par la ROM Microdisc (`docs/AMORCE.md`), programme en `$0500`. Budget mesuré : 39 778 octets nécessaires ; 42 623 disponibles sans overlay, 58 751 avec (`docs/ETUDE.md:197-206`). Overlay vérifié sous émulateur seulement.
+- **Sedoric documenté** : `Phosphoric/docs/SEDORIC.md:158-228` (points d'entrée du DOS en overlay, motif de chargement d'un fichier).
+
+Non trouvés : le `bbsoric` cité par `phosphoric-findings.md` (hors des dossiers fouillés) et tout `JSR $04F2` dans les projets cherchés.
+
+Conséquences pour Prince of Persia :
+- Pas besoin de réécrire Sedoric : un pilote de secteurs de quelques centaines d'octets suffit, déjà écrit deux fois. À partir d'une disquette, Prince of Persia lit ses données par secteur logique. À partir de la LOCI, il passe par l'API de fichiers (section 8).
+- Avec l'overlay, les budgets d'OricScoop (58,7 Ko) et d'AigleDorEngine (code en `$C000-$FEFF`) donnent un ordre de grandeur : le code d'origine (34,5 Ko) tient, il reste à placer les images courantes.
+- Le mode « disquette seule » (sans LOCI) devient possible avec le même pilote ; la LOCI est alors un confort (clé USB), pas une obligation. **Je ne sais pas** si la LOCI présente un fichier image de disquette au WD1793 émulé : c'est le cas du mode `--loci-mount` de Phosphoric, à confirmer sur le matériel.
+
+## 10. Décision attendue
 
 L'étape 1 de la section 7 est largement faite. Les prochaines étapes sont l'essai d'accès aux données (lire 40 Ko par la LOCI sous Phosphoric, avec mesure) et l'essai d'écran (une image du prince en hires, avec mesure). Aucun code Oric avant l'accord de bmarty.
