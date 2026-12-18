@@ -97,6 +97,8 @@ La 0.40.0 (niveaux 1 à 7) a ensuite été déposée et lancée de la même faç
 
 La 0.47.1 (niveaux 1 à 14, correctif du bord gauche) a été déposée et lancée de la même façon (2026-12-18) : quatre fichiers écrits dans `\POP` (`POP.BNK`, `POP.NEO`, `S0105.NEO`, `S0402.NEO`), relus par la sonde, carte redémarrée, `POP` lancé. L'écran relu montre la salle de départ du niveau 1 (comparé à l'œil). **Non essayés** : les touches, le changement de niveau, les niveaux 8 à 14, le temps de chargement des gros niveaux.
 
+La 0.48.0 (limite de temps) a été déposée et lancée de la même façon (2026-12-18) : trois fichiers écrits (`POP.NEO`, `S0105.NEO`, `S0402.NEO`), carte redémarrée. L'écran relu montre la salle de départ avec « 60 minutes left » au bas de la zone de jeu (comparé à l'œil). Mêmes points non essayés.
+
 ### Changement d'images d'adversaire (US-066)
 
 Version d'essai à commandes enregistrées : le prince prend la sortie du niveau 2. `carte_pi.py chrono` mesure par la sonde le temps entre le début du chargement et la fin du début du niveau 3 (images de l'adversaire et code du niveau). Trois essais par version, aucune erreur.
