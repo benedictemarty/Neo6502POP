@@ -148,6 +148,23 @@ Le prince seul prédécalé (81 Ko) dépasse déjà la RAM de l'Oric (56 Ko avec
 
 **Conclusion provisoire** : le dessin d'un personnage à 10 000 à 13 000 cycles laisse de la marge, mais seulement si les images tiennent en mémoire, ce qui exige un chargement par la LOCI à l'exécution (vitesse inconnue, section 10). Le projet reste plausible, pas démontré.
 
-## 12. Décision attendue
+## 12. Dessins par image du jeu complet (2026-12-18)
+
+Mesure côté Neo6502 : la HAL compte les dessins (`hal_blits`) et les lignes dessinées par largeur en octets (`hal_lines`), à chaque appel du blitter. Script : `tools/stats_dessin.py` (scénarios de l'émulateur Neo6502 ; l'entrée dans la salle est mesurée sur une image, une image ordinaire par différence entre des durées de 21 et 61 images). Estimation du coût Oric par le modèle mesuré à l'essai 3 : 21 cycles par octet affiché (27 avec masque), 40 par ligne, 100 par dessin ; octets Oric = octets Neo6502 × 4/3 plus un par ligne (report du décalage).
+
+| Scénario (niveau 1, salle 3) | Dessins | Lignes | Octets Oric | Cycles estimés (OU / masque) |
+|---|---|---|---|---|
+| Entrée dans la salle (1re image) | 186 | 3 994 | 23 533 | 673 000 / 814 000 |
+| Image ordinaire, le prince court | 11,8 | 330 | 1 741 | 51 000 / 61 000 |
+| Image ordinaire, le prince immobile | 11,0 | 349 | 1 329 | 43 000 / 51 000 |
+
+**Lecture, avec ses réserves**
+- **Une image ordinaire tient dans le budget du dessin** : 43 000 à 61 000 cycles sur les 83 000 d'une image à 12 images par seconde. Mais ce budget est celui d'une image **entière** : la logique du jeu (code d'origine, 34,5 Ko de 6502) consomme le reste, et je ne l'ai pas mesurée côté Oric. Je ne peux donc pas dire si l'ensemble tient ; la marge est mince.
+- **Ces chiffres sont plutôt majorants** : la HAL du Neo6502 dessine certains éléments en plusieurs appels (le masque en plusieurs passes, les personnages en deux plans blanc et orange). Un dessin Oric en une seule passe ET puis OU en compterait moins. Je n'ai pas mesuré l'écart.
+- **L'entrée dans une salle coûte 0,7 à 0,8 s** à 1 MHz (tout le décor, 186 dessins). Cela se voit mais reste supportable ; l'Apple II d'origine redessinait aussi la salle entière.
+- **Le scénario du garde n'est pas mesuré** : la salle 5 du niveau 1 donne les mêmes chiffres que la salle 3, ce qui indique que le garde n'y était pas actif. Aucun combat n'est mesuré.
+- Ces chiffres supposent les images prédécalées (essai 3). Avec le décalage à l'exécution de l'essai 2, le coût d'un personnage serait 2,6 à 5,3 fois plus élevé, et l'image ordinaire dépasserait le budget.
+
+## 13. Décision attendue
 
 L'étape 1 de la section 7 est largement faite. Les prochaines étapes sont l'essai d'accès aux données (lire 40 Ko par la LOCI sous Phosphoric, avec mesure) et l'essai d'écran (une image du prince en hires, avec mesure). Aucun code Oric avant l'accord de bmarty.

@@ -1353,7 +1353,20 @@ blit_common:
         bne +
         rts
 +       sta srcrect+9
-        jsr calc_vaddr
+        inc hal_blits                 ; statistiques (essais) : dessins, et lignes dessinées par largeur
+        bne +
+        inc hal_blits+1
++       lda rstride
+        and #15
+        asl a
+        tax
+        clc
+        lda hal_lines,x
+        adc rows
+        sta hal_lines,x
+        bcc +
+        inc hal_lines+1,x
++       jsr calc_vaddr
         lda #2                        ; solidmasked
         sta P
         lda #<srcrect
@@ -1499,6 +1512,8 @@ pb_next:
         bne pb_loop
 pb_rts: rts
 hal_sounds .byte 0                    ; tons mis en file (essais)
+hal_blits  .word 0                    ; dessins faits (essais)
+hal_lines  .fill 32, 0               ; lignes dessinées, par largeur en octets (16 entrées de 2 octets)
 ; textes du temps (messages de la boucle du jeu) : chaînes préfixées par leur longueur
 hal_tmin .ptext "00 minutes left"
 hal_tsec .ptext "00 seconds left"
