@@ -165,10 +165,26 @@ Mesure côté Neo6502 : la HAL compte les dessins (`hal_blits`) et les lignes de
 - **Hors combat, une image ordinaire tient dans le budget du dessin** : 43 000 à 61 000 cycles sur les 83 000 d'une image à 12 images par seconde. Mais ce budget est celui d'une image **entière** : la logique du jeu (code d'origine, 34,5 Ko de 6502) consomme le reste, et je ne l'ai pas mesurée côté Oric. Je ne peux donc pas dire si l'ensemble tient ; la marge est mince.
 - **Ces chiffres sont plutôt majorants** : la HAL du Neo6502 dessine certains éléments en plusieurs appels (le masque en plusieurs passes, les personnages en deux plans blanc et orange). Un dessin Oric en une seule passe ET puis OU en compterait moins. Je n'ai pas mesuré l'écart.
 - **L'entrée dans une salle coûte 0,7 à 0,8 s** à 1 MHz (tout le décor, 186 dessins). Cela se voit mais reste supportable ; l'Apple II d'origine redessinait aussi la salle entière.
-- **Avec un garde, l'image dépasse le budget** : 127 000 à 162 000 cycles de dessin seul pour 83 000 disponibles, même quand rien ne bouge (33 dessins par image contre 11 : le garde, son épée, l'épée du prince, les jauges et leurs redessins de fond). Même en divisant par deux pour tenir compte des passes multiples de la HAL Neo6502 (réserve ci-dessus), on reste à 63 000 à 81 000 cycles de dessin seul, sans la logique du jeu : **un combat ne tient pas à 12 images par seconde avec ce dessin**.
+- **Avec un garde, l'image dépasse le budget** : 127 000 à 162 000 cycles de dessin seul pour 83 000 disponibles, même quand rien ne bouge (33 dessins par image contre 11 : le garde, son épée, l'épée du prince, les jauges et leurs redessins de fond). Même en divisant par deux pour tenir compte des passes multiples de la HAL Neo6502 (réserve ci-dessus), on reste à 63 000 à 81 000 cycles de dessin seul, sans la logique du jeu : **un combat ne tiendrait pas à 12 images par seconde avec ce nombre de passes** (corrigé section 13 : les passes de la HAL ne sont pas toutes nécessaires).
 - Hors combat (salle 1), une image ordinaire tient (43 000 à 61 000 cycles).
 - Ces chiffres supposent les images prédécalées (essai 3). Avec le décalage à l'exécution de l'essai 2, le coût d'un personnage serait 2,6 à 5,3 fois plus élevé, et l'image ordinaire dépasserait le budget.
 
-## 13. Décision attendue
+## 13. Passes de dessin par élément : correction de la section 12 (2026-12-19)
+
+La HAL compte aussi les éléments dessinés (`hal_entries`, un par appel de `draw_entry`). Résultat : une image ordinaire ne comporte que **3 à 7 éléments**, mais la HAL du Neo6502 les dessine en **3,4 à 5,2 passes** chacun (le masque en plusieurs passes, les personnages en deux plans blanc et orange, les effacements du fond). Les chiffres de la section 12 comptaient toutes ces passes : ils surestiment le coût d'un dessin Oric en une passe.
+
+| Scénario (niveau 1) | Éléments | Passes par élément | Cycles de la section 12 | Une passe par élément | Deux passes par élément |
+|---|---|---|---|---|---|
+| Salle 1, prince qui court | 3,5 | 3,35 | 51 000 | 15 200 | 30 400 |
+| Salle 1, prince immobile | 3,0 | 3,67 | 43 000 | 11 700 | 23 400 |
+| Salle 3, combat | 6,3 | 5,20 | 127 000 | 24 300 | 48 700 |
+| Salle 3, garde et prince immobiles | 6,8 | 4,91 | 133 000 | 27 100 | 54 200 |
+
+- « Une passe par élément » suppose qu'un élément se dessine d'un seul ET puis OU (essai 3) et que l'effacement de l'ancienne position est compris dans la passe. « Deux passes » ajoute une restauration du fond sous chaque élément : c'est la borne haute raisonnable.
+- **Conclusion corrigée** : le dessin d'une image, combat compris, coûte entre 12 000 et 27 000 cycles (une passe) et 23 000 à 54 000 (deux passes), contre 83 000 disponibles par image. **Le combat tient**, avec 29 000 à 60 000 cycles laissés à la logique du jeu. La section 12 concluait le contraire à tort, en prenant les passes de la HAL pour des dessins nécessaires.
+- Réserve : la restauration du fond n'est pas comptée à part (les effacements passent par `draw_wipes`, hors `draw_entry`) ; l'estimation reste à ± un facteur 2. L'entrée dans une salle (100 à 107 éléments, 190 à 200 dessins) coûterait 390 000 à 420 000 cycles en une passe, soit 0,4 s.
+- Ce qui reste bloquant n'a pas changé : la mémoire des images prédécalées (section 11), la vitesse réelle de la LOCI (section 10) et le coût de la logique du jeu, non mesuré.
+
+## 14. Décision attendue
 
 L'étape 1 de la section 7 est largement faite. Les prochaines étapes sont l'essai d'accès aux données (lire 40 Ko par la LOCI sous Phosphoric, avec mesure) et l'essai d'écran (une image du prince en hires, avec mesure). Aucun code Oric avant l'accord de bmarty.

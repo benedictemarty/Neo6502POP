@@ -26,7 +26,8 @@ def compteurs(res):
     b, l = adr("hal_blits"), adr("hal_lines")
     blits = mem[b] | mem[b + 1] << 8
     lignes = [mem[l + 2 * i] | mem[l + 2 * i + 1] << 8 for i in range(16)]
-    return blits, lignes
+    e = adr("hal_entries")
+    return blits, lignes, mem[e] | mem[e + 1] << 8
 
 
 def mesure(niveau, salle, entree, frames, entrees):
@@ -59,18 +60,17 @@ def main():
                 res = roomtest_run.run(1, salle, Path(d), t.NEO, kid=True, frames=n, inputs=entrees[:n - 1],
                                        start=dep, sword=epee)
                 return compteurs(res)
-        b1, l1 = lance(1)
-        b2, l2 = lance(21)
-        b3, l3 = lance(61)
-        bi, li = (b3 - b2) / 40, [(y - x) / 40 for x, y in zip(l2, l3)]
+        (b1, l1, e1), (b2, l2, e2), (b3, l3, e3) = lance(1), lance(21), lance(61)
+        bi, li, ei = (b3 - b2) / 40, [(y - x) / 40 for x, y in zip(l2, l3)], (e3 - e2) / 40
         print(nom)
-        for lib, bb, ll in (("  entrée dans la salle (1re image)", b1, l1), ("  image ordinaire (moyenne)", bi, li)):
+        for lib, bb, ll, ee in (("  entrée dans la salle (1re image)", b1, l1, e1), ("  image ordinaire (moyenne)", bi, li, ei)):
             nl = sum(ll)
             octets_neo = sum(i * n for i, n in enumerate(ll))
             octets_oric = octets_neo * 4 / 3 + nl
             cy = octets_oric * 21 + nl * 40 + bb * 100
-            print(f"{lib:36s} {bb:7.1f} dessins, {nl:7.0f} lignes, {octets_oric:7.0f} octets Oric, "
-                  f"~{cy:8.0f} cycles (OU) / ~{cy + octets_oric * 6:8.0f} (masque)")
+            passes = bb / ee if ee else 0
+            print(f"{lib:36s} {bb:6.1f} dessins pour {ee:5.1f} éléments ({passes:.2f} par élément), {octets_oric:7.0f} octets Oric, "
+                  f"~{cy:8.0f} cycles (OU) ; en une passe par élément : ~{cy / passes if passes else 0:8.0f}")
 
 
 if __name__ == "__main__":

@@ -546,6 +546,9 @@ draw_entry:
         and #$7F
         bne +
         rts
++       inc hal_entries               ; statistiques (essais) : éléments dessinés (un élément = 1 à 4 dessins)
+        bne +
+        inc hal_entries+1
 +       lda eop
         and #$80
         sta mirror
@@ -1513,6 +1516,7 @@ pb_next:
 pb_rts: rts
 hal_sounds .byte 0                    ; tons mis en file (essais)
 hal_blits  .word 0                    ; dessins faits (essais)
+hal_entries .word 0                   ; éléments dessinés par draw_entry (essais)
 hal_lines  .fill 32, 0               ; lignes dessinées, par largeur en octets (16 entrées de 2 octets)
 ; textes du temps (messages de la boucle du jeu) : chaînes préfixées par leur longueur
 hal_tmin .ptext "00 minutes left"
