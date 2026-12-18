@@ -73,12 +73,13 @@ KID_RAM_TABLE, KID_RAM_ADDR = "IMG.CHTAB3", memmap.CHTAB3
 FIGHT_TABLES = {7: ("IMG.CHTAB4.GD", None), 8: ("IMG.CHTAB5", range(150, 211))}
 # jeux de personnages (US-051) : l'adversaire (emplacement 7) change selon le niveau, ses images
 # sont rechargées depuis la clé. Table « chset » de MISC.S ; le 3 est le gros garde (niveau 6, rang 2
-# ici) ; le vizir reste à faire.
-CHSETS = ("IMG.CHTAB4.GD", "IMG.CHTAB4.SKEL", "IMG.CHTAB4.FAT", "IMG.CHTAB4.SHAD")
+# ici) .
+CHSETS = ("IMG.CHTAB4.GD", "IMG.CHTAB4.SKEL", "IMG.CHTAB4.FAT", "IMG.CHTAB4.SHAD",
+          "IMG.CHTAB4.VIZ")
 # jeux d'images chargés ensemble (US-054) : (décor, images de l'adversaire). Au niveau 4, « chset »
 # vaut 2 : aucun fichier à son nom, les images du garde (jeu 0) sont reprises.
-SETS = (("DUN", 0), ("DUN", 1), ("PAL", 0), ("PAL", 2), ("DUN", 3))
-LEVEL_SET = {1: 0, 2: 0, 3: 1, 4: 2, 5: 2, 6: 3, 7: 0, 8: 0, 9: 0, 10: 2, 11: 2, 12: 4}
+SETS = (("DUN", 0), ("DUN", 1), ("PAL", 0), ("PAL", 2), ("DUN", 3), ("DUN", 4))
+LEVEL_SET = {1: 0, 2: 0, 3: 1, 4: 2, 5: 2, 6: 3, 7: 0, 8: 0, 9: 0, 10: 2, 11: 2, 12: 4, 13: 5}
 # parties d'un jeu : mémoire graphique, après CHTAB3, bloc $C500, bloc bas, après SPECIALK,
 # après les routines de combat, index de la HAL
 CHSET_PARTS = "GABCDEI"
@@ -103,7 +104,7 @@ KID_SYMBOLS = ["redrawflg", "CharLife", "invert", "timebomb", "yellowflag", "mis
                "NextLevel", "entrance", "milestone", "SongCue", "MinLeft", "SecLeft", "PAGE", "MaxKidStr", "lightcolor"]
 OFF_KIDSTART = lvlmod.OFF_INFO + 0x40    # INFO : salle, case et sens de départ du prince
 LEVEL_ADDR = memmap.LEVEL
-PLAYABLE_LEVELS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+PLAYABLE_LEVELS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
 EXIT_OPEN = 43 * 4                        # MOVER « emaxval » : sortie grande ouverte
 HARNESS = memmap.HARNESS
 EXTRA_ADDR = memmap.HIGH
@@ -464,7 +465,7 @@ def build_misc(out, symbols, combat):
 
 def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redraw=False,
           strength=3, start=None, sword=False, hurt=0, potion=None, exit_open=False,
-          last_level=None, boot_set=None, milestone=False, pieces=None):
+          last_level=None, boot_set=None, milestone=False, pieces=None, foe=0):
     """last_level, boot_set (tests) : dernier niveau atteignable, et jeu de personnages présent
     au lancement à la place de celui du niveau (il est alors rechargé depuis la clé)."""
     kid = kid or play
@@ -562,7 +563,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",
              f"MIR_Y = {MIRROR_TEST['y']}", f"MIR_IMG = {MIRROR_TEST['image']}",
              f"MIR_OP = ${MIRROR_TEST['op']:02x}", f"KID = {1 if kid else 0}", f"FRAMES = {frames}",
-             f"PLAY = {1 if play else 0}", f"ENTRANCE = {int(start is None)}", f"KIDMILE = {int(milestone)}", f"KIDEXIT = {int(exit_open)}", f"KIDSTR = {strength}", f"KIDSWORD = {int(sword)}", f"KIDHURT = {hurt}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
+             f"PLAY = {1 if play else 0}", f"ENTRANCE = {int(start is None)}", f"KIDMILE = {int(milestone)}", f"KIDEXIT = {int(exit_open)}", f"KIDSTR = {strength}", f"KIDSWORD = {int(sword)}", f"KIDHURT = {hurt}", f"KIDFOE = {foe}", f"REDRAW = {1 if redraw else 0}", f"JOURNAL = ${JOURNAL_KID if kid else JOURNAL:04x}",
              f"PACKED = ${PACKED_KID if kid else PACKED:04x}",
              f"POP_addchars = ${mods['TOPCTRL'].symbols['addchars']:04x}" if kid else "POP_addchars = 0"]
     if kid:

@@ -74,3 +74,6 @@ Aucun code propre. 373 tests passent. Au niveau 10, la référence Python omet d
 
 ## Revue (US-079, v0.45.0, 2026-12-18)
 Code d'origine repris pour le combat et la fusion ; seule la sortie par la salle 23 est ajoutée à la boucle. 378 essais (377 sur la suite complète, puis l'essai du vol de l'épée corrigé et rejoué avec les autres essais du niveau 12). Non couverts : pont invisible et trajet complet à pied.
+
+## Revue (US-081, v0.46.0, 2026-12-18)
+Code d'origine repris tel quel ; seuls le jeu d'images et la liste des niveaux jouables changent dans le jeu. 381 essais passés. Non couvert : le trajet à pied jusqu'au vizir puis à la sortie.

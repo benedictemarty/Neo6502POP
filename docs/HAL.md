@@ -142,7 +142,7 @@ Chaque jeu est indépendant : `place_images` répartit ses images de combat dans
 - `ctrlplayer`, la séquence `climbstairs` et la dalle de sortie sont ceux d'origine. La séquence incrémente `NextLevel` ; `check_level` (`roomtest.asm`, bloc `$F990`) reprend le test de `MainLoop`.
 - Le niveau suivant passe par le même chemin que la mort : `level_start` relit le niveau depuis la clé. La force maximale atteinte est conservée, et l'épée est donnée à partir du niveau 2.
 - `entrance` (TOPCTRL) referme la porte d'arrivée. Un essai qui déplace le départ ne l'appelle pas : il refermerait la sortie de la salle choisie.
-- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 12. Au-delà, le niveau courant recommence.
+- `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 13. Au-delà, le niveau courant recommence.
 - Les images de la montée (postures 217 à 228) sont dans `CHTAB1`, déjà chargée.
 - Non repris : `yellowcheck` (protection contre la copie), écrans de la princesse, messages et musiques.
 
@@ -300,3 +300,12 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 
 ## Défaut connu : blit refusé au changement de salle
 - Entrer dans une salle par son bord gauche peut produire un blit refusé par le firmware (`hal_errors`, motif `B`), sur l'image du prince à cheval sur le bord : observé aux niveaux 1 et 12, présent en v0.42.0. Une image manque alors. Cause non établie.
+
+## Niveau 13 (US-081)
+- Donjon et vizir : jeu d'images 5 (`IMG.CHTAB4.VIZ`), valeur 5 de la table `chset`.
+- Code d'origine repris tel quel : vizir (`GuardProg`), dalles qui s'écroulent au-dessus des salles 16 et 23 (`crumble`), sortie ouverte et éclair à la mort du vizir (`deadenemy`).
+- Écart avec l'original : sans sons, le vizir se met en garde sans attendre la fin de sa musique ; le joueur a donc moins de temps.
+- Essais : duel, mort du vizir (points de vie de l'adversaire fixés par l'option `foe` du banc) et ouverture de la porte, écroulement. Le trajet à pied du départ au vizir puis à la sortie n'est pas couvert.
+
+## Fenêtre de l'émulateur
+- `roomtest_run.run` lance l'émulateur sans fenêtre, y compris hors de pytest ; `NEO_SHOW=1` la montre.

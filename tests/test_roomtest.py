@@ -1541,10 +1541,61 @@ def test_the_shadow_steals_the_sword(tmp_path_factory):
 
 
 @needs_neo
-def test_leaving_room_23_ends_level_12(tmp_path_factory, monkeypatch):
-    """Le niveau 13 n'est pas porté : il est ajouté pour l'essai, avec les images du lancement,
-    pour observer le passage."""
-    monkeypatch.setattr(roomtest_build, "PLAYABLE_LEVELS",
-                        roomtest_build.PLAYABLE_LEVELS + (13,))
+def test_leaving_room_23_ends_level_12(tmp_path_factory):
     res = level_12(tmp_path_factory, "exit12", [0] * 6, room=23, block=17)
     assert res["var"]("level") == res["var"]("NextLevel") == 13
+
+
+# ---------------------------------------------------------------------------
+# US-081 : niveau 13, le vizir
+# ---------------------------------------------------------------------------
+VIZIER_ROOM = 1
+PARRY_AND_STRIKE = ([0] * 8 + [UP] * 3 + [0] * 3 + [BUTTON] * 3) * 30
+
+
+def level_13(tmp_path_factory, name, held, room=VIZIER_ROOM, block=4, **options):
+    if NEO is None:
+        pytest.skip("émulateur absent")
+    res = roomtest_run.run(13, room, tmp_path_factory.mktemp(name), NEO, kid=True, sword=True,
+                           strength=10, frames=len(held) + 1, inputs=held,
+                           start=(room, block, "r"), **options)
+    mem = (res["out"] / "memory.dump").read_bytes()
+    inc = (res["out"] / "roomdata.inc").read_text()
+    res["var"] = lambda n: mem[int(re.search(rf"^POP_{n} = \$(\w+)", inc, re.M)[1], 16)]
+    res["cells"] = lambda offset, number: mem[roomtest_build.LEVEL_ADDR + offset
+                                             + (number - 1) * 30:][:30]
+    assert all(line.split()[5:7] == ["00", "00"]
+               for line in res["journal"].splitlines() if line.startswith("F "))
+    return res
+
+
+@needs_neo
+def test_the_vizier_fights(tmp_path_factory):
+    res = level_13(tmp_path_factory, "vizier", [0] * 47)
+    assert res["var"]("ShadID") == 2
+    assert res["var"]("OppStrength") == 6
+    assert res["var"]("KidStrength") < 10
+    assert outside_meter(res) == []
+    assert_chset_in_memory(res["out"], 5)                   # images du vizir
+
+
+@needs_neo
+def test_killing_the_vizier_opens_the_exit(tmp_path_factory):
+    """« deadenemy » d'origine : la porte de la salle 3 s'ouvre en entier."""
+    res = level_13(tmp_path_factory, "kill", PARRY_AND_STRIKE[:126], foe=2)
+    assert res["var"]("OppStrength") == 0
+    assert res["var"]("exitopen") == 1
+    assert level.PIECES[level.load(13).room(3).tiles[13].piece] == "exit"
+    assert res["cells"](level.OFF_BLUESPEC, 3)[13] == roomtest_build.EXIT_OPEN
+    assert outside_meter(res) == []
+
+
+@needs_neo
+def test_loose_floors_crumble_above_the_start_room(tmp_path_factory):
+    """« crumble » d'origine : les dalles de la salle 17, au-dessus de la 23, tombent."""
+    loose = level.PIECES.index("loose")
+    assert [t.piece for t in level.load(13).room(17).tiles[22:28]] == [loose] * 6
+    res = level_13(tmp_path_factory, "crumble", [0] * 59, room=23)
+    cells = res["cells"](level.OFF_BLUETYPE, 17)
+    assert [c & level.IDMASK for c in cells[22:28]] == [level.PIECES.index("space")] * 6
+

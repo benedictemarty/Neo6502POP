@@ -132,13 +132,13 @@ def program_ended(mem, kid):
 
 def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), redraw=False,
         strength=3, start=None, sword=False, hurt=0, potion=None, exit_open=False, view=None,
-        last_level=None, boot_set=None, milestone=False, pieces=None):
+        last_level=None, boot_set=None, milestone=False, pieces=None, foe=0):
     """view : (niveau, salle) affichés à la fin, s'ils diffèrent de ceux de la construction."""
     out = Path(out)
     neo_file = package(out, level_no, scrn, "ROOMTEST.NEO", kid=kid, frames=frames,
                        inputs=inputs, redraw=redraw, strength=strength, start=start, sword=sword,
                        hurt=hurt, potion=potion, exit_open=exit_open, last_level=last_level,
-                       boot_set=boot_set, milestone=milestone, pieces=pieces)
+                       boot_set=boot_set, milestone=milestone, pieces=pieces, foe=foe)
     dump = out / "memory.dump"
     if dump.exists():
         dump.unlink()
@@ -146,6 +146,8 @@ def run(level_no, scrn, out, neo, timeout=None, kid=False, frames=1, inputs=(), 
     records.unlink(missing_ok=True)
     timeout = timeout or int(os.environ.get("NEO_TIMEOUT", "600"))
     env = dict(os.environ, NEO_NO_HOST_INPUT="1")
+    if not os.environ.get("NEO_SHOW"):      # banc sans fenêtre, même lancé hors de pytest
+        env.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
     finished = run_emulator([str(neo), neo_file.name], out, env, timeout)
     if not dump.exists():
         raise SystemExit("pas de memory.dump : le programme ne s'est pas terminé")

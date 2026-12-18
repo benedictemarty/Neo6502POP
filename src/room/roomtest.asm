@@ -837,6 +837,10 @@ level_start:
         sta POP_cutscrn       ; les torches, active les pics et lames de la salle
         stz POP_VisScrn       ; (PrepCut ne fait rien si VisScrn = cutscrn)
         jsr POP_PrepCut
+.if KIDFOE > 0
+        lda #KIDFOE           ; essais : points de vie de l'adversaire
+        sta POP_OppStrength
+.endif
         stz POP_cutplan       ; le décor est dessiné ci-dessous
         lda POP_VisScrn
         sta POP_SCRNUM
