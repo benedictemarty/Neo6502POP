@@ -99,6 +99,8 @@ La 0.47.1 (niveaux 1 à 14, correctif du bord gauche) a été déposée et lanc�
 
 La 0.48.0 (limite de temps) a été déposée et lancée de la même façon (2026-12-18) : trois fichiers écrits (`POP.NEO`, `S0105.NEO`, `S0402.NEO`), carte redémarrée. L'écran relu montre la salle de départ avec « 60 minutes left » au bas de la zone de jeu (comparé à l'œil). Mêmes points non essayés.
 
+La 0.49.0 (effets sonores) a été déposée et lancée de la même façon (2026-12-18) : quatre fichiers écrits (`POP.BNK`, `POP.NEO`, `S0105.NEO`, `S0402.NEO`), carte redémarrée. L'écran relu montre la salle de départ avec « 60 minutes left ». **Les sons n'ont pas été écoutés par le projet** (la sonde ne les entend pas) : à juger à l'oreille, et à régler dans `tools/hal_build.py` (`SOUNDS`, `SOUND_VOLUME`).
+
 ### Changement d'images d'adversaire (US-066)
 
 Version d'essai à commandes enregistrées : le prince prend la sortie du niveau 2. `carte_pi.py chrono` mesure par la sonde le temps entre le début du chargement et la fin du début du niveau 3 (images de l'adversaire et code du niveau). Trois essais par version, aucune erreur.
