@@ -1,6 +1,6 @@
 # Étude de faisabilité : une version Oric avec une LOCI
 
-Date : 2026-12-18. Statut : **étude seulement**, aucun code. Question posée par bmarty : peut-on faire une version Oric en gardant la même gestion de la mémoire (données chargées à la demande depuis un support de masse) mais avec une LOCI ?
+Date : 2026-12-18. Statut : **étude seulement**, aucun code (mise à jour section 8). Question posée par bmarty : peut-on faire une version Oric en gardant la même gestion de la mémoire (données chargées à la demande depuis un support de masse) mais avec une LOCI ?
 
 Dans ce document, « **connu** » veut dire vérifié dans ce dépôt ; « **à vérifier** » veut dire connaissance générale de l'Oric, à confirmer sur la documentation ou la machine ; « **inconnu** » veut dire que je n'ai pas l'information.
 
@@ -63,6 +63,26 @@ Aujourd'hui, toutes les vérifications comparent l'écran de l'émulateur à un 
 
 Les étapes 2 et 3 sont indépendantes et ne demandent qu'un petit programme chacune ; elles disent si le projet est réaliste avant d'y investir.
 
-## 8. Décision attendue
+## 8. Mise à jour du 2026-12-18 : ce que montrent Phosphoric et Neo6502Civ5
 
-Ne pas écrire de code Oric avant la réponse à l'étape 1.
+Sources : lecture par sous-agents de `~/Projets/Phosphoric` et `~/Projets/Neo6502Civ5` (rapports non relus fichier par fichier ; les références ci-dessous sont à vérifier avant de s'y fier).
+
+**Réponses aux inconnues de la section 1**
+- **Accès fichiers par la LOCI : oui.** API de 36 opérations (ouvrir, lire, écrire, positionner, répertoire, monter) via `$03AC`-`$03AF` (`Phosphoric/docs/loci.md:148-167`). Civ 5 l'utilise : ouverture `$14`, lecture `$17`, fermeture `$15`, volumes `1:` à `4:` (`Neo6502Civ5/docs/ORIC-LOCI.md:56-57`, `src/hal/oric/souris.s:325-352`).
+- **Mémoire en plus : oui, de deux façons.**
+  1. *Overlay Microdisc* (Phosphoric) : un bit du registre `$0314` met de la RAM en `$C000-$DFFF`, soit RAM de `$0000` à `$DFFF` (56 Ko) ; `$E000-$FFFF` reste ROM (`memory.c:186-211`, `microdisc.c:158-172`).
+  2. *Banques LOCI de 16 Ko en `$C000-$FFFF`* (Civ 5) : opcode `$A7` par `$03AF`, routines `ovl_in`/`ovl_out`, pile de 4 niveaux, interruptions coupées, vecteurs en `$3FFA` de chaque banque (`src/hal/oric/bank.s:78-177`). Civ 5 y met son IA, sa religion et son menu.
+- **Émulateur et essais : oui.** Phosphoric émule la LOCI (modèle, co-simulation du micrologiciel, matériel réel) et se pilote en ligne de commande : `-n -c CYCLES`, `--realtime`, `--type-keys`, `--screenshot`, `--dump-ram-at`, mode `--control` (lecture mémoire, chargement binaire). Civ 5 a déjà 7 cibles d'essais Oric sur ce principe.
+
+**Corrections de mon étude**
+- Civ 5 n'utilise **pas** Sedoric ni un remplacement de la ROM : il garde la ROM BASIC 1.1, charge son code en `$0600` (jusqu'à `$95FF`), ses banques en `$9600` et utilise l'API LOCI. Je n'ai trouvé nulle part dans les projets un « Sedoric réécrit a minima ». Si tu en as un, dis-moi où : sinon, l'API de fichiers de la LOCI rend Sedoric inutile.
+- Le budget mémoire s'améliore : environ 38 Ko sans overlay, **56 Ko avec** l'overlay, **plus 16 Ko par banque LOCI** commutable. Le code d'origine (34,5 Ko) tient seul ; les images restent à charger par salle depuis la clé. Cela ne règle pas le dessin au processeur ni les images courantes : à chiffrer par un essai.
+- Les deux mécanismes (overlay Microdisc, banques LOCI) ne sont pas de même nature ; **je ne sais pas** si on peut les combiner, ni comment un programme bascule lui-même l'overlay.
+
+**Toujours inconnu** : vitesse de lecture de la LOCI (Civ 5 n'en a mesuré aucune sur l'Oric ; sur la carte Neo6502 : 4 Ko lus en 12 ms), et compatibilité de la RAM overlay avec les banques.
+
+**Acquis côté écran (Civ 5)** : hires 240×200, 40 octets par ligne, tuiles monochromes 24×22 (4 octets par ligne), blit au processeur en page zéro (`src/hal/oric/hires.s`). Mon estimation de la section 4 est confirmée.
+
+## 9. Décision attendue
+
+L'étape 1 de la section 7 est largement faite. Les prochaines étapes sont l'essai d'accès aux données (lire 40 Ko par la LOCI sous Phosphoric, avec mesure) et l'essai d'écran (une image du prince en hires, avec mesure). Aucun code Oric avant l'accord de bmarty.
