@@ -841,10 +841,14 @@ blit_fill:
 +       jsr list_color
         jmp blit_img
 
-; blit_mid : personnages. Les pixels qui ont un voisin allumé à gauche ou à droite sont blancs
-; (vêtements) ; les pixels isolés, orange (peau, détails), comme les artefacts NTSC de l'Apple II.
-; L'image visible (rows lignes depuis roff) est copiée en RAM puis séparée en deux plans.
+; blit_mid : personnages. L'image entière est dessinée en blanc tout de suite (comme avant : sur
+; l'unique page d'écran, un sprite qui tarde à reparaître après l'effacement clignote), puis les
+; pixels isolés (sans voisin allumé à gauche ni à droite) sont repassés en orange, comme les
+; artefacts NTSC de l'Apple II pour la peau et les détails. L'image visible (rows lignes depuis
+; roff) est copiée en RAM et son plan des pixels isolés est calculé dans isobuf.
 blit_mid:
+        lda #COLOR
+        jsr blit_img
         lda inbuf
         bne +
         lda rows                      ; copy_to_buf copie rh lignes depuis roff : seulement les visibles
@@ -885,12 +889,9 @@ bm_byte:
 +       dey
         lda lastbyte
         ora tmp+1                     ; L | R
-        and tmp                       ; pixels avec voisin : blancs
-        sta lastbyte
+        and tmp                       ; pixels avec voisin
         eor tmp                       ; pixels isolés
         sta (ptr),y
-        lda lastbyte
-        sta (dptr),y
         iny
         cpy rstride
         bne bm_byte
@@ -908,8 +909,6 @@ bm_byte:
         inc ptr+1
 +       dex
         bne bm_line
-        lda #COLOR
-        jsr blit_img                  ; plan blanc, dans le tampon à roff
         lda #<isobuf
         sta roff
         lda #>isobuf
