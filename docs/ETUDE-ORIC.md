@@ -152,17 +152,21 @@ Le prince seul prédécalé (81 Ko) dépasse déjà la RAM de l'Oric (56 Ko avec
 
 Mesure côté Neo6502 : la HAL compte les dessins (`hal_blits`) et les lignes dessinées par largeur en octets (`hal_lines`), à chaque appel du blitter. Script : `tools/stats_dessin.py` (scénarios de l'émulateur Neo6502 ; l'entrée dans la salle est mesurée sur une image, une image ordinaire par différence entre des durées de 21 et 61 images). Estimation du coût Oric par le modèle mesuré à l'essai 3 : 21 cycles par octet affiché (27 avec masque), 40 par ligne, 100 par dessin ; octets Oric = octets Neo6502 × 4/3 plus un par ligne (report du décalage).
 
-| Scénario (niveau 1, salle 3) | Dessins | Lignes | Octets Oric | Cycles estimés (OU / masque) |
+| Scénario (niveau 1) | Dessins | Lignes | Octets Oric | Cycles estimés (OU / masque) |
 |---|---|---|---|---|
-| Entrée dans la salle (1re image) | 186 | 3 994 | 23 533 | 673 000 / 814 000 |
-| Image ordinaire, le prince court | 11,8 | 330 | 1 741 | 51 000 / 61 000 |
-| Image ordinaire, le prince immobile | 11,0 | 349 | 1 329 | 43 000 / 51 000 |
+| Salle 1, entrée dans la salle (1re image) | 186 | 3 994 | 23 533 | 673 000 / 814 000 |
+| Salle 1, image ordinaire, le prince court | 11,8 | 330 | 1 741 | 51 000 / 61 000 |
+| Salle 1, image ordinaire, le prince immobile | 11,0 | 349 | 1 328 | 43 000 / 51 000 |
+| Salle 3 (garde), entrée dans la salle | 203 | 4 971 | 29 586 | 840 000 / 1 018 000 |
+| Salle 3, combat, le prince attaque | 32,8 | 686 | 4 564 | **127 000 / 154 000** |
+| Salle 3, le garde et le prince immobiles | 33,5 | 705 | 4 836 | **133 000 / 162 000** |
 
 **Lecture, avec ses réserves**
-- **Une image ordinaire tient dans le budget du dessin** : 43 000 à 61 000 cycles sur les 83 000 d'une image à 12 images par seconde. Mais ce budget est celui d'une image **entière** : la logique du jeu (code d'origine, 34,5 Ko de 6502) consomme le reste, et je ne l'ai pas mesurée côté Oric. Je ne peux donc pas dire si l'ensemble tient ; la marge est mince.
+- **Hors combat, une image ordinaire tient dans le budget du dessin** : 43 000 à 61 000 cycles sur les 83 000 d'une image à 12 images par seconde. Mais ce budget est celui d'une image **entière** : la logique du jeu (code d'origine, 34,5 Ko de 6502) consomme le reste, et je ne l'ai pas mesurée côté Oric. Je ne peux donc pas dire si l'ensemble tient ; la marge est mince.
 - **Ces chiffres sont plutôt majorants** : la HAL du Neo6502 dessine certains éléments en plusieurs appels (le masque en plusieurs passes, les personnages en deux plans blanc et orange). Un dessin Oric en une seule passe ET puis OU en compterait moins. Je n'ai pas mesuré l'écart.
 - **L'entrée dans une salle coûte 0,7 à 0,8 s** à 1 MHz (tout le décor, 186 dessins). Cela se voit mais reste supportable ; l'Apple II d'origine redessinait aussi la salle entière.
-- **Le scénario du garde n'est pas mesuré** : la salle 5 du niveau 1 donne les mêmes chiffres que la salle 3, ce qui indique que le garde n'y était pas actif. Aucun combat n'est mesuré.
+- **Avec un garde, l'image dépasse le budget** : 127 000 à 162 000 cycles de dessin seul pour 83 000 disponibles, même quand rien ne bouge (33 dessins par image contre 11 : le garde, son épée, l'épée du prince, les jauges et leurs redessins de fond). Même en divisant par deux pour tenir compte des passes multiples de la HAL Neo6502 (réserve ci-dessus), on reste à 63 000 à 81 000 cycles de dessin seul, sans la logique du jeu : **un combat ne tient pas à 12 images par seconde avec ce dessin**.
+- Hors combat (salle 1), une image ordinaire tient (43 000 à 61 000 cycles).
 - Ces chiffres supposent les images prédécalées (essai 3). Avec le décalage à l'exécution de l'essai 2, le coût d'un personnage serait 2,6 à 5,3 fois plus élevé, et l'image ordinaire dépasserait le budget.
 
 ## 13. Décision attendue

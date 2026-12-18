@@ -45,23 +45,24 @@ def resume(blits, lignes):
 
 
 def main():
+    """Scénarios repris des essais (tests/test_roomtest.py) : le prince est dans la salle affichée."""
+    garde = ([0] * 20 + [4] * 4 + [0] * 4 + [16] * 4) * 6         # attendre, parer, frapper
     scenarios = [
-        ("niveau 1, salle 3, le prince court à gauche", 1, 3, (1, 3, "r"), t.LEFT),
-        ("niveau 1, salle 3, le prince immobile", 1, 3, (1, 3, "r"), 0),
-        ("niveau 1, salle 5 (garde), immobile", 1, 5, None, 0),
+        ("niveau 1, salle 1, le prince court à gauche", 1, (1, 3, "r"), [t.LEFT] * 100, False),
+        ("niveau 1, salle 1, le prince immobile", 1, (1, 3, "r"), [0] * 100, False),
+        ("niveau 1, salle 3, combat contre le garde (le prince attaque)", 3, (3, 12, "r"), garde, True),
+        ("niveau 1, salle 3, le garde et le prince immobile", 3, (3, 12, "r"), [0] * 100, True),
     ]
-    for nom, niv, salle, dep, touche in scenarios:
-        kw = {} if dep is None else {}
+    for nom, salle, dep, entrees, epee in scenarios:
         def lance(n):
             with tempfile.TemporaryDirectory() as d:
-                res = roomtest_run.run(niv, salle, Path(d), t.NEO, kid=True, frames=n, inputs=[touche] * (n - 1),
-                                       **({"start": dep} if dep else {}))
+                res = roomtest_run.run(1, salle, Path(d), t.NEO, kid=True, frames=n, inputs=entrees[:n - 1],
+                                       start=dep, sword=epee)
                 return compteurs(res)
         b1, l1 = lance(1)
         b2, l2 = lance(21)
         b3, l3 = lance(61)
-        par_image = lambda a, la, b, lb, k: (round((b - a) / k, 1), [round((y - x) / k, 1) for x, y in zip(la, lb)])
-        bi, li = par_image(b2, l2, b3, l3, 40)
+        bi, li = (b3 - b2) / 40, [(y - x) / 40 for x, y in zip(l2, l3)]
         print(nom)
         for lib, bb, ll in (("  entrée dans la salle (1re image)", b1, l1), ("  image ordinaire (moyenne)", bi, li)):
             nl = sum(ll)
