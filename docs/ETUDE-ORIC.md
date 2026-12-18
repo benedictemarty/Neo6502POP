@@ -98,6 +98,25 @@ Conséquences pour Prince of Persia :
 - Avec l'overlay, les budgets d'OricScoop (58,7 Ko) et d'AigleDorEngine (code en `$C000-$FEFF`) donnent un ordre de grandeur : le code d'origine (34,5 Ko) tient, il reste à placer les images courantes.
 - Le mode « disquette seule » (sans LOCI) devient possible avec le même pilote ; la LOCI est alors un confort (clé USB), pas une obligation. **Je ne sais pas** si la LOCI présente un fichier image de disquette au WD1793 émulé : c'est le cas du mode `--loci-mount` de Phosphoric, à confirmer sur le matériel.
 
-## 10. Décision attendue
+## 10. Résultats des deux essais (2026-12-18, sous Phosphoric, sans la ROM)
+
+Code : `oric/lecture.s`, `oric/hires.s`, `oric/images.py`, mesures par `oric/mesure.py` et `oric/mesure_hires.py`, tests `tests/test_oric.py`. Les programmes sont chargés en RAM par le mode `--control` de Phosphoric (`load-mem`, `set PC`), les étapes sont des points d'arrêt, les cycles viennent de `regs`.
+
+**Essai 1 : lecture d'un fichier de 32 768 octets de la clé USB par l'API de la LOCI.** Réussi : ouverture (`$14`), lecture vers la XRAM (`$17`), fermeture (`$15`), puis recopie XRAM vers RAM par `MIA_RW0`. Contenu identique octet par octet.
+- La lecture est servie par l'émulateur en 104 cycles : **le modèle de Phosphoric n'a aucune latence de lecture**. La vitesse réelle de la LOCI reste donc **inconnue**, et ne peut se mesurer que sur le matériel.
+- La recopie XRAM vers RAM coûte 15 cycles par octet avec une boucle simple, soit 492 700 cycles (0,49 s à 1 MHz) pour 32 Ko. Un déroulage ou un code auto-modifié devrait descendre vers 9 à 10 cycles par octet (estimation, non mesurée). Les données d'une salle (quelques Ko) se recopient donc en une fraction de seconde.
+- Le fichier est lu **par la XRAM, pas directement en RAM** : c'est une étape de recopie de plus par rapport au Neo6502, où les données arrivent déjà dans la mémoire graphique.
+
+**Essai 2 : dessin au processeur d'une image du prince de 49×41 pixels (371 octets au format Oric), avec décalage au pixel près.** Réussi : six copies décalées de 0 à 5 pixels, écran identique à un calcul Python.
+- Coût mesuré : environ 26 400 cycles à décalage 0, puis environ 5 500 cycles de plus par pixel de décalage (54 000 cycles à décalage 5). Soit 64 cycles par octet affiché à décalage 0 et 13,5 cycles de plus par pixel de décalage.
+- La boucle d'origine tourne à environ 12 images par seconde, soit environ 83 000 cycles par image. **Un seul personnage dessiné ainsi consomme déjà la moitié à deux tiers du temps d'une image** : cette version simple est trop lente, avant même de compter le décor.
+- Pistes (estimations, non mesurées) : images **prédécalées** (6 versions de chaque image : 6 fois plus de mémoire, de l'ordre de 25 cycles par octet), code déroulé et auto-modifié, tables de décalage. Il faut choisir entre mémoire et vitesse, et la mémoire est justement le point dur (section 3).
+- Le dessin ici est en blanc sur noir, sans attributs de couleur.
+
+**Limites de ces mesures** : émulateur, pas matériel ; un seul personnage, sans masque, sans retournement, sans découpe aux bords.
+
+**Conclusion provisoire** : l'accès aux données par la LOCI fonctionne et coûte peu côté processeur ; le dessin au processeur est le vrai risque. Prochaine étape utile, avant tout portage : un essai de dessin avec images prédécalées et boucle optimisée, pour savoir si une image complète (décor, deux personnages) tient dans le budget d'une trame.
+
+## 11. Décision attendue
 
 L'étape 1 de la section 7 est largement faite. Les prochaines étapes sont l'essai d'accès aux données (lire 40 Ko par la LOCI sous Phosphoric, avec mesure) et l'essai d'écran (une image du prince en hires, avec mesure). Aucun code Oric avant l'accord de bmarty.
