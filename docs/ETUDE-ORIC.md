@@ -414,6 +414,28 @@ bmarty a jugé les formats A et B « pas top » à l'œil. Le format C (`oric/re
 
 **Lecture.** Le format C est le seul visuellement acceptable, mais il laisse peu de marge en combat : avec deux passes de dessin par élément, il ne reste qu'environ 15 000 cycles à la logique du jeu, jamais mesurée. Cela exige de réduire les passes (une seule passe par élément) ou d'alléger le dessin. En mémoire, 48 à 49 Ko d'images par niveau dépassent largement les 5 à 6 Ko libres : le chargement par salle devient obligatoire, avec un jeu d'images décor/personnages par salle ou par scène.
 
+### Cycles de la logique du jeu (2026-12-19, `tools/cycles_jeu.py`)
+
+Même copie privée de l'émulateur (`tools/neo_trace.patch`), qui compte en plus les cycles du processeur par page de 256 octets où se trouve l'instruction. Scénarios et méthode de `stats_dessin.py` (durées de 21 et 61 images, différence divisée par 40). Les zones : HAL du Neo6502 ($6400-$7CFF, que l'Oric remplace), harnais et code d'essai, et le reste = **logique du jeu d'origine**.
+
+| Scénario (niveau 1) | HAL Neo6502 | Harnais et essai | **Logique du jeu** (cycles par image) |
+|---|---|---|---|
+| Salle 1, le prince court | 84 117 | 553 | **26 155** |
+| Salle 1, le prince immobile | 82 680 | 548 | **25 125** |
+| Salle 3, combat contre le garde | 231 691 | 670 | **38 335** |
+| Salle 3, le garde et le prince immobiles | 248 229 | 671 | **38 581** |
+
+Le budget de 83 000 cycles par image correspond à 12 images par seconde à 1 MHz. Mesuré sur le portage Neo6502 compilé en 65C02 : l'Oric a un 6502 NMOS, sans les instructions 65C02 (`stz`, `bra`, …) et avec des cycles un peu plus nombreux sur certaines instructions ; le code d'origine Apple II était en 6502 pur, mais mes adaptations ne le sont pas toujours. Le son (module SOUND remplacé par un `rts` dans ce banc) n'est pas compté.
+
+**Bilan par format** (dessin estimé plus haut + logique mesurée, budget 83 000) :
+
+| Scénario | Logique | Dessin C, 1 passe / 2 passes | Total C, 1 / 2 passes | Dessin A, 1 / 2 passes | Total A |
+|---|---|---|---|---|---|
+| Course (salle 1) | 26 000 | 21 000 / 42 000 | 47 000 / 68 000 : tient | 14 000 / 28 000 | 40 000 / 54 000 |
+| Combat (salle 3) | 38 000 à 39 000 | 34 000 / 68 000 | **72 000 : tient (marge 11 000)** / **107 000 : ne tient pas** | 22 000 / 45 000 | 60 000 / 84 000 |
+
+**Lecture.** Au format C, le combat tient si le dessin se limite à **une passe par élément** (marge d'environ 11 000 cycles, soit 13 %) ; avec deux passes il demande 107 000 cycles et le jeu tournerait à environ 9 images par seconde au lieu de 12. Le format A tient dans les deux cas (jusqu'à 84 000, à la limite). Le son et les écarts NMOS consommeraient une partie de la marge.
+
 ## 15. Décision attendue (mise à jour du 2026-12-19)
 
 **Plate-forme.** bmarty n'a pas de LOCI réelle : la version Oric ne tournerait que sous **Phosphoric** (seule plate-forme LOCI à sa disposition). Conséquences :

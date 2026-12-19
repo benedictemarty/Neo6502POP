@@ -148,3 +148,13 @@ def test_la_reduction_des_decors_ne_fait_pas_disparaitre_les_trames():
         assert all(sum(map(sum, reduction.reduire(i, f, "diffusion"))) > 0 for i in images)
     # au format C (240x200) rien ne disparaît, même au seuil
     assert all(sum(map(sum, reduction.reduire(i, "C", "seuil"))) > 0 for i in images)
+
+
+def test_ventilation_des_cycles_par_zone(tmp_path):
+    import cycles_jeu
+    base = tmp_path / "t.txt"
+    (tmp_path / "t.txt.cyc").write_text("60 10\n65 100\n7e 5\n10 1000\nea 50\n")
+    pages = cycles_jeu.lire(base)
+    assert pages[0x65] == 100
+    # HAL = pages $64-$7C ; harnais $60-$63 et essai $7D-$7F ; le reste est le jeu d'origine
+    assert cycles_jeu.zones(pages) == (100, 15, 1050)
