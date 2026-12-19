@@ -304,6 +304,25 @@ Marge laissée à la logique du jeu (budget 83 000) : en combat à deux passes, 
 
 **Images « réellement utilisées ».** Le portage Neo6502 charge les tables entières (prince CHTAB1 à 3, décor BGTAB1 et 2, table de l'ennemi) ; seule CHTAB5 est réduite aux postures de combat 150 à 211 (`fight_images` dans `tools/roomtest_build.py`). Le total par niveau de la section 14 n'est donc pas un maximum théorique mais proche de ce que charge déjà le portage. Savoir quelles images une salle précise utilise (décor visible, pose du prince) demande une analyse de chaque salle, non faite ici.
 
+### Le code d'origine réparti en banques (2026-12-19, `tools/banques_oric.py`)
+
+Analyse **statique** des listings assemblés (`build/asm/*.lst`) : elle compte des instructions `jsr` et `jmp`, pas des exécutions. La fréquence réelle des appels par image n'est pas mesurée.
+
+**Tailles.** 14 modules de code : 28 766 octets (GRAFIX 2 514, FRAMEADV 3 353, TOPCTRL 2 040, CTRL 2 814, COLL 1 777, GAMEBG 1 557, AUTO 2 496, CTRLSUBS 2 302, SPECIALK 1 317, SUBS 2 405, SOUND 300, MOVER 2 659, MASTER 1 909, MISC 1 323). Les données (FRAMEDEF 2 001, SEQTABLE 2 546, TABLES 1 161) font 5 708 octets, lisibles en lecture seule. Total 34 490 octets : **3 banques de 16 Ko** au minimum (2 pour le code, 1 pour les données et la HAL Oric).
+
+**Couplage.** 1 025 instructions d'appel d'un module à un autre. Le centre est `CTRLSUBS` (522 des 2 050 extrémités d'appel) : avec `CTRL` 160 appels, `COLL` 66, `MASTER` 62, `AUTO` 61, `SUBS` 53, `MOVER` 39, `MISC` 34, `TOPCTRL` 33. Autre axe : `GRAFIX` avec `TOPCTRL` 35, `FRAMEADV` 27, `SUBS` 27, `MASTER` 25, `MOVER` 21.
+
+**Partition en deux banques de code** (au plus 15 000 octets chacune, 1 Ko de marge pour les tremplins), choisie par essai exhaustif des 16 384 répartitions :
+- banque 1 : FRAMEADV, GAMEBG, GRAFIX, MOVER, SPECIALK, SUBS (13 805 octets) ;
+- banque 2 : AUTO, COLL, CTRL, CTRLSUBS, MASTER, MISC, SOUND, TOPCTRL (14 961 octets) ;
+- **308 des 1 025 appels (30 %) changent de banque**, au mieux. Chacun passe par un tremplin en RAM et par un changement de banque de la LOCI (durée inconnue).
+
+Une répartition plus naturelle (commandes d'un côté, dessin de l'autre) donne 342 appels croisés (33 %).
+
+**Limites.** Un appel d'une instruction n'est pas un appel par image : il faudrait compter les exécutions (traceur sur l'émulateur du Neo6502, non fait). Les écritures absolues à l'intérieur de chaque module (de 0 à 11 par module) n'ont pas été classées en variables ou en code modifié, ce qui décide si le module peut être en lecture seule. Une seule écriture d'un module dans un autre a été trouvée (MISC vers GRAFIX).
+
+**Conclusion.** Mettre le code en banques libère environ 29 Ko de RAM, mais 30 % des appels croisent une banque. Tant que le coût d'un changement de banque est inconnu, on ne peut pas dire si c'est acceptable. Une seconde piste, moins coûteuse en banques : garder en RAM les modules les plus appelés (`CTRLSUBS`, 2,3 Ko) et ne mettre en banque que ceux qui s'appellent peu.
+
 ## 15. Décision attendue
 
 L'étape 1 de la section 7 est faite, et les essais ont donné des résultats. Reste à décider si l'on poursuit, car trois verrous subsistent : la mémoire (section 14), la largeur d'écran (280 contre 240 pixels) et la vitesse réelle de la LOCI (non mesurable sous Phosphoric). Aucun code Oric de plus n'est écrit sans l'accord de bmarty.

@@ -82,3 +82,13 @@ def test_le_dessin_par_tables_d_une_image_reduite_est_exact(fmt, maximum):
     assert ecran == mesure_hires.attendu(fmt)
     assert max(cycles[1:]) <= maximum
     assert max(cycles[1:]) - min(cycles[1:]) < 50
+
+
+def test_repartition_du_code_en_banques_est_calculable():
+    import banques_oric
+    if not banques_oric.ASM.is_dir() or not list(banques_oric.ASM.glob("*.lst")):
+        pytest.skip("listings du jeu absents (build/asm)")
+    plages, appels, _ = banques_oric.analyser()
+    code = sum(b - a for a, b in plages.values())
+    assert 28000 < code < 30000          # 14 modules de code : 28 766 octets
+    assert sum(appels.values()) > 900    # appels (jsr, jmp) d'un module à un autre
