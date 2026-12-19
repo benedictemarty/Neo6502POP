@@ -449,3 +449,5 @@ Le budget de 83 000 cycles par image correspond à 12 images par seconde à 1 MH
 4. **Réécriture** : dessin (tables de décalage), son (AY), écran et entrées, soit toute la HAL.
 
 Aucun code Oric de plus n'est écrit sans l'accord de bmarty.
+
+**Suite (2026-12-19).** bmarty a demandé de poursuivre par un prototype **dans un autre répertoire** : `~/Projets/OricPOP` (plan dans `docs/PLAN.md` de ce projet). Cette étude et ses outils (`oric/`, `tools/`) restent ici comme référence ; le nouveau projet les reprend sans les copier d'office.
