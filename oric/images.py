@@ -15,10 +15,14 @@ def pixels(img):
 
 
 def vers_oric(img):
-    lignes = pixels(img)
+    return vers_oric_lignes(pixels(img))
+
+
+def vers_oric_lignes(lignes):
+    """Comme vers_oric, pour des lignes de pixels déjà calculées (image réduite, par exemple)."""
     largeur_px = len(lignes[0])
     w = (largeur_px + 5) // 6
-    sortie = bytearray([w, img.height])
+    sortie = bytearray([w, len(lignes)])
     for l in lignes:
         l = l + [0] * (w * 6 - len(l))
         for c in range(w):

@@ -10,8 +10,7 @@ h     = $F7
 tache = $F8
 ret   = $F9                 ; partie basse de l'octet précédent
 ECRAN = $A000
-LARG  = 9                   ; octets par ligne de l'image source
-HAUT  = 41
+; LARG (octets par ligne), HAUT et IMAGE sont fournis par -D (mesure_hires.py)
 TAB   = $0800               ; 6 décalages x (page haute + page basse)
 
         * = $0500
@@ -41,9 +40,9 @@ suite:  ldx tache
         sta dst
         lda jobs_hi,x
         sta dst+1
-        lda #<(image+2)
+        lda #<(donnees+2)
         sta src
-        lda #>(image+2)
+        lda #>(donnees+2)
         sta src+1
         txa                 ; pages des tables du décalage X : TAB + 2*X (haute), TAB + 2*X + 1 (basse)
         asl
@@ -97,7 +96,7 @@ lo_op:  lda $FF00,x         ; partie basse (opérande modifié)
 
 jobs_lo: .byte <(ECRAN+10*40+1),  <(ECRAN+10*40+14),  <(ECRAN+10*40+27), <(ECRAN+100*40+1), <(ECRAN+100*40+14), <(ECRAN+100*40+27)
 jobs_hi: .byte >(ECRAN+10*40+1),  >(ECRAN+10*40+14),  >(ECRAN+10*40+27), >(ECRAN+100*40+1), >(ECRAN+100*40+14), >(ECRAN+100*40+27)
-image:   .binary "prince.bin"
+donnees: .binary IMAGE
 
         * = TAB
         .for s = 0, s < 6, s += 1

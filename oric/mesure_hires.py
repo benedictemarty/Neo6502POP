@@ -30,9 +30,20 @@ def png(mem, chemin, zoom=3):
     im.resize((im.width * zoom, im.height * zoom), Image.NEAREST).save(chemin)
 
 
-def executer(source="hires.s", defs=()):
+def executer(source="hires.s", defs=(), fmt=None):
     """Assemble et exécute hires.s ; rend (cycles de chaque dessin, mémoire de l'écran)."""
     subprocess.run([sys.executable, str(ICI / "images.py")], check=True, stdout=subprocess.DEVNULL)
+    defs = list(defs)
+    if fmt or source == "hires3.s":            # image du prince, réduite au format A ou B (oric/reduction.py) ou entière
+        import reduction
+        from images import pixels, vers_oric_lignes
+        from popdata import imgtab
+        img = imgtab.load("IMG.CHTAB1")[39]
+        lignes = reduction.reduire(img, fmt) if fmt else pixels(img)
+        fmt = fmt or "0"
+        donnees = vers_oric_lignes(lignes)
+        (ICI / f"prince_{fmt}.bin").write_bytes(donnees)
+        defs += [f"LARG={donnees[0]}", f"HAUT={donnees[1]}", f'IMAGE="prince_{fmt}.bin"']
     binf, lab = mesure.assembler(ICI / source, defs)
     e = mesure.Emu(tempfile.mkdtemp(prefix="usb-"))
     try:
@@ -51,12 +62,16 @@ def executer(source="hires.s", defs=()):
         e.fin()
 
 
-def attendu():
+def attendu(fmt=None):
     """Écran que doit produire hires.s, calculé en Python : six copies décalées de 0 à 5 pixels."""
     from images import pixels
     from popdata import imgtab
     img = imgtab.load("IMG.CHTAB1")[39]
-    lignes = pixels(img)
+    if fmt:
+        import reduction
+        lignes = reduction.reduire(img, fmt)
+    else:
+        lignes = pixels(img)
     mem = bytearray([0x40] * (LIGNES * COLS))
     for (col, y), s in zip([(1, 10), (14, 10), (27, 10), (1, 100), (14, 100), (27, 100)], range(6)):
         for dy, l in enumerate(lignes):

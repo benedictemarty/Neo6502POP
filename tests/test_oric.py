@@ -74,3 +74,11 @@ def test_la_taille_des_tables_reduites():
         base = reduction.taille_table(nom)
         assert 0.48 < reduction.taille_table(nom, "A") / base < 0.56
         assert 0.30 < reduction.taille_table(nom, "B") / base < 0.40
+
+
+@pytest.mark.parametrize("fmt, maximum", [("A", 9500), ("B", 6700)])
+def test_le_dessin_par_tables_d_une_image_reduite_est_exact(fmt, maximum):
+    cycles, ecran = mesure_hires.executer("hires3.s", fmt=fmt)
+    assert ecran == mesure_hires.attendu(fmt)
+    assert max(cycles[1:]) <= maximum
+    assert max(cycles[1:]) - min(cycles[1:]) < 50

@@ -283,6 +283,27 @@ Budget : 83 000 cycles par image. Au format A, le combat à deux passes laisse e
 - Les positions du jeu (coordonnées d'origine) doivent être converties à chaque dessin, avec des arrondis différents en x et en y.
 - Le format B a des décors non alignés sur les octets (14,4 px) : il faudrait des versions décalées des décors, ou choisir 15 px (2,5 octets, 6 px par octet : pas d'alignement non plus) ; le format A n'a pas ce problème.
 
+### Dessin mesuré sur images réduites (2026-12-19)
+
+Même routine par tables (`oric/hires3.s`), même image du prince (n° 39 de CHTAB1), réduite par `oric/reduction.py`. Écran conforme au calcul Python dans les trois cas :
+
+| Image | Taille | Octets par ligne | Cycles par dessin | Rapport à l'origine |
+|---|---|---|---|---|
+| Origine | 49×41 | 9 | 16 730 | 1 |
+| Format A | 32×32 | 6 | 9 320 | 0,557 |
+| Format B | 25×26 | 5 | 6 570 | 0,393 |
+
+Le rapport est un peu au-dessus de la proportion des octets que j'avais utilisée (0,53 et 0,34) : l'arrondi à l'octet entier et le coût par ligne ne diminuent pas avec la largeur. **Estimations corrigées** (même modèle que ci-dessus, avec ces rapports) :
+
+| Scénario | Origine | A | B |
+|---|---|---|---|
+| Course en salle 1, une à deux passes | 25 000 à 50 000 | 14 000 à 28 000 | 10 000 à 20 000 |
+| Combat en salle 3, une à deux passes | 40 000 à 80 000 | 22 000 à 45 000 | 16 000 à 32 000 |
+
+Marge laissée à la logique du jeu (budget 83 000) : en combat à deux passes, environ 38 000 cycles au format A et 51 000 au format B. L'extrapolation reste approximative : une seule image mesurée, un prince, et les autres éléments (épées, jauges, garde) n'ont pas été mesurés réduits.
+
+**Images « réellement utilisées ».** Le portage Neo6502 charge les tables entières (prince CHTAB1 à 3, décor BGTAB1 et 2, table de l'ennemi) ; seule CHTAB5 est réduite aux postures de combat 150 à 211 (`fight_images` dans `tools/roomtest_build.py`). Le total par niveau de la section 14 n'est donc pas un maximum théorique mais proche de ce que charge déjà le portage. Savoir quelles images une salle précise utilise (décor visible, pose du prince) demande une analyse de chaque salle, non faite ici.
+
 ## 15. Décision attendue
 
 L'étape 1 de la section 7 est faite, et les essais ont donné des résultats. Reste à décider si l'on poursuit, car trois verrous subsistent : la mémoire (section 14), la largeur d'écran (280 contre 240 pixels) et la vitesse réelle de la LOCI (non mesurable sous Phosphoric). Aucun code Oric de plus n'est écrit sans l'accord de bmarty.
