@@ -122,3 +122,16 @@ def test_le_programme_de_mesure_de_la_loci_se_chronometre_correctement():
     somme = next(l for l in lignes if l.startswith("M"))[1:].strip()
     import donnees
     assert somme == f"{donnees.somme_attendue():04X}"
+
+
+def test_la_lecture_de_la_loci_fonctionne_avec_le_vrai_firmware_co_simule():
+    elf = Path(os.environ.get("LOCI_ELF", str(Path.home() / "loci/firmware/build-xip/src/loci-firmware.elf")))
+    mkfat = Path(os.environ.get("MKFAT", str(Path.home() / "loci/emul/tools/mkfat16.py")))
+    if not (elf.is_file() and mkfat.is_file()):
+        pytest.skip("firmware de la LOCI (~/loci) absent")
+    import cosim_chrono
+    import donnees
+    lignes, _ = cosim_chrono.executer()
+    assert next(l for l in lignes if l.startswith("N")).replace(" ", "") == "N01004000"   # 256 puis 16 384 octets lus
+    assert next(l for l in lignes if l.startswith("E")).replace(" ", "") == "E0000"
+    assert next(l for l in lignes if l.startswith("M"))[1:].strip() == f"{donnees.somme_attendue():04X}"

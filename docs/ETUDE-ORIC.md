@@ -379,6 +379,14 @@ En relisant l'article de Phosphoric sur les extensions (`docs/articles/loci-exte
 
 **Ce qui n'est pas vérifié sur du matériel :** le nom du lecteur ; le comportement de l'API de la LOCI avec les interruptions de la ROM actives (Phosphoric ne simule aucune latence, donc ne le teste pas) ; une chance sur 2 500 environ qu'un instant perde un tick du VIA (un échantillon aberrant, repérable à son écart de 10 ms).
 
+### Lecture avec le vrai firmware de la LOCI co-simulé (2026-12-19, `oric/cosim_chrono.py`)
+
+Phosphoric sait exécuter le **vrai firmware RP2040** de la LOCI (`--loci-emu ELF`) à la place de son modèle interne. Avec `~/loci/firmware/build-xip/src/loci-firmware.elf` et une image de clé FAT16 contenant `DONNEES.BIN` (`~/loci/emul/tools/mkfat16.py`), `chrono.s` donne les mêmes résultats que le modèle interne : octets lus 0100 puis 4000, aucune erreur, somme de contrôle exacte. **Cela valide le protocole d'appel de l'API (OPEN, READ vers XRAM, CLOSE, lecture par la fenêtre `$03A4`) face au code réel du firmware**, pas seulement face au modèle de Phosphoric. Le test `test_la_lecture_de_la_loci_fonctionne_avec_le_vrai_firmware_co_simule` le vérifie (ignoré si `~/loci` est absent).
+
+Durées observées : OPEN 324 cycles, lecture de 256 octets 171, lecture de 16 384 octets 221, CLOSE 117. **Elles ne mesurent pas la vitesse du firmware** : dans Phosphoric, le 6502 émulé est figé pendant que le firmware travaille (`docs/loci.md`, modèle de course du bus). Le temps que prendrait la lecture de la clé USB sur du matériel n'apparaît donc nulle part. Seule la mesure sur ta carte le donnera.
+
+**Piège constaté.** Un fichier `<elf>.snap` ancien (ici celui de `build-xip`, daté du 31 octobre) fait échouer le montage de l'image USB (« échec du montage »), même avec la recette du README de `~/loci/emul`. Le script copie donc le firmware dans un dossier temporaire pour forcer un démarrage complet, ce qui laisse `~/loci` intact. Autre piège : sans `--loci-usb none`, Phosphoric attache la clé USB réelle montée sur le PC.
+
 ## 15. Décision attendue
 
 L'étape 1 de la section 7 est faite, et les essais ont donné des résultats. Reste à décider si l'on poursuit, car trois verrous subsistent : la mémoire (section 14), la largeur d'écran (280 contre 240 pixels) et la vitesse réelle de la LOCI (non mesurable sous Phosphoric). Aucun code Oric de plus n'est écrit sans l'accord de bmarty.
