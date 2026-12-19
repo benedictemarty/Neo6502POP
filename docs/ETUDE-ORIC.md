@@ -387,6 +387,17 @@ Durées observées : OPEN 324 cycles, lecture de 256 octets 171, lecture de 16 3
 
 **Piège constaté.** Un fichier `<elf>.snap` ancien (ici celui de `build-xip`, daté du 31 octobre) fait échouer le montage de l'image USB (« échec du montage »), même avec la recette du README de `~/loci/emul`. Le script copie donc le firmware dans un dossier temporaire pour forcer un démarrage complet, ce qui laisse `~/loci` intact. Autre piège : sans `--loci-usb none`, Phosphoric attache la clé USB réelle montée sur le PC.
 
+### Comparaison visuelle des formats (2026-12-19, `docs/oric-formats.png`)
+
+`python3 oric/reduction.py planche docs/oric-formats.png` : chaque image à l'origine, au format A et au format B, à la même taille relative à sa zone de jeu, avec la forme réelle des pixels de chaque machine. Constats, jugés à l'œil sur 10 images (prince, garde, décors) :
+
+- **Personnages** : le format A garde la silhouette, les bras et les jambes ; il perd les détails fins (le garde a des plis verticaux, qui deviennent des taches ou disparaissent). Le format B est nettement plus grossier : le garde devient une silhouette sans ses plis.
+- **Décors** : les ombres de BGTAB sont des **trames de points isolés**. Avec une réduction par moyenne puis seuil à 50 %, **ces images deviennent entièrement noires** (n° 1, 8 et 30 de BGTAB1 donjon, planche de première version) : 5 images de BGTAB1 donjon au format A et 10 au format B sont effacées, 3 à 6 pour le palais. La **diffusion d'erreur** de Floyd-Steinberg (`reduire(..., "diffusion")`) conserve les trames : plus aucune image de BGTAB1 n'est effacée, en revanche 3 images de BGTAB2 (donjon et palais) le sont encore. Les décors réduits sont des points plus épars, pas les mêmes motifs.
+- La quantité totale de pixels allumés est conservée à 1 à 6 % près sur chaque table, mais ce chiffre masque les petites images : **il ne faut pas juger la réduction sur une moyenne**.
+- Il faudrait choisir la méthode image par image (seuil pour les personnages, diffusion pour les décors) et retoucher à la main les quelques images qui se perdent. Le travail graphique (jauges, flammes, torches, texte) n'est pas évalué ici.
+
+**Avis** (jugement visuel, à confirmer par bmarty) : le format A est le seul qui garde des personnages lisibles ; le format B est à écarter si la qualité des personnages compte. Le format A coûte 30 Ko d'images par niveau.
+
 ## 15. Décision attendue (mise à jour du 2026-12-19)
 
 **Plate-forme.** bmarty n'a pas de LOCI réelle : la version Oric ne tournerait que sous **Phosphoric** (seule plate-forme LOCI à sa disposition). Conséquences :

@@ -3,7 +3,7 @@
 l'original sur un écran 4:3 (pixel de l'Oric 1,2 fois plus large que celui de l'Apple II) :
   A : 180 x 150 pixels (facteurs 0,643 en largeur, 0,781 en hauteur) ; blocs de décor de 18 pixels = 3 octets
   B : 144 x 120 pixels (facteurs 0,514 en largeur, 0,625 en hauteur) ; blocs de 14,4 pixels
-L'original fait 280 x 192. Usage : python3 oric/reduction.py [SORTIE.png]"""
+L'original fait 280 x 192. Usage : python3 oric/reduction.py [SORTIE.png] ; python3 oric/reduction.py planche SORTIE.png"""
 import sys
 from pathlib import Path
 
@@ -26,8 +26,8 @@ def forme(w, h):
     return (w * 4 / 240) / (h * 3 / 200)
 
 
-def reduire(img, fmt):
-    """Lignes de pixels 0/1 de l'image réduite : moyenne par zone, puis seuil à 50 %."""
+def couverture(img, fmt):
+    """Matrice (hauteur x largeur réduites) de la part de pixels allumés de chaque zone de l'original, de 0 à 1."""
     sx, sy = facteurs(fmt)
     lignes = pixels(img)
     w0, h0 = len(lignes[0]), len(lignes)
@@ -46,8 +46,30 @@ def reduire(img, fmt):
                     if a > 0:
                         surface += a
                         total += a * lignes[j][i]
-            ligne.append(1 if total * 2 >= surface else 0)
+            ligne.append(total / surface)
         sortie.append(ligne)
+    return sortie
+
+
+def reduire(img, fmt, methode="seuil"):
+    """Lignes de pixels 0/1 de l'image réduite.
+    « seuil » : moyenne par zone puis seuil à 50 % (personnages : contours nets).
+    « diffusion » : même moyenne, puis diffusion d'erreur de Floyd-Steinberg qui conserve la quantité de pixels allumés
+    (décors, dont les ombres sont des trames de points isolés que le seuil efface)."""
+    cov = couverture(img, fmt)
+    if methode == "seuil":
+        return [[1 if v >= 0.5 else 0 for v in l] for l in cov]
+    h, w = len(cov), len(cov[0])
+    sortie = [[0] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            v = cov[y][x]
+            on = 1 if v >= 0.5 else 0
+            sortie[y][x] = on
+            e = v - on
+            for dx, dy, k in ((1, 0, 7), (-1, 1, 3), (0, 1, 5), (1, 1, 1)):
+                if 0 <= x + dx < w and y + dy < h:
+                    cov[y + dy][x + dx] += e * k / 16
     return sortie
 
 
@@ -96,6 +118,44 @@ def png(chemin, zoom=4):
     im.resize((im.width * zoom, im.height * zoom), Image.NEAREST).save(chemin)
 
 
+def planche(chemin, echantillons=None):
+    """Planche de comparaison : chaque image à l'origine, au format A et au format B, à la même taille PHYSIQUE
+    relative à sa zone de jeu (zone de 4 unités de large pour 3 de haut sur un écran 4:3)."""
+    from PIL import Image, ImageDraw
+    echantillons = echantillons or [
+        ("IMG.CHTAB1", 1), ("IMG.CHTAB1", 39), ("IMG.CHTAB1", 20), ("IMG.CHTAB4.GD", 1), ("IMG.CHTAB4.GD", 12),
+        ("IMG.BGTAB1.DUN", 1), ("IMG.BGTAB1.DUN", 8), ("IMG.BGTAB1.DUN", 30), ("IMG.BGTAB2.DUN", 2), ("IMG.BGTAB2.DUN", 6)]
+    L = 1120                              # largeur physique de la zone de jeu, en pixels de la planche
+    pas = {"0": (L / ORIGINE[0], L * 0.75 / ORIGINE[1])}
+    for f, (w, h) in FORMATS.items():
+        pas[f] = (L / w, L * 0.75 / h)
+    cellules, haut = [], 0
+    for nom, n in echantillons:
+        img = imgtab.load(nom)[n - 1]
+        m = "diffusion" if nom.startswith("IMG.BGTAB") else "seuil"
+        vues = {"0": pixels(img), "A": reduire(img, "A", m), "B": reduire(img, "B", m)}
+        rendus = {}
+        for k, lignes in vues.items():
+            im = Image.new("L", (len(lignes[0]), len(lignes)))
+            im.putdata([255 if on else 0 for l in lignes for on in l])
+            rendus[k] = im.resize((round(len(lignes[0]) * pas[k][0]), round(len(lignes) * pas[k][1])), Image.NEAREST)
+        cellules.append((f"{nom} n°{n}", rendus))
+        haut += max(r.height for r in rendus.values()) + 22
+    colw = max(max(r[k].width for _, r in cellules) for k in "0AB") + 20
+    feuille = Image.new("L", (3 * colw + 20, haut + 30), 60)
+    d = ImageDraw.Draw(feuille)
+    for i, t in enumerate(("origine 280x192", "format A 180x150", "format B 144x120")):
+        d.text((10 + i * colw, 6), t, fill=255)
+    y = 24
+    for titre, rendus in cellules:
+        d.text((10, y), titre, fill=180)
+        y += 12
+        for i, k in enumerate("0AB"):
+            feuille.paste(rendus[k], (10 + i * colw, y))
+        y += max(r.height for r in rendus.values()) + 10
+    feuille.save(chemin)
+
+
 def main():
     for f, (w, h) in FORMATS.items():
         sx, sy = facteurs(f)
@@ -104,7 +164,9 @@ def main():
     for nom in ("IMG.CHTAB1", "IMG.CHTAB2", "IMG.CHTAB3", "IMG.CHTAB5", "IMG.CHTAB4.GD", "IMG.BGTAB1.DUN", "IMG.BGTAB2.DUN",
                 "IMG.BGTAB1.PAL", "IMG.BGTAB2.PAL"):
         print(f"{nom:14} {taille_table(nom):8} {taille_table(nom, 'A'):7} {taille_table(nom, 'B'):7}")
-    if len(sys.argv) > 1:
+    if len(sys.argv) > 2 and sys.argv[1] == "planche":
+        planche(sys.argv[2])
+    elif len(sys.argv) > 1:
         png(sys.argv[1])
 
 

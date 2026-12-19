@@ -135,3 +135,14 @@ def test_la_lecture_de_la_loci_fonctionne_avec_le_vrai_firmware_co_simule():
     assert next(l for l in lignes if l.startswith("N")).replace(" ", "") == "N01004000"   # 256 puis 16 384 octets lus
     assert next(l for l in lignes if l.startswith("E")).replace(" ", "") == "E0000"
     assert next(l for l in lignes if l.startswith("M"))[1:].strip() == f"{donnees.somme_attendue():04X}"
+
+
+def test_la_reduction_des_decors_ne_fait_pas_disparaitre_les_trames():
+    import reduction
+    from images import pixels
+    from popdata import imgtab
+    images = [i for i in imgtab.load("IMG.BGTAB1.DUN") if i.height and sum(map(sum, pixels(i)))]
+    for f in reduction.FORMATS:
+        # le seuil efface les trames de points isolés, la diffusion d'erreur les garde
+        assert any(sum(map(sum, reduction.reduire(i, f, "seuil"))) == 0 for i in images)
+        assert all(sum(map(sum, reduction.reduire(i, f, "diffusion"))) > 0 for i in images)
