@@ -185,6 +185,29 @@ La HAL compte aussi les éléments dessinés (`hal_entries`, un par appel de `dr
 - Réserve : la restauration du fond n'est pas comptée à part (les effacements passent par `draw_wipes`, hors `draw_entry`) ; l'estimation reste à ± un facteur 2. L'entrée dans une salle (100 à 107 éléments, 190 à 200 dessins) coûterait 390 000 à 420 000 cycles en une passe, soit 0,4 s.
 - Ce qui reste bloquant n'a pas changé : la mémoire des images prédécalées (section 11), la vitesse réelle de la LOCI (section 10) et le coût de la logique du jeu, non mesuré.
 
-## 14. Décision attendue
+## 14. Le verrou mémoire (2026-12-19)
 
-L'étape 1 de la section 7 est largement faite. Les prochaines étapes sont l'essai d'accès aux données (lire 40 Ko par la LOCI sous Phosphoric, avec mesure) et l'essai d'écran (une image du prince en hires, avec mesure). Aucun code Oric avant l'accord de bmarty.
+Tailles calculées sur les tables d'images d'origine, au format Oric (6 pixels par octet). « Décalée » = une version décalée d'un nombre de pixels, avec un octet de plus par ligne.
+
+| Table | Images | Base | 1 version décalée | 2 versions | 6 versions |
+|---|---|---|---|---|---|
+| CHTAB1 (prince) | 65 | 11 202 | 13 534 | 27 068 | 81 204 |
+| CHTAB2 (prince, suite) | 70 | 11 208 | 13 794 | 27 588 | 82 764 |
+| CHTAB3 (prince, suite) | 78 | 7 512 | 9 354 | 18 708 | 56 124 |
+| CHTAB4 (garde, une variante) | 32 | 5 265 à 6 261 | 6 138 à 7 325 | 12 276 à 14 650 | 36 828 à 43 950 |
+| CHTAB5 (prince à l'épée) | 45 | 7 508 | 9 034 | 18 068 | 54 204 |
+| CHTAB6 A + B | 176 | 21 470 | 26 338 | 52 676 | 158 028 |
+| BGTAB1 + BGTAB2 (décor, un jeu) | 178 | 15 250 | 18 600 | non utile (voir ci-dessous) | |
+
+Autres faits mesurés :
+- Le code du jeu d'origine, assemblé, fait **34 490 octets** (tables et séquences comprises). La HAL du Neo6502 en ajoute plusieurs Ko, qu'il faudrait réécrire pour l'Oric.
+- La RAM de l'Oric avec l'overlay fait 56 Ko, dont 8 Ko d'écran hires et environ 1,5 Ko de pages système : il reste environ 46 Ko. Code du jeu + HAL (au moins 6 Ko, estimation) occupent déjà 40 Ko. **Il reste 5 à 6 Ko pour les images, le niveau et les tampons.** Une seule table du prince fait 11 à 13 Ko.
+- **Conclusion mesurée : aucune table d'images ne tient en RAM avec le jeu.** Toutes les images doivent venir de la LOCI à la demande (ou le code doit vivre dans les banques de 16 Ko de la LOCI).
+- Les décors sont posés sur la grille des blocs (28 pixels d'origine). Sur l'Oric, la période commune de 28 et 6 est 84 pixels, soit **3 versions décalées** pour les décors, pas 6.
+- Les personnages peuvent être à n'importe quelle abscisse : il faut 6 versions, ou un décalage à l'exécution (trop lent, section 10).
+
+Point non encore traité, découvert en faisant ce calcul : **l'écran de l'Apple II fait 280 pixels de large, celui de l'Oric 240**. Le jeu ne tient donc pas tel quel : il faut soit rogner les côtés des salles, soit redimensionner les images (6/7). Aucun des deux n'est étudié ici. C'est un verrou de même poids que la mémoire.
+
+## 15. Décision attendue
+
+L'étape 1 de la section 7 est faite, et les essais ont donné des résultats. Reste à décider si l'on poursuit, car trois verrous subsistent : la mémoire (section 14), la largeur d'écran (280 contre 240 pixels) et la vitesse réelle de la LOCI (non mesurable sous Phosphoric). Aucun code Oric de plus n'est écrit sans l'accord de bmarty.
