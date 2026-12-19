@@ -208,6 +208,25 @@ Autres faits mesurés :
 
 Point non encore traité, découvert en faisant ce calcul : **l'écran de l'Apple II fait 280 pixels de large, celui de l'Oric 240**. Le jeu ne tient donc pas tel quel : il faut soit rogner les côtés des salles, soit redimensionner les images (6/7). Aucun des deux n'est étudié ici. C'est un verrou de même poids que la mémoire.
 
+### Point 1 : placement de la mémoire avec les banques LOCI (2026-12-19)
+
+**Besoin d'images par niveau** (tables d'origine au format Oric, toutes images, sans décalage) : prince 29 922 octets, épée 7 508, décor 15 248 (donjon) ou 16 697 (palais), ennemi 5 265 à 6 261. Total **57 900 à 60 400 octets par niveau**, contre 46 Ko de RAM libre. À l'échelle 180×120 (surface ×0,41), environ 24 Ko. Le portage Neo6502 ne charge qu'une partie des images ; la part réellement utilisée par niveau n'est pas encore calculée. Les données de niveau font environ 2,3 Ko chacune (`POP.BNK`).
+
+**Décalage des personnages.** L'Apple II d'origine ne prédécale pas : chaque image est stockée une fois et `HIRES.S` la décale de 0 à 6 pixels à l'affichage, par consultation de deux tables `SHIFTL` et `SHIFTH` (`HIRES.S:160, 692-696, 775`). Mon essai 2 utilisait des boucles de décalage, pas cette méthode. Le décalage par tables (64 entrées par décalage sur l'Oric, environ 640 octets au total) n'est pas encore mesuré.
+
+**Banques LOCI** (lecture de Phosphoric et de la spécification de banque, rapport de sous-agent ; **pas vérifié sur matériel**) :
+- Opcode `$A7` : l'argument porte l'activation (bit 7) et le numéro de banque (bits 3 à 0, replié sur 0 à 3). La XRAM fait 64 Ko, soit 4 banques de 16 Ko, remplies par la fenêtre DMA (`$03A4`/`$03A6`).
+- Vue en `$C000-$FFFF`, une banque est en **lecture seule** et remplace la ROM. L'activation ne remet pas le 6502 à zéro.
+- La spécification de la banque 3 (image ROM) est un projet : le firmware n'est ni compilé ni validé sur matériel.
+- Overlay Microdisc : rien ne l'arbitre. Sous Phosphoric, l'activation d'une banque force l'overlay à inactif, puis la désactivation restaure les drapeaux ; une écriture de `$0314` pendant la banque change l'état sans test (le dernier écrivain gagne). Un programme peut écrire `$0314` lui-même. Le comportement de la vraie carte est inconnu.
+- Débit : aucune mesure du basculement. Mesures de matériel citées : lecture LOCI en 61 à 118 cycles LOCI de 8,33 ns (estimés).
+
+**Conséquences pour le placement** (raisonnement, non mesuré) :
+- Le code du jeu (34,5 Ko) pourrait loger dans 3 banques, en lecture seule, ce qui libérerait environ 34 Ko de RAM. Mais le code d'origine se modifie lui-même (par exemple l'opérande `$FFFF` des tables de décalage dans `HIRES.S`), ce qui impose de garder ces routines en RAM.
+- Une seule banque est visible à la fois en `$C000-$FFFF` : tout appel d'une banque à une autre passe par un tremplin en RAM.
+- Les 4 banques occupent toute la XRAM de 64 Ko, alors que la lecture de fichier passe aussi par la XRAM (section 1). Les deux usages se disputent la même mémoire : à vérifier.
+- Overlay et banques occupent la même zone `$C000-$FFFF` : il faut choisir l'un ou l'autre à chaque instant, ou savoir quel est l'état réel sur la carte.
+
 ## 15. Décision attendue
 
 L'étape 1 de la section 7 est faite, et les essais ont donné des résultats. Reste à décider si l'on poursuit, car trois verrous subsistent : la mémoire (section 14), la largeur d'écran (280 contre 240 pixels) et la vitesse réelle de la LOCI (non mesurable sous Phosphoric). Aucun code Oric de plus n'est écrit sans l'accord de bmarty.
