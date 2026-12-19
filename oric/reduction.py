@@ -3,6 +3,7 @@
 l'original sur un écran 4:3 (pixel de l'Oric 1,2 fois plus large que celui de l'Apple II) :
   A : 180 x 150 pixels (facteurs 0,643 en largeur, 0,781 en hauteur) ; blocs de décor de 18 pixels = 3 octets
   B : 144 x 120 pixels (facteurs 0,514 en largeur, 0,625 en hauteur) ; blocs de 14,4 pixels
+  C : 240 x 200 pixels, tout l'écran hires (facteurs 0,857 en largeur, 1,042 en hauteur) ; blocs de 24 pixels = 4 octets
 L'original fait 280 x 192. Usage : python3 oric/reduction.py [SORTIE.png] ; python3 oric/reduction.py planche SORTIE.png"""
 import sys
 from pathlib import Path
@@ -13,7 +14,7 @@ from images import pixels  # noqa: E402
 from popdata import imgtab  # noqa: E402
 
 ORIGINE = (280, 192)
-FORMATS = {"A": (180, 150), "B": (144, 120)}
+FORMATS = {"A": (180, 150), "B": (144, 120), "C": (240, 200)}
 
 
 def facteurs(fmt):
@@ -133,7 +134,7 @@ def planche(chemin, echantillons=None):
     for nom, n in echantillons:
         img = imgtab.load(nom)[n - 1]
         m = "diffusion" if nom.startswith("IMG.BGTAB") else "seuil"
-        vues = {"0": pixels(img), "A": reduire(img, "A", m), "B": reduire(img, "B", m)}
+        vues = {"0": pixels(img), **{f: reduire(img, f, m) for f in FORMATS}}
         rendus = {}
         for k, lignes in vues.items():
             im = Image.new("L", (len(lignes[0]), len(lignes)))
@@ -141,16 +142,16 @@ def planche(chemin, echantillons=None):
             rendus[k] = im.resize((round(len(lignes[0]) * pas[k][0]), round(len(lignes) * pas[k][1])), Image.NEAREST)
         cellules.append((f"{nom} n°{n}", rendus))
         haut += max(r.height for r in rendus.values()) + 22
-    colw = max(max(r[k].width for _, r in cellules) for k in "0AB") + 20
-    feuille = Image.new("L", (3 * colw + 20, haut + 30), 60)
+    colw = max(max(r[k].width for _, r in cellules) for k in "0" + "".join(FORMATS)) + 20
+    feuille = Image.new("L", (4 * colw + 20, haut + 30), 60)
     d = ImageDraw.Draw(feuille)
-    for i, t in enumerate(("origine 280x192", "format A 180x150", "format B 144x120")):
+    for i, t in enumerate(("origine 280x192", "format A 180x150", "format B 144x120", "format C 240x200")):
         d.text((10 + i * colw, 6), t, fill=255)
     y = 24
     for titre, rendus in cellules:
         d.text((10, y), titre, fill=180)
         y += 12
-        for i, k in enumerate("0AB"):
+        for i, k in enumerate("0" + "".join(FORMATS)):
             feuille.paste(rendus[k], (10 + i * colw, y))
         y += max(r.height for r in rendus.values()) + 10
     feuille.save(chemin)
@@ -160,10 +161,10 @@ def main():
     for f, (w, h) in FORMATS.items():
         sx, sy = facteurs(f)
         print(f"format {f} : {w}x{h}, facteurs {sx:.3f} x {sy:.3f}, forme {forme(w, h):.3f}  (l'original : 4/3)")
-    print(f"{'table':14} {'origine':>8} {'A':>7} {'B':>7}")
+    print(f"{'table':14} {'origine':>8} {'A':>7} {'B':>7} {'C':>7}")
     for nom in ("IMG.CHTAB1", "IMG.CHTAB2", "IMG.CHTAB3", "IMG.CHTAB5", "IMG.CHTAB4.GD", "IMG.BGTAB1.DUN", "IMG.BGTAB2.DUN",
                 "IMG.BGTAB1.PAL", "IMG.BGTAB2.PAL"):
-        print(f"{nom:14} {taille_table(nom):8} {taille_table(nom, 'A'):7} {taille_table(nom, 'B'):7}")
+        print(f"{nom:14} {taille_table(nom):8} {taille_table(nom, 'A'):7} {taille_table(nom, 'B'):7} {taille_table(nom, 'C'):7}")
     if len(sys.argv) > 2 and sys.argv[1] == "planche":
         planche(sys.argv[2])
     elif len(sys.argv) > 1:

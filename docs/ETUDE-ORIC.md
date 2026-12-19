@@ -398,6 +398,22 @@ Durées observées : OPEN 324 cycles, lecture de 256 octets 171, lecture de 16 3
 
 **Avis** (jugement visuel, à confirmer par bmarty) : le format A est le seul qui garde des personnages lisibles ; le format B est à écarter si la qualité des personnages compte. Le format A coûte 30 Ko d'images par niveau.
 
+### Format C : tout l'écran hires, 240×200 (2026-12-19)
+
+bmarty a jugé les formats A et B « pas top » à l'œil. Le format C (`oric/reduction.py`, facteurs 0,857 en largeur et 1,042 en hauteur) utilise toute la zone hires de l'Oric (240×200) : le bloc de décor passe de 28 à 24 pixels, soit exactement 4 octets, aligné. C'est la fidélité maximale permise par l'écran. La planche `docs/oric-formats.png` a maintenant quatre colonnes : les plis du garde, les bras et les trames de décor y sont nettement mieux conservés qu'en A et B.
+
+| | Origine | A (180×150) | B (144×120) | **C (240×200)** |
+|---|---|---|---|---|
+| Images par niveau (niveaux 1, 4, 14) | 58 900 à 60 400 | 30 500 à 31 100 | 20 800 à 21 400 | **47 900 à 49 100** |
+| Dessin du prince par tables (mesuré) | 16 730 cycles | 9 320 | 6 570 | **14 176** (rapport 0,847) |
+| Course en salle 1, une à deux passes | 25 000 à 50 000 | 14 000 à 28 000 | 10 000 à 20 000 | **21 000 à 42 000** |
+| Combat en salle 3, une à deux passes | 40 000 à 80 000 | 22 000 à 45 000 | 16 000 à 32 000 | **34 000 à 68 000** |
+| Reste pour la logique (budget 83 000), combat à deux passes | 3 000 | 38 000 | 51 000 | **15 000** |
+
+(Les lignes d'estimation proviennent du même modèle que plus haut, avec le rapport mesuré sur le prince.)
+
+**Lecture.** Le format C est le seul visuellement acceptable, mais il laisse peu de marge en combat : avec deux passes de dessin par élément, il ne reste qu'environ 15 000 cycles à la logique du jeu, jamais mesurée. Cela exige de réduire les passes (une seule passe par élément) ou d'alléger le dessin. En mémoire, 48 à 49 Ko d'images par niveau dépassent largement les 5 à 6 Ko libres : le chargement par salle devient obligatoire, avec un jeu d'images décor/personnages par salle ou par scène.
+
 ## 15. Décision attendue (mise à jour du 2026-12-19)
 
 **Plate-forme.** bmarty n'a pas de LOCI réelle : la version Oric ne tournerait que sous **Phosphoric** (seule plate-forme LOCI à sa disposition). Conséquences :
