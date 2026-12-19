@@ -227,6 +227,21 @@ Point non encore traité, découvert en faisant ce calcul : **l'écran de l'Appl
 - Les 4 banques occupent toute la XRAM de 64 Ko, alors que la lecture de fichier passe aussi par la XRAM (section 1). Les deux usages se disputent la même mémoire : à vérifier.
 - Overlay et banques occupent la même zone `$C000-$FFFF` : il faut choisir l'un ou l'autre à chaque instant, ou savoir quel est l'état réel sur la carte.
 
+### Essai 4 : décalage par tables, comme l'Apple II (2026-12-19)
+
+`oric/hires3.s` : une seule image non décalée (`prince.bin`, 9 octets par ligne, 49×41 pixels). Pour chaque octet source, deux tables donnent la partie haute (même octet de l'écran) et la partie basse (octet suivant, reportée par un registre). L'opérande du code est modifié pour choisir la paire de tables, comme dans `HIRES.S`. Résultat sous Phosphoric, écran conforme au calcul Python :
+
+| Méthode | Cycles par image | Mémoire des images du prince |
+|---|---|---|
+| Boucles de décalage (essai 2) | 26 400 à 54 000, croissant avec le décalage | 11 202 octets (CHTAB1) |
+| **Tables (essai 4)** | **16 724 à 16 737, constant** | **11 202 octets + 5 paires de tables** |
+| Prédécalées, OU seul (essai 3) | 10 200 | 81 204 octets (×7,2) |
+| Prédécalées avec masque (essai 3) | 12 800 | 162 408 octets |
+
+Les tables (une paire de 64 entrées utiles par décalage de 0 à 5) coûtent 640 octets au minimum ; l'essai les place en pages de 256 octets (3 Ko) pour simplifier. Le décalage par tables est environ **1,6 fois plus lent que le prédécalé** mais **2 à 3 fois plus rapide que les boucles**, et il garde la taille d'origine des images. Marge d'optimisation non mesurée : dérouler la boucle de colonnes (environ 10 %). Pas de masque dans cet essai : un dessin avec masque ajouterait une troisième table et environ 30 % de cycles (estimation, d'après l'essai 3).
+
+Rapporté à la section 13 (même modèle, coût par octet multiplié par 16 730 / 10 200 = 1,64 au lieu du prédécalé) : combat en salle 3 d'environ 40 000 cycles avec une passe par élément, environ 80 000 avec deux passes, pour un budget de 83 000 par image ; course en salle 1 d'environ 25 000 (une passe) à 50 000 (deux passes). **En combat à deux passes, le décalage par tables ne laisse presque rien à la logique du jeu.** À 180×120 (images à 41 % de la surface), les coûts de dessin seraient environ 16 000 à 33 000 cycles en combat (estimation par proportion, non mesurée).
+
 ## 15. Décision attendue
 
 L'étape 1 de la section 7 est faite, et les essais ont donné des résultats. Reste à décider si l'on poursuit, car trois verrous subsistent : la mémoire (section 14), la largeur d'écran (280 contre 240 pixels) et la vitesse réelle de la LOCI (non mesurable sous Phosphoric). Aucun code Oric de plus n'est écrit sans l'accord de bmarty.

@@ -38,3 +38,12 @@ def test_le_dessin_predecale_est_exact_et_rapide(defs, maximum):
     assert max(cycles[1:]) <= maximum
     # au moins 2 fois plus rapide que le décalage à l'exécution (oric/hires.s : 31 900 à 54 000 cycles)
     assert max(cycles[1:]) * 2 < 31900
+
+
+def test_le_decalage_par_tables_est_exact_et_constant():
+    cycles, ecran = mesure_hires.executer("hires3.s")
+    assert ecran == mesure_hires.attendu()
+    # même coût quel que soit le décalage (le premier intervalle comprend l'effacement de l'écran)
+    assert max(cycles[1:]) - min(cycles[1:]) < 50
+    # plus rapide que le décalage par boucles (essai 2 : 31 900 à 54 000 cycles), un peu plus lent que le prédécalé
+    assert max(cycles[1:]) < 18000
