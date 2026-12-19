@@ -142,7 +142,9 @@ def test_la_reduction_des_decors_ne_fait_pas_disparaitre_les_trames():
     from images import pixels
     from popdata import imgtab
     images = [i for i in imgtab.load("IMG.BGTAB1.DUN") if i.height and sum(map(sum, pixels(i)))]
-    for f in reduction.FORMATS:
+    for f in "AB":
         # le seuil efface les trames de points isolés, la diffusion d'erreur les garde
         assert any(sum(map(sum, reduction.reduire(i, f, "seuil"))) == 0 for i in images)
         assert all(sum(map(sum, reduction.reduire(i, f, "diffusion"))) > 0 for i in images)
+    # au format C (240x200) rien ne disparaît, même au seuil
+    assert all(sum(map(sum, reduction.reduire(i, "C", "seuil"))) > 0 for i in images)
