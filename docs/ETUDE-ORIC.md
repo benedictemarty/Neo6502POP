@@ -323,6 +323,34 @@ Une répartition plus naturelle (commandes d'un côté, dessin de l'autre) donne
 
 **Conclusion.** Mettre le code en banques libère environ 29 Ko de RAM, mais 30 % des appels croisent une banque. Tant que le coût d'un changement de banque est inconnu, on ne peut pas dire si c'est acceptable. Une seconde piste, moins coûteuse en banques : garder en RAM les modules les plus appelés (`CTRLSUBS`, 2,3 Ko) et ne mettre en banque que ceux qui s'appellent peu.
 
+### Traceur d'appels : fréquences réelles par image (2026-12-19)
+
+**Outil.** L'émulateur du Neo6502 n'a pas de traceur. Une **copie privée**, compilée hors du projet Trinity (non modifié), compte les `jsr` et `jmp` absolus par couple (adresse de l'instruction, cible) et écrit le résultat à la sortie (`tools/neo_trace.patch`, à appliquer à une copie de `emulator/src/core/6502.cpp`). `tools/trace_appels.py` lance les mêmes scénarios que `tools/stats_dessin.py` à deux durées (21 et 61 images) : la différence, divisée par 40, donne une image ordinaire sans l'entrée dans la salle. Cet émulateur est le seul qui exécute le jeu d'origine : Phosphoric (seule plate-forme LOCI) n'a pas de port du jeu.
+
+**Résultats** (appels par image, niveau 1) :
+
+| Scénario | `jsr`/`jmp` absolus | d'un module à un autre | internes à la HAL | module vers la HAL |
+|---|---|---|---|---|
+| Salle 1, le prince court | 1 888 | 148 | 1 136 | 5 |
+| Salle 1, le prince immobile | 1 724 | 137 | 1 001 | 5 |
+| Salle 3, combat | 3 420 | 225 | 2 279 | 7 |
+
+Plus de la moitié des appels sont **internes à la HAL du Neo6502** (le dessin), que l'Oric remplace entièrement. Le jeu d'origine appelle la HAL environ 5 à 7 fois par image. Les liens les plus fréquents entre modules : `COLL` vers `CTRLSUBS` (49 à 65 par image) et `CTRLSUBS` vers `GRAFIX` (27 à 60).
+
+**Appels qui changent de banque, par image**, selon la partition de la section précédente :
+
+| Scénario | Partition A (commande / dessin) | Partition B (meilleure coupe statique) |
+|---|---|---|
+| Course | 39,6 | 41,8 |
+| Immobile | 32,0 | 36,0 |
+| Combat | 68,7 | 72,5 |
+
+Un appel qui change de banque en demande **deux** changements (à l'appel et au retour). Il faut donc compter environ **65 à 145 changements de banque par image**. La partition B, meilleure sur le papier (nombre d'appels écrits), n'est pas meilleure à l'exécution : 308 contre 342 appels écrits, mais 42 contre 40 appels exécutés. Le critère statique ne suffit pas.
+
+**Ce que cela veut dire pour la LOCI.** Pour que les changements restent sous 10 % du budget (8 300 cycles sur 83 000), chacun doit coûter moins de 128 cycles (cas à 65 par image) ou 57 cycles (cas à 145). Une opération de banque passe par trois écritures (`$03B4`, `$03AF`, attente `$03B0`) : au moins une trentaine de cycles côté 6502, plus le temps de service de la LOCI. Le seul chiffre trouvé (rechargement d'une banque complète avant le cache paginé : 64,6 ms) rendrait la solution impossible ; sans le cache, ou avec un simple changement de registre, elle serait faisable. **Je ne sais pas laquelle des deux situations est la bonne : il faut le mesurer sur ta LOCI.**
+
+**Limites.** Un seul niveau (le 1), des scénarios courts (60 images) et seulement `jsr` et `jmp` absolus (les sauts indirects sont ignorés). Les 53 à 95 appels « ailleurs » sont du code déplacé par le portage Neo6502 (combat, code propre au niveau) non rattaché à un module.
+
 ## 15. Décision attendue
 
 L'étape 1 de la section 7 est faite, et les essais ont donné des résultats. Reste à décider si l'on poursuit, car trois verrous subsistent : la mémoire (section 14), la largeur d'écran (280 contre 240 pixels) et la vitesse réelle de la LOCI (non mesurable sous Phosphoric). Aucun code Oric de plus n'est écrit sans l'accord de bmarty.

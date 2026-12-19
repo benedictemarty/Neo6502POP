@@ -1,0 +1,33 @@
+--- a/src/core/6502.cpp	2026-09-21 01:23:16.289506600 +0200
++++ b/src/core/6502.cpp	2026-12-19 11:45:25.241632967 +0100
+@@ -18,6 +18,18 @@
+ #include "sys_debug_system.h"
+ #include "hardware.h"
+ #include "common.h"
++#include <map>
++// --- traceur (copie privée, étude Oric US-084) : compte les jsr et jmp absolus par (adresse de l'instruction, cible)
++static std::map<unsigned,unsigned long> traceCalls;
++static void traceDump(void) {
++	const char *f = getenv("NEO_TRACE");
++	if (!f) return;
++	FILE *o = fopen(f,"w");
++	if (!o) return;
++	for (auto &e : traceCalls) fprintf(o,"%04x %04x %lu\n",e.first >> 16,e.first & 0xFFFF,e.second);
++	fclose(o);
++}
++static bool traceOn = false;
+ 
+ // *******************************************************************************************************************************
+ //
+@@ -58,6 +70,11 @@
+ 
+ BYTE8 CPUExecute6502(void) {
+ 	BYTE8 opcode = Fetch();															// Fetch opcode.
++	if (!traceOn) { traceOn = true; atexit(traceDump); }
++	if (opcode == 0x20 || opcode == 0x4C) {
++		unsigned tgt = CPUReadMemory(pc) | (CPUReadMemory((pc+1) & 0xFFFF) << 8);
++		traceCalls[(((pc-1) & 0xFFFF) << 16) | tgt]++;
++	}
+ 	BYTE8 forceSync = 0;
+ 	switch(opcode) {																// Execute it.
+ 		#include "6502/__6502opcodes.h"

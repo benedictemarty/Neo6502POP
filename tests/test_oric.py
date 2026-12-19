@@ -92,3 +92,17 @@ def test_repartition_du_code_en_banques_est_calculable():
     code = sum(b - a for a, b in plages.values())
     assert 28000 < code < 30000          # 14 modules de code : 28 766 octets
     assert sum(appels.values()) > 900    # appels (jsr, jmp) d'un module à un autre
+
+
+def test_le_traceur_d_appels_regroupe_par_module(tmp_path):
+    import trace_appels
+    plages = {"X": (0x1000, 0x1100), "Y": (0x2000, 0x2100)}
+    trace = tmp_path / "t.txt"
+    trace.write_text("1010 2000 5\n1020 2000 3\n2010 1000 2\n1030 1040 7\n6500 6510 9\n1050 6500 4\n")
+    appels = trace_appels.lire(trace)
+    assert appels[0x1010, 0x2000] == 5
+    pp = trace_appels.entre_modules(appels, plages)
+    assert pp["X", "Y"] == 8 and pp["Y", "X"] == 2 and pp["X", "X"] == 7
+    assert trace_appels.croisements(pp, {"X": 0, "Y": 1}) == 10      # X->Y et Y->X changent de banque
+    assert trace_appels.croisements(pp, {"X": 0, "Y": 0}) == 0
+    assert trace_appels.ventilation(appels, plages) == (9, 4, 0, 0)  # internes à la HAL, module -> HAL, HAL -> module, autres
