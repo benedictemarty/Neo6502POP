@@ -387,6 +387,16 @@ Durées observées : OPEN 324 cycles, lecture de 256 octets 171, lecture de 16 3
 
 **Piège constaté.** Un fichier `<elf>.snap` ancien (ici celui de `build-xip`, daté du 31 octobre) fait échouer le montage de l'image USB (« échec du montage »), même avec la recette du README de `~/loci/emul`. Le script copie donc le firmware dans un dossier temporaire pour forcer un démarrage complet, ce qui laisse `~/loci` intact. Autre piège : sans `--loci-usb none`, Phosphoric attache la clé USB réelle montée sur le PC.
 
-## 15. Décision attendue
+## 15. Décision attendue (mise à jour du 2026-12-19)
 
-L'étape 1 de la section 7 est faite, et les essais ont donné des résultats. Reste à décider si l'on poursuit, car trois verrous subsistent : la mémoire (section 14), la largeur d'écran (280 contre 240 pixels) et la vitesse réelle de la LOCI (non mesurable sous Phosphoric). Aucun code Oric de plus n'est écrit sans l'accord de bmarty.
+**Plate-forme.** bmarty n'a pas de LOCI réelle : la version Oric ne tournerait que sous **Phosphoric** (seule plate-forme LOCI à sa disposition). Conséquences :
+- La vitesse de lecture de la LOCI n'est plus un risque pour lui : Phosphoric la sert sans latence, avec le modèle interne comme avec le vrai firmware co-simulé (6502 figé pendant le travail du firmware). Le programme `CHRONO.TAP` ne servira qu'à quelqu'un qui possède le matériel.
+- Les extensions de Phosphoric (`$A7` banque, `$A8` diffuseur, option `--loci-bank`, branche `experiment/loci-coproc-acia-reliable`) peuvent être utilisées si l'on accepte de dépendre de cette branche. Un changement de banque par `$A7` remet le 6502 à zéro ; le basculement à chaud passe par `$A8`.
+
+**Blocages qui restent** (par ordre de poids) :
+1. **Mémoire** : 5 à 6 Ko libres avec tout le code en RAM ; le chargement par salle (images de 21 à 31 Ko par niveau réduit) devient la voie la plus simple, sans coût de lecture sous Phosphoric. Le code en banques exige l'extension expérimentale.
+2. **Largeur d'écran** : format A (180×150) ou B (144×120), réduction des images à juger visuellement.
+3. **Logique du jeu** : jamais mesurée sur Oric (le budget d'image restant en combat est d'environ 38 000 cycles au format A, 51 000 au B, d'après les estimations de dessin).
+4. **Réécriture** : dessin (tables de décalage), son (AY), écran et entrées, soit toute la HAL.
+
+Aucun code Oric de plus n'est écrit sans l'accord de bmarty.
