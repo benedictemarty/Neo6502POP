@@ -106,3 +106,19 @@ def test_le_traceur_d_appels_regroupe_par_module(tmp_path):
     assert trace_appels.croisements(pp, {"X": 0, "Y": 1}) == 10      # X->Y et Y->X changent de banque
     assert trace_appels.croisements(pp, {"X": 0, "Y": 0}) == 0
     assert trace_appels.ventilation(appels, plages) == (9, 4, 0, 0)  # internes à la HAL, module -> HAL, HAL -> module, autres
+
+
+def test_le_programme_de_mesure_de_la_loci_se_chronometre_correctement():
+    import mesure_chrono
+    lignes, ref = mesure_chrono.executer()
+    assert any(l.startswith("FIN") for l in lignes)
+    ech = [mesure_chrono.decoder(l) for l in lignes if l[:1] == "S" and l[1:2].isdigit()]
+    assert len(ech) == 6
+    c = mesure_chrono.cycles(ech)
+    # le total du programme (VIA) est le temps du programme moins l'effacement de l'écran et l'affichage : 0 à 25 000 cycles
+    assert ref - 25000 < c[-1] <= ref
+    # la copie de 16 384 octets par le processeur domine (environ 35 cycles par octet)
+    assert 540000 < c[-1] - c[-2] < 620000
+    somme = next(l for l in lignes if l.startswith("M"))[1:].strip()
+    import donnees
+    assert somme == f"{donnees.somme_attendue():04X}"

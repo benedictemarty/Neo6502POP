@@ -363,6 +363,22 @@ En relisant l'article de Phosphoric sur les extensions (`docs/articles/loci-exte
 
 **Conséquence.** Le placement du code en banques reste une piste à vérifier sur du matériel et un firmware donnés. Sans `$A7`, il reste la RAM de 56 Ko, avec les images lues par fichier à la demande (section 1, essai 1). Avec le code d'origine (34,5 Ko) en RAM, les 5 à 6 Ko libres ne laissent de la place qu'à quelques images : le chargement par salle devient indispensable, au format A ou B, et il dépend lui aussi de la vitesse de lecture de la LOCI, inconnue.
 
+### Mesure de la lecture sur ta LOCI (2026-12-19) : programme prêt, mesure à faire sur le matériel
+
+`oric/chrono.s` lit `DONNEES.BIN` (32 768 octets) par l'API de la LOCI : OPEN, lecture de 256 octets, lecture de 16 384 octets, CLOSE, puis copie XRAM vers RAM. Il prend six instants avec le temps du VIA (compteur T1 de la ROM, tick de 10 ms, précision à la microseconde par la lecture de T1) et les affiche à l'écran en hexadécimal. Il s'intercale dans l'interruption de la ROM par le vecteur `$0244` de l'Atmos (vérifié dans la ROM 1.1b de Phosphoric : `JMP $EE22`).
+
+**Fabrication :** `python3 oric/chrono_tap.py` crée `build/oric/CHRONO.TAP` et `build/oric/DONNEES.BIN` (le dossier `build/` n'est pas suivi par git).
+
+**Sous Phosphoric** (LOCI sans latence, test `test_le_programme_de_mesure_de_la_loci_se_chronometre_correctement`) : OPEN 347 cycles, lecture de 256 octets 154, lecture de 16 384 octets 171, CLOSE 390, copie de 16 Ko par le processeur 581 000 cycles (35 par octet) ; somme de contrôle de la copie exacte ; le TAP se charge et se lance seul (chargement rapide). Le temps du programme (581 996 cycles) reste dans les 25 000 cycles du temps de l'émulateur (599 990), l'écart venant de l'effacement de l'écran et de l'affichage.
+
+**Sur ta LOCI :**
+1. Copier `DONNEES.BIN` à la racine du lecteur 1 de la LOCI (le programme l'ouvre sous le nom `1:/DONNEES.BIN`, même convention que mon essai 1 ; à adapter dans `chrono.s` si ton lecteur se nomme autrement).
+2. Charger `CHRONO.TAP` par le menu de la LOCI et le lancer (il démarre seul).
+3. Relever l'écran : six lignes `S0` à `S5` (ticks sur 6 chiffres, puis T1 sur 4), `N` (octets lus : 0100 puis 4000), `E` (erreur : 0000 attendu), `M` (somme : E000 attendu), `FIN`.
+4. Temps écoulé entre deux instants, en microsecondes : `(ticks fin − ticks début) × 10002 + (T1 début − T1 fin)`, tout en hexadécimal converti.
+
+**Ce qui n'est pas vérifié sur du matériel :** le nom du lecteur ; le comportement de l'API de la LOCI avec les interruptions de la ROM actives (Phosphoric ne simule aucune latence, donc ne le teste pas) ; une chance sur 2 500 environ qu'un instant perde un tick du VIA (un échantillon aberrant, repérable à son écart de 10 ms).
+
 ## 15. Décision attendue
 
 L'étape 1 de la section 7 est faite, et les essais ont donné des résultats. Reste à décider si l'on poursuit, car trois verrous subsistent : la mémoire (section 14), la largeur d'écran (280 contre 240 pixels) et la vitesse réelle de la LOCI (non mesurable sous Phosphoric). Aucun code Oric de plus n'est écrit sans l'accord de bmarty.
