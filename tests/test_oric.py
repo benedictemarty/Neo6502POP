@@ -47,3 +47,30 @@ def test_le_decalage_par_tables_est_exact_et_constant():
     assert max(cycles[1:]) - min(cycles[1:]) < 50
     # plus rapide que le décalage par boucles (essai 2 : 31 900 à 54 000 cycles), un peu plus lent que le prédécalé
     assert max(cycles[1:]) < 18000
+
+
+def test_les_deux_formats_reduits_gardent_la_forme_de_l_original():
+    import reduction
+    from images import pixels
+    from popdata import imgtab
+    # forme affichée sur un écran 4:3 (pixel de l'Oric plus large que celui de l'Apple II)
+    for f, (w, h) in reduction.FORMATS.items():
+        assert abs(reduction.forme(w, h) - 4 / 3) < 0.001, f
+    # le bloc de décor de 28 pixels fait 18 pixels (3 octets) au format A
+    assert round(28 * reduction.facteurs("A")[0]) == 18
+    img = imgtab.load("IMG.CHTAB1")[39]
+    base = len(pixels(img)[0]), len(pixels(img))
+    for f in reduction.FORMATS:
+        sx, sy = reduction.facteurs(f)
+        red = reduction.reduire(img, f)
+        assert (len(red[0]), len(red)) == (round(base[0] * sx), round(base[1] * sy))
+        # la quantité de pixels allumés est conservée à 15 % près
+        assert abs(reduction.densite(red) / reduction.densite(pixels(img)) - 1) < 0.15
+
+
+def test_la_taille_des_tables_reduites():
+    import reduction
+    for nom in ("IMG.CHTAB1", "IMG.BGTAB1.DUN"):
+        base = reduction.taille_table(nom)
+        assert 0.48 < reduction.taille_table(nom, "A") / base < 0.56
+        assert 0.30 < reduction.taille_table(nom, "B") / base < 0.40

@@ -58,7 +58,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-081 | Niveau 13 : le vizir | P1 | 5 | Terminé (sprint 7, v0.46.0) dans l'émulateur |
 | US-082 | Niveau 14 et victoire | P1 | 5 | Terminé (sprint 7, v0.47.0) dans l'émulateur |
 | US-083 | Limite de temps : 60 minutes, messages, défaite à zéro | P1 | 3 | Terminé (sprint 7, v0.48.0) dans l'émulateur |
-| US-084 | Étude de faisabilité d'une version Oric avec LOCI (`docs/ETUDE-ORIC.md`) | P3 | 2 | Étude et deux essais terminés (voir docs/ETUDE-ORIC.md §10) ; dessin prédécalé et par tables mesurés ; verrous : mémoire (aucune table ne tient), largeur 280→240 px, vitesse LOCI (§14-15) |
+| US-084 | Étude de faisabilité d'une version Oric avec LOCI (`docs/ETUDE-ORIC.md`) | P3 | 2 | Étude et deux essais terminés (voir docs/ETUDE-ORIC.md §10) ; dessin prédécalé et par tables mesurés, formats réduits A 180×150 et B 144×120 ; verrous : mémoire (aucune table ne tient), largeur 280→240 px, vitesse LOCI (§14-15) |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |

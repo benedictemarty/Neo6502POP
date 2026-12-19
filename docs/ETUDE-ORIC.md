@@ -206,11 +206,11 @@ Autres faits mesurés :
 - Les décors sont posés sur la grille des blocs (28 pixels d'origine). Sur l'Oric, la période commune de 28 et 6 est 84 pixels, soit **3 versions décalées** pour les décors, pas 6.
 - Les personnages peuvent être à n'importe quelle abscisse : il faut 6 versions, ou un décalage à l'exécution (trop lent, section 10).
 
-Point non encore traité, découvert en faisant ce calcul : **l'écran de l'Apple II fait 280 pixels de large, celui de l'Oric 240**. Le jeu ne tient donc pas tel quel : il faut soit rogner les côtés des salles, soit redimensionner les images (6/7). Aucun des deux n'est étudié ici. C'est un verrou de même poids que la mémoire.
+Point non encore traité, découvert en faisant ce calcul : **l'écran de l'Apple II fait 280 pixels de large, celui de l'Oric 240**. Le jeu ne tient donc pas tel quel : il faut soit rogner les côtés des salles, soit redimensionner les images : voir la section « Formats réduits » (le rapport 6/7 seul ne suffit pas, les pixels n'ayant pas la même forme). C'est un verrou de même poids que la mémoire.
 
 ### Point 1 : placement de la mémoire avec les banques LOCI (2026-12-19)
 
-**Besoin d'images par niveau** (tables d'origine au format Oric, toutes images, sans décalage) : prince 29 922 octets, épée 7 508, décor 15 248 (donjon) ou 16 697 (palais), ennemi 5 265 à 6 261. Total **57 900 à 60 400 octets par niveau**, contre 46 Ko de RAM libre. À l'échelle 180×120 (surface ×0,41), environ 24 Ko. Le portage Neo6502 ne charge qu'une partie des images ; la part réellement utilisée par niveau n'est pas encore calculée. Les données de niveau font environ 2,3 Ko chacune (`POP.BNK`).
+**Besoin d'images par niveau** (tables d'origine au format Oric, toutes images, sans décalage) : prince 29 922 octets, épée 7 508, décor 15 248 (donjon) ou 16 697 (palais), ennemi 5 265 à 6 261. Total **57 900 à 60 400 octets par niveau**, contre 46 Ko de RAM libre. Réduits aux formats de la section « Formats réduits » : environ 30 Ko (format A) ou 21 Ko (format B). Le portage Neo6502 ne charge qu'une partie des images ; la part réellement utilisée par niveau n'est pas encore calculée. Les données de niveau font environ 2,3 Ko chacune (`POP.BNK`).
 
 **Décalage des personnages.** L'Apple II d'origine ne prédécale pas : chaque image est stockée une fois et `HIRES.S` la décale de 0 à 6 pixels à l'affichage, par consultation de deux tables `SHIFTL` et `SHIFTH` (`HIRES.S:160, 692-696, 775`). Mon essai 2 utilisait des boucles de décalage, pas cette méthode. Le décalage par tables (64 entrées par décalage sur l'Oric, environ 640 octets au total) n'est pas encore mesuré.
 
@@ -240,7 +240,48 @@ Point non encore traité, découvert en faisant ce calcul : **l'écran de l'Appl
 
 Les tables (une paire de 64 entrées utiles par décalage de 0 à 5) coûtent 640 octets au minimum ; l'essai les place en pages de 256 octets (3 Ko) pour simplifier. Le décalage par tables est environ **1,6 fois plus lent que le prédécalé** mais **2 à 3 fois plus rapide que les boucles**, et il garde la taille d'origine des images. Marge d'optimisation non mesurée : dérouler la boucle de colonnes (environ 10 %). Pas de masque dans cet essai : un dessin avec masque ajouterait une troisième table et environ 30 % de cycles (estimation, d'après l'essai 3).
 
-Rapporté à la section 13 (même modèle, coût par octet multiplié par 16 730 / 10 200 = 1,64 au lieu du prédécalé) : combat en salle 3 d'environ 40 000 cycles avec une passe par élément, environ 80 000 avec deux passes, pour un budget de 83 000 par image ; course en salle 1 d'environ 25 000 (une passe) à 50 000 (deux passes). **En combat à deux passes, le décalage par tables ne laisse presque rien à la logique du jeu.** À 180×120 (images à 41 % de la surface), les coûts de dessin seraient environ 16 000 à 33 000 cycles en combat (estimation par proportion, non mesurée).
+Rapporté à la section 13 (même modèle, coût par octet multiplié par 16 730 / 10 200 = 1,64 au lieu du prédécalé) : combat en salle 3 d'environ 40 000 cycles avec une passe par élément, environ 80 000 avec deux passes, pour un budget de 83 000 par image ; course en salle 1 d'environ 25 000 (une passe) à 50 000 (deux passes). **En combat à deux passes, le décalage par tables ne laisse presque rien à la logique du jeu.** Pour les formats réduits, voir la section suivante.
+
+### Formats réduits de la zone de jeu (2026-12-19)
+
+**Correction.** Ma première proposition, 180×120, comparait des nombres de pixels. Or les pixels n'ont pas la même forme : sur un écran 4:3, celui de l'Apple II (280×192) est plus haut que large (rapport 0,91), celui de l'Oric (240×200) plus large que haut (1,11). Une zone 180×120 occuperait 3,0 × 1,8 unités d'écran, soit un format 5:3 au lieu de 4:3 : tout paraîtrait étiré d'environ 25 % en largeur. Hypothèse : les deux écrans sont affichés en 4:3, non vérifié sur du matériel.
+
+Deux formats gardent la forme de l'original (`oric/reduction.py`) :
+
+| | Zone | Facteurs (largeur, hauteur) | Bloc de décor (28 px) | Images (surface) |
+|---|---|---|---|---|
+| Origine | 280×192 | 1, 1 | 28 px | 100 % |
+| **A** | 180×150 | 0,643 ; 0,781 | 18 px = 3 octets, aligné | environ 52 % |
+| **B** | 144×120 | 0,514 ; 0,625 | 14,4 px = 2,4 octets, non aligné | environ 34 % |
+
+**Tailles mesurées** (octets au format Oric, sans décalage ; réduction par moyenne de zone puis seuil à 50 %) :
+
+| Table | Origine | A | B |
+|---|---|---|---|
+| CHTAB1 (prince) | 11 202 | 5 888 | 3 848 |
+| CHTAB2 | 11 208 | 5 878 | 3 956 |
+| CHTAB3 | 7 512 | 3 930 | 2 667 |
+| CHTAB5 (épée) | 7 508 | 3 977 | 2 598 |
+| CHTAB4.GD (garde) | 6 261 | 3 276 | 2 147 |
+| BGTAB1 + 2 donjon | 15 248 | 7 558 | 5 541 |
+| BGTAB1 + 2 palais | 16 697 | 8 155 | 6 143 |
+| **Total par niveau** | **57 900 à 60 400** | **30 000 à 31 100** | **20 400 à 21 400** |
+
+**Qualité.** La quantité de pixels allumés est conservée (prince, image 39 : 19,1 % à l'origine, 18,8 % au format A, 18,2 % au format B). Les traits fins disparaissent : au format B, les lignes de l'épée de l'image 39 s'effacent, et le format A les garde en partie. Jugement fait sur une seule image, par la vue `python3 oric/reduction.py SORTIE.png` ; une revue de toutes les images (visage, flammes, jauges) reste à faire.
+
+**Coûts de dessin estimés** (décalage par tables, essai 4 ; proportion des octets : 0,53 au format A, 0,34 au format B ; non mesuré sur images réduites) :
+
+| Scénario | Origine | A | B |
+|---|---|---|---|
+| Course en salle 1, une à deux passes | 25 000 à 50 000 | 13 000 à 26 000 | 8 500 à 17 000 |
+| Combat en salle 3, une à deux passes | 40 000 à 80 000 | 21 000 à 42 000 | 14 000 à 27 000 |
+
+Budget : 83 000 cycles par image. Au format A, le combat à deux passes laisse environ 41 000 cycles à la logique du jeu ; au format B, environ 56 000.
+
+**Reste à traiter, quel que soit le format :**
+- Même réduit, le total par niveau (21 à 31 Ko) dépasse les 5 à 6 Ko de RAM libre : il faut toujours charger par salle ou placer le code en banques (point 1).
+- Les positions du jeu (coordonnées d'origine) doivent être converties à chaque dessin, avec des arrondis différents en x et en y.
+- Le format B a des décors non alignés sur les octets (14,4 px) : il faudrait des versions décalées des décors, ou choisir 15 px (2,5 octets, 6 px par octet : pas d'alignement non plus) ; le format A n'a pas ce problème.
 
 ## 15. Décision attendue
 
