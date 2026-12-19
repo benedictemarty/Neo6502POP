@@ -351,6 +351,18 @@ Un appel qui change de banque en demande **deux** changements (à l'appel et au 
 
 **Limites.** Un seul niveau (le 1), des scénarios courts (60 images) et seulement `jsr` et `jmp` absolus (les sauts indirects sont ignorés). Les 53 à 95 appels « ailleurs » sont du code déplacé par le portage Neo6502 (combat, code propre au niveau) non rattaché à un module.
 
+### Correction : les banques `$A7` sont une extension expérimentale (2026-12-19)
+
+Après l'indication « Phosphoric a la version 0.3.1 » : `docs/loci.md` de Phosphoric (ligne 11) précise que **0.3.1 est la version de référence du firmware LOCI** sur laquelle son émulation est alignée. Phosphoric lui-même est en version 2.1.1 (`git describe`, branche `main`). Ce que je tenais pour « la LOCI » est donc ce firmware de référence, simulé.
+
+En relisant l'article de Phosphoric sur les extensions (`docs/articles/loci-extensions-tachibana.md`, section 5) et la fin de `docs/loci.md` :
+- **`$A7` (banque de 16 Ko) et `$A8` (diffuseur de ressources) sont des extensions expérimentales, opt-in (`--loci-bank`), sur la branche `experiment/loci-coproc-acia-reliable`, pas dans `main`.** Je ne peux pas affirmer que le firmware 0.3.1 d'une vraie LOCI les offre : la spécification de banque de `~/loci/design-banking` indique d'ailleurs que le firmware n'est ni compilé ni validé sur matériel. Mes sections « Point 1 » et « Le code d'origine réparti en banques » supposaient l'inverse.
+- **Activer une banque par `$A7 EN` remet le 6502 à zéro** (il relit son vecteur `$FFFC` dans la banque). Seul le basculement à chaud, fait par le diffuseur `$A8`, évite cette remise à zéro. Un changement de banque à chaque appel de sous-programme, tel que je l'ai estimé (65 à 145 par image), n'est donc pas réalisable par `$A7` seul.
+- La mesure de 64,6 ms pour un rechargement de banque vient d'un firmware USB de la carte Feather (LOCI-USB), pas du firmware 0.3.1 ; elle ne s'applique pas telle quelle.
+- Phosphoric ne mesure pas la durée d'un changement de banque (copie mémoire immédiate dans l'émulateur).
+
+**Conséquence.** Le placement du code en banques reste une piste à vérifier sur du matériel et un firmware donnés. Sans `$A7`, il reste la RAM de 56 Ko, avec les images lues par fichier à la demande (section 1, essai 1). Avec le code d'origine (34,5 Ko) en RAM, les 5 à 6 Ko libres ne laissent de la place qu'à quelques images : le chargement par salle devient indispensable, au format A ou B, et il dépend lui aussi de la vitesse de lecture de la LOCI, inconnue.
+
 ## 15. Décision attendue
 
 L'étape 1 de la section 7 est faite, et les essais ont donné des résultats. Reste à décider si l'on poursuit, car trois verrous subsistent : la mémoire (section 14), la largeur d'écran (280 contre 240 pixels) et la vitesse réelle de la LOCI (non mesurable sous Phosphoric). Aucun code Oric de plus n'est écrit sans l'accord de bmarty.
