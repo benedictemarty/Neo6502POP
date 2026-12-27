@@ -75,7 +75,7 @@ Une manette USB est acceptée. Dans l'émulateur, Échap ferme la fenêtre.
 ## Démarrage
 
 ```bash
-git clone --recurse-submodules <url-du-dépôt>
+git clone --recurse-submodules git@github.com:benedictemarty/Neo6502POP.git
 # ou, après un clone simple :
 git submodule update --init
 

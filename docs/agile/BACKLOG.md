@@ -60,7 +60,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-083 | Limite de temps : 60 minutes, messages, défaite à zéro | P1 | 3 | Terminé (sprint 7, v0.48.0) dans l'émulateur |
 | US-084 | Étude de faisabilité d'une version Oric avec LOCI (`docs/ETUDE-ORIC.md`) | P3 | 2 | Étude et deux essais terminés (voir docs/ETUDE-ORIC.md §10) ; dessin prédécalé et par tables mesurés, formats réduits A 180×150 et B 144×120 ; verrous : mémoire (aucune table ne tient), largeur 280→240 px, vitesse LOCI (§14-15) |
 | US-085 | En tant que joueur, je veux entendre les coups parés et affronter des gardes aussi imprévisibles que dans l'original (`addsfx` et `rnd` oubliés par la boucle), avec un test qui compare la boucle à `TOPCTRL.S`. | P1 | 2 | Terminé (sprint 7, v0.51.3) dans l'émulateur |
-| US-086 | En tant qu'équipe, je veux un dépôt git distant privé, afin de ne pas perdre le projet avec ce PC. | P1 | 1 | À faire (création du dépôt : accord de bmarty) |
+| US-086 | En tant qu'équipe, je veux un dépôt git distant privé, afin de ne pas perdre le projet avec ce PC. | P1 | 1 | Terminé (2026-12-27) : `github.com/benedictemarty/Neo6502POP`, privé |
 | US-087 | En tant que joueur, je veux une séance de jeu sur la carte réelle (niveaux 1 à 3) : touches, vitesse, sons, couleurs, changements de salle et de niveau. | P1 | 3 | À faire (à jouer par bmarty) |
 | US-088 | En tant que joueur, je veux mettre le jeu en pause et le quitter sans redémarrer la carte. | P2 | 3 | Terminé (sprint 7, v0.52.0) dans l'émulateur ; retour à NeoDOS non essayé sur la carte |
 | US-089 | En tant qu'équipe, je veux que chaque niveau soit parcouru à pied du départ à la sortie, sans déplacer le départ du prince. | P2 | 8 | À faire |
