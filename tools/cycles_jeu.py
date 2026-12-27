@@ -15,9 +15,9 @@ sys.path[:0] = [str(RACINE / "tools"), str(RACINE / "tests")]
 import roomtest_run  # noqa: E402
 import test_roomtest as t  # noqa: E402
 
-HAL = (0x64, 0x7D)          # pages de la HAL ($6400-$7CFF)
+HAL = (0x64, 0x7F)          # pages de la HAL ($6400-$7EFF)
 HARNAIS = (0x60, 0x64)      # harnais $6000-$63FF
-ESSAI = (0x7E, 0x80)        # code de test $7E00-$7FFF
+ESSAI = (0x7F, 0x81)        # code de test $7F00-$80FF
 
 
 def lire(chemin):

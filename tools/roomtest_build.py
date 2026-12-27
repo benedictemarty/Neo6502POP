@@ -559,7 +559,7 @@ def build(out, level_no, scrn, kid=False, frames=1, inputs=(), play=False, redra
              f"TESTCODE = ${memmap.TESTCODE:04x}", f"TESTEND = ${memmap.TESTEND:04x}",
              f"HAL_ERRORS = ${hal_sym['hal_errors']:04x}", f"HAL_UNSUP = ${hal_sym['hal_unsup']:04x}",
              f"HAL_PAUSE = ${hal_sym['hal_pause']:04x}", f"HAL_INPUT = ${hal_sym['hal_input']:04x}",
-             f"HAL_TITLE = ${hal_sym['hal_title']:04x}", f"HAL_PEELN = ${hal_sym['peel_n']:04x}", f"HAL_TMIN = ${hal_sym['hal_tmin']:04x}",
+             f"HAL_TITLE = ${hal_sym['hal_title']:04x}", f"HAL_SCENE = ${hal_sym['hal_scene']:04x}", f"HAL_RESUME = ${hal_sym['hal_resume']:04x}", f"HAL_PEELN = ${hal_sym['peel_n']:04x}", f"HAL_TMIN = ${hal_sym['hal_tmin']:04x}",
              f"HAL_TSEC = ${hal_sym['hal_tsec']:04x}", f"HAL_TUP = ${hal_sym['hal_tup']:04x}", f"LEVEL_ADDR = ${LEVEL_ADDR:04x}",
              f"LASTLEVEL = {last}", "PROMPT_X = 88", "PROMPT_Y = 206",
              f"MIR_X = {MIRROR_TEST['x']}", f"MIR_OFF = {MIRROR_TEST['offset']}",

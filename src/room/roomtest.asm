@@ -80,6 +80,12 @@ boot:
         sta POP_origstrength
         lda #KIDMILE          ; initgame : point de reprise non atteint (1 : essais)
         sta POP_milestone
+.if PLAY
+        jsr HAL_RESUME        ; au retour d'une scène : niveau, force et temps
+        beq +
+        sta curlevel
++
+.endif
         jsr level_start
 .if !PLAY
         lda #'S'
@@ -426,7 +432,7 @@ frame_count:                  ; 5,37
 
 .if PLAY || FRAMES > 1
 ; Limite de temps : fin de NextFrame d'origine (TOPCTRL.S:575). C = 1 : temps écoulé, partie perdue
-; (« YouLose » d'origine : scène de la princesse et titre, non portés ; même suite que la victoire).
+; (« YouLose » d'origine : scène de la princesse, puis le titre ; sans SCENE.NEO, un message).
 timekeep:
         lda POP_level
         cmp #14
@@ -445,6 +451,10 @@ tk_show:
         lda POP_MinLeft
         ora POP_SecLeft
         bne tk_safe
+.if PLAY
+        lda #16               ; YouLose : la chambre vide, puis le titre
+        jsr scene
+.endif
         lda #1
         sta won
         lda #<HAL_TUP
@@ -1021,10 +1031,19 @@ check_level:
         lda POP_MaxKidStr
         sta POP_origstrength
         stz POP_milestone
+.if PLAY
+        lda curlevel          ; LoadNextLevel d'origine : une scène avant certains niveaux
+        jsr scene
+.endif
 cl_load:
         jmp restart           ; rétablit la pile
 cl_done:
         rts
+.if PLAY
+scene:                        ; A : niveau, 15 victoire, 16 temps écoulé ; revient si aucune scène
+        ldx savesp
+        jmp HAL_SCENE
+.endif
 
 ; éclairs de l'original (flashon, TOPCTRL.S) : blanc au ramassage de l'épée, orange après une
 ; potion, rouge quand le prince est blessé. L'original montre une page basse résolution unie ; ici la couleur 0
@@ -1109,8 +1128,8 @@ dp_done:
         rts
 
 .if PLAY || FRAMES > 1
-; « YouWin » d'origine : la scène de la princesse et l'épilogue ne sont pas portés. Un message,
-; puis un appui (après relâchement) recommence au niveau 1.
+; « YouWin » d'origine : les scènes, dans un programme à part. Sans lui (niveau lancé seul, essais), un
+; message, puis un appui (après relâchement) recommence au niveau 1.
 win_room:                     ; C = 1 : le prince vient d'entrer chez la princesse
         lda POP_level
         cmp #14
@@ -1118,6 +1137,10 @@ win_room:                     ; C = 1 : le prince vient d'entrer chez la princes
         lda POP_cutscrn
         cmp #5
         bne wr_no
+.if PLAY
+        lda #15               ; YouWin : retrouvailles, texte final, puis le titre
+        jsr scene
+.endif
         lda #1
         sta won
         lda #<victory

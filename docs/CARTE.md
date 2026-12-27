@@ -13,6 +13,7 @@ Copier **tout** le contenu de `build/carte/` à la racine de la clé :
 | `BLITBNCH.NEO`, `CHTAB1.BIN` | prototype de rendu et mesures du blitter |
 | `S0105.NEO`, `S0402.NEO` | rendu de salle (niveau 1 salle 5, niveau 4 salle 2) avec le code d'origine |
 | `POP.NEO`, `TITRE.BIN` | écran titre, menu et réglages ; lance `JEU.NEO` et enregistre `POP.CFG` (US-095, non essayé sur la carte) |
+| `SCENE.NEO`, `TXT1` à `TXT3.BIN`, `S0_3` à `S8_7.BIN` | textes de l'histoire et scènes de la princesse (US-034, non essayé sur la carte) |
 | `JEU.NEO`, `KIDGFX.BIN`, `POP.BNK` | jeu jouable aux niveaux 1 à 14 ; `POP.BNK` réunit niveaux, code propre et images d'adversaire (US-069) |
 | `CHARGEUR.NEO` | chargeur résident piloté par la sonde SWD |
 | `BGDUN.BIN`, `BGPAL.BIN` | images du décor du donjon et du palais, pour le rendu de salle |

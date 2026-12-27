@@ -50,6 +50,9 @@ dptr    = $F6
 ; touches gauche, droite, haut, bas, action ; première touche nulle : manette 7,1 du firmware
 hal_cfg     .byte snd_volume
             .fill 5, 0
+; État du jeu, rendu par les scènes (src/scene/scene.asm) : niveau (0 : partie neuve), force, temps
+; écoulé, prochaine annonce, annonce demandée. À la suite des réglages.
+hal_state   .fill 6, 0
 
 ; ------------------------------------------------------------------
 hal_init:
@@ -1592,12 +1595,82 @@ in_bits .byte 0
 ; hal_title : recharge l'écran titre et y saute. L'appelant a rétabli la pile. Ne revient que si
 ; POP.NEO manque (jeu lancé seul). Le code qui charge est en $0300, hors des deux programmes.
 hal_title:
+        tsx                           ; oublie le retour vers le jeu
+        inx
+        inx
+        lda #<ti_name
+ti_go:                                ; A : nom du programme, X : pile à lui rendre
+        phx
+        pha
         ldx #ti_end-ti_code-1
 -       lda ti_code,x
         sta $0300,x
         dex
         bpl -
+        pla
+        sta $0301
+        pla
+        sta ti_stack+1
         jmp $0300
+; hal_scene (US-034) : scène avant le niveau A (2 à 14), à la victoire (15) ou au temps écoulé (16).
+; X : pile à l'entrée du jeu. Ne revient que sans scène, ou si SCENE.NEO manque.
+hal_scene:
+        tay
+        lda scene_step-2,y
+        beq sc_none
+        phx
+        sta XFER
+        phy
+        jsr POP_getminleft
+        ply
+        sty XFER+8                    ; état : à la suite des réglages, comme en hal_cfg
+        ldx #5
+-       lda hal_cfg,x
+        sta XFER+2,x
+        dex
+        bpl -
+        lda POP_origstrength
+        sta XFER+9
+        lda POP_FrameCount
+        sta XFER+10
+        lda POP_FrameCount+1
+        sta XFER+11
+        lda POP_NextTimeMsg
+        sta XFER+12
+        lda POP_timerequest
+        sta XFER+13
+        ldx #'7'                      ; getglass d'origine : sablier d'après les minutes (BCD)
+        ldy #3
+-       lda POP_MinLeft
+        cmp sc_minutes,y
+        bcc +
+        dex
+        dey
+        bpl -
++       stx XFER+1
+        plx
+        lda #<sc_name
+        bra ti_go
+sc_minutes .byte $41, $21, $11, $06
+sc_none:
+        rts
+; hal_resume : au retour d'une scène, reprend l'état ; A = niveau, 0 pour une partie neuve
+hal_resume:
+        lda hal_state
+        beq sc_none
+        ldx hal_state+1
+        stx POP_origstrength
+        ldx hal_state+2
+        stx POP_FrameCount
+        ldx hal_state+3
+        stx POP_FrameCount+1
+        ldx hal_state+4
+        stx POP_NextTimeMsg
+        ldx hal_state+5
+        stx POP_timerequest
+        stz hal_state
+        tax                           ; Z : A nul ou non
+        rts
 ti_code:
         .logical $0300
         lda #<ti_name
@@ -1614,11 +1687,13 @@ ti_code:
         bne -
         lda API_ERROR
         bne +
-        ply                           ; oublie le retour vers le jeu
-        ply
+ti_stack:
+        ldx #0
+        txs
         jmp $FF08
 +       rts
 ti_name .ptext "POP.NEO"
+sc_name .ptext "SCENE.NEO"
         .here
 ti_end:
 

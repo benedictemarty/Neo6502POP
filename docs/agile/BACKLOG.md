@@ -100,5 +100,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-031 | Faire courir, sauter et grimper le prince dans le niveau 1. | P1 | 8 | Terminé (v0.13.0) dans l'émulateur ; carte : US-087 |
 | US-032 | Faire fonctionner gardes et combats. | P1 | 8 | Terminé par US-047 (v0.17.0) dans l'émulateur |
 | US-033 | Rendre jouables les niveaux 1 à 14, avec le chronomètre. | P1 | 8 | Terminé par US-083 (v0.48.0) dans l'émulateur ; parcours à pied : US-089 |
-| US-034 | Intégrer les écrans d'introduction et les cinématiques. | P3 | 5 | À faire |
+| US-034 | Intégrer les écrans d'introduction et les cinématiques. | P3 | 5 | Terminé (sprint 7, v0.54.0) dans l'émulateur ; carte : US-087 |
+| US-101 | En tant que joueur, je veux entendre les airs du jeu (danger, potion, épée, victoire, mort...), comme dans OricPOP. | P2 | 5 | À faire |
+| US-102 | En tant que joueur, je veux des bruitages fidèles : même rythme que le haut-parleur de l'Apple II, très courts compris. | P2 | 5 | À étudier : possibilités du son du Neo6502 |
 | US-035 | Sauvegarder et charger une partie. | P3 | 3 | À faire |

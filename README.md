@@ -6,17 +6,18 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ## État
 
-Version `0.53.0`. Les 14 niveaux sont jouables dans l'émulateur Trinity, avec écran titre et musique, réglage des touches et du volume, couleurs, effets sonores, limite de temps et pause.
+Version `0.54.0`. Les 14 niveaux sont jouables dans l'émulateur Trinity, avec écran titre et musique, textes de l'histoire et scènes de la princesse, réglage des touches et du volume, couleurs, effets sonores, limite de temps et pause.
 
 - **Méthode** : le source d'origine est traduit automatiquement en 64tass ; une couche matérielle remplace l'affichage, le son, les entrées et les chargements.
 - **Images** : converties au format du blitter et chargées depuis la clé USB, **sans jamais écrire dans la flash** (ADR-004).
 - **Sur la carte réelle** : le jeu démarre et affiche la première salle (v0.51.2). Touches, vitesse, sons, couleurs, changements de salle et de niveau n'y sont **pas encore essayés**.
 - **Non vérifié** : aucun niveau n'a été parcouru à pied du départ à la sortie par les tests (US-089).
-- **Absents** : musiques d'origine, scènes de la princesse, sauvegarde. L'image et la musique du titre sont des créations de ce projet.
+- **Histoire** : au début, un texte, la scène du vizir et un second texte ; une scène avant les niveaux 2, 4, 6, 8, 9 et 12 ; les retrouvailles et un texte à la victoire. Une touche passe à la suite.
+- **Absents** : airs pendant le jeu, sauvegarde. L'image du titre et toutes les musiques sont des créations de ce projet : celles d'origine ne sont pas publiées.
 
 ## Jouer
 
-`make run` ouvre l'écran titre ; `make run LEVEL=5` lance directement un niveau (1 à 14), avec les touches et le volume d'usine ; `make help` liste les autres cibles.
+`make run` ouvre l'écran titre ; `make run LEVEL=5` lance directement un niveau (1 à 14), sans l'histoire, avec les touches et le volume d'usine ; `make help` liste les autres cibles.
 
 | Touche | Action |
 |---|---|
@@ -50,7 +51,7 @@ Une manette USB est acceptée. Dans l'émulateur, Échap ferme la fenêtre.
 | 10, 11 | Palais |
 | 12 | Salle 15 : rengainer (bas), puis aller à l'ombre pour s'y réunir |
 | 13 | Tuer le vizir ouvre la sortie |
-| 14 | Rejoindre la princesse affiche la victoire ; un appui recommence au niveau 1 |
+| 14 | Rejoindre la princesse mène à la fin de l'histoire, puis à l'écran titre |
 
 </details>
 
@@ -71,7 +72,8 @@ Une manette USB est acceptée. Dans l'émulateur, Échap ferme la fenêtre.
 | `src/game/` | Compléments du jeu : `misc.asm`, remplacement réduit du module MISC (perte de vie, jauge) |
 | `src/carte/` | Chargeur résident piloté par sonde SWD, `chargeur.asm` |
 | `src/titre/` | Écran titre, menu, réglages et musique, `titre.asm` (US-095 à US-100) |
-| `assets/` | Image du titre, dessinée par `tools/titre_image.py` |
+| `src/scene/` | Textes de l'histoire et scènes de la princesse, `scene.asm` (US-034) |
+| `assets/` | Image du titre (`tools/titre_image.py`) et textes de l'histoire (`tools/textes_image.py`) |
 | `src/room/` | Rendu d'une salle avec le code d'origine, `roomtest.asm` (US-030) |
 | `tools/` | Outils : `carte.py` (pilotage de la carte par sonde SWD), `room2png.py` (rendu de référence des salles), `run_neo.py` (exécution dans l'émulateur), `build_carte.py` (paquet pour la clé USB), `merlin2tass.py` (Merlin → 64tass), `imgtab2neo.py` (images → banques Neo6502), `level2json.py` (niveaux → JSON), `imgtab2png.py` (images → PNG), paquet `popdata` |
 | `tests/` | Tests automatisés (`pytest`) |
@@ -93,7 +95,7 @@ python3 tools/room2png.py 1          # build/rooms/L01_Snn.png + planche L01.png
 python3 tools/merlin2tass.py --assemble TOPCTRL.S   # build/asm/TOPCTRL.{asm,bin,lst,sym}
 ```
 
-Dépendances : Python 3.10+, `pytest`, `Pillow`, `64tass` (≥ 1.59), `xvfb-run` et `xdotool` (tests du titre et de la pause) ; pour exécuter : l'émulateur `neo` de Trinity (`~/Neo6502Trinity/bin/neo`, ou la variable `NEO_BIN`). Les tests qui en ont besoin sont ignorés s'il est absent.
+Dépendances : Python 3.10+, `pytest`, `Pillow`, `py65` (exécute le code d'origine des scènes), `64tass` (≥ 1.59), `xvfb-run` et `xdotool` (tests du titre et de la pause) ; pour exécuter : l'émulateur `neo` de Trinity (`~/Neo6502Trinity/bin/neo`, ou la variable `NEO_BIN`). Les tests qui en ont besoin sont ignorés s'il est absent.
 
 ### Prototype de rendu
 

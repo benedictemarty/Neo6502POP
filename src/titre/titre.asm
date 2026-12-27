@@ -1,9 +1,9 @@
 ; titre.asm — écran titre, coureur, menu, réglages et musique (US-095 à US-100)
 ;
 ; Programme à part (POP.NEO, lancé en $0800) : il affiche TITRE.BIN, joue la musique, règle les
-; touches et le volume (POP.CFG sur la clé), puis charge le jeu (JEU.NEO) par 3,2 et y saute. Le
-; bout de code qui charge est en $0300, que le jeu ne charge pas ; il recopie les réglages dans la
-; couche matérielle (HAL_CFG). Dans le jeu, Q pendant la pause recharge ce programme.
+; touches et le volume (POP.CFG sur la clé), puis charge le début de l'histoire (SCENE.NEO) par 3,2
+; et y saute. Le bout de code qui charge est en $0300, hors des programmes ; il pose les réglages en
+; XFER, d'où les scènes les donnent au jeu (JEU.NEO). Dans le jeu, Q pendant la pause recharge ce programme.
 ; Données générées par tools/titre_build.py : titredata.inc.
 
 NEO = 0
@@ -24,7 +24,7 @@ INK  = 10
 GOLD = 14
 N_KEYS = 5
 
-        .include "titredata.inc"      ; HAL_CFG, musique, volumes
+        .include "titredata.inc"      ; XFER, musique, volumes
 
         * = $0800
 start:
@@ -80,7 +80,7 @@ mm_wait:
 .endif
 
 ; ------------------------------------------------------------------
-; play : charge le jeu et y saute, avec les réglages
+; play : charge le début de l'histoire (SCENE.NEO), qui mène au jeu ; les réglages passent par XFER
 play:
         jsr sound_off
         ldx level
@@ -126,14 +126,16 @@ stub_code:
         bne +
         ldx #N_KEYS
 -       lda cfg,x
-        sta HAL_CFG,x
+        sta XFER+2,x
+        stz XFER+8,x                  ; pas d'état : une partie neuve
         dex
         bpl -
+        stz XFER                      ; première étape
         ply                           ; oublie le retour vers le titre
         ply
         jmp API_EXEC
 +       rts
-game_name .ptext "JEU.NEO"
+game_name .ptext "SCENE.NEO"
 cfg     .fill N_KEYS+1, 0
         .here
 stub_end:

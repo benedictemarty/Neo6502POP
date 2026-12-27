@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scenes_build  # noqa: E402
 from popdata import memmap  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,7 +21,8 @@ SCREEN_X0, SCREEN_Y0 = 20, 24
 HAL_SYMBOLS = ["invert", "genCLS", "bgX", "bgY", "bgIMG", "bgOP", "fgX", "fgY", "fgIMG", "fgOP",
                "midX", "midOFF", "midY", "midIMG", "midOP", "midTYP", "midTAB",
                "midCU", "midCD", "midCL", "midCR", "wipeX", "wipeY", "wipeH", "wipeW", "wipeCOL",
-               "objX", "msgX", "msgOFF", "msgY", "msgIMG", "msgOP", "soundon", "soundtable", "BGset1"]
+               "objX", "msgX", "msgOFF", "msgY", "msgIMG", "msgOP", "soundon", "soundtable", "BGset1",
+               "origstrength", "FrameCount", "NextTimeMsg", "timerequest", "MinLeft", "getminleft"]
 # répertoire des tables : emplacement -> (table d'images, variante)
 #   0-3 : décor, table 1/2 x normal/inversé (bit 7 de l'image, mode AND)
 #   4-10 : tables des personnages 0-6 (chtable1..7, midTAB)
@@ -134,11 +136,14 @@ def build(out, symbols, where, slots, gfx_name, ram=None, limit=HAL_LIMIT):
     cfg = ["; Généré par tools/hal_build.py — ne pas modifier.",
            f"HAL = ${HAL_ADDR:04x}", f"PEELBUF = ${memmap.PEELBUF:04x}",
            f"PEELEND = ${memmap.PEEL_IMG:04x}", f"mbuf = ${memmap.IMGBUF:04x}",
-           f"linebuf = ${memmap.ROWBUF:04x}", f"PEELTAB = ${memmap.PEELTAB:04x}", f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}"]
+           f"linebuf = ${memmap.ROWBUF:04x}", f"PEELTAB = ${memmap.PEELTAB:04x}", f"SX0 = {SCREEN_X0}", f"SY0 = {SCREEN_Y0}",
+           f"XFER = ${memmap.XFER:04x}"]
     cfg += [f"POP_{s} = ${symbols[s]:04x}" for s in HAL_SYMBOLS]
     (out / "halcfg.inc").write_text("\n".join(cfg) + "\n")
+    events = [*(scenes_build.BEFORE_LEVEL.get(n, 0) for n in range(2, 15)), scenes_build.VICTORY, scenes_build.TIME_UP]
     data = ["; Généré par tools/hal_build.py — ne pas modifier.", "gfx_name",
             f"        .byte {len(gfx_name)}\n        .text \"{gfx_name}\""] + index_lines(where, slots, ram)
+    data.insert(1, "scene_step .byte " + ", ".join(map(str, events)))
     (out / "haldata.inc").write_text("\n".join(data) + "\n")
     (out / "halsound.inc").write_text("; Généré par tools/hal_build.py — ne pas modifier.\n" + "\n".join(sound_lines()) + "\n")
     src = out / "hal.asm"

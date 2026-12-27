@@ -7,6 +7,7 @@ from collections import namedtuple
 # usage : « jeu » (toujours), « essai » (bancs d'essai seulement)
 Zone = namedtuple("Zone", "name start end use content")
 
+XFER = 0x0380              # réglages et état confiés aux scènes, puis rendus au jeu (hors des programmes)
 HARNESS = 0x6000           # programme principal
 HAL = 0x6400               # couche matérielle, puis images jusqu'à CHTAB3
 CHTAB3 = 0x9000            # table du prince en RAM, puis images
@@ -28,8 +29,8 @@ MASTER_STUB = 0xF880
 MISC = 0xF900
 HIGH = 0xF990              # début de niveau, redémarrage, invite
 KERNEL = 0xFC00
-TESTCODE = 0x7E00          # essais : code à part, entre la HAL et les images de tous les jeux
-TESTEND = 0x8000
+TESTCODE = 0x7F00          # essais : code à part, entre la HAL et les images de tous les jeux
+TESTEND = 0x8100
 GFX_SIZE = 0x8000          # mémoire graphique (page blitter $90), hors espace du 65C02
 
 ZONES = (

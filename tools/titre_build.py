@@ -4,7 +4,7 @@
 Usage : tools/titre_build.py [-o DOSSIER]     (défaut build/titre)
 
 Produit : POP.NEO (titre, menu, réglages, musique ; src/titre/titre.asm), et dans storage/ :
-JEU.NEO (le jeu), TITRE.BIN (palette et image), POP.NEO (pour le retour au menu), images et
+SCENE.NEO et ses fichiers (textes et scènes), JEU.NEO (le jeu), TITRE.BIN (palette et image), POP.NEO (pour le retour au menu), images et
 banques du jeu. L'image vient de assets/titre.png ; le prince, des images d'origine.
 """
 import argparse
@@ -19,7 +19,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import roomtest_run  # noqa: E402
-from popdata import imgtab, level, neogfx  # noqa: E402
+import scenes_build  # noqa: E402
+from popdata import imgtab, level, memmap, neogfx  # noqa: E402
 
 PICTURE = ROOT / "assets/titre.png"
 ADDRESS = 0x0800
@@ -203,9 +204,10 @@ def package(out, emulator=True):
         shutil.copy(f, storage / f.name)
     sym = (game_dir / "hal/hal.sym").read_text()
     address = next(line.split("$")[1] for line in sym.splitlines() if line.split("=")[0].strip() == "hal_cfg")
+    scenes_build.build(out, int(address, 16), emulator)
     version = (ROOT / "VERSION").read_text().strip()
     (out / "titredata.inc").write_text("\n".join(
-        ["; Généré par tools/titre_build.py — ne pas modifier.", f"HAL_CFG = ${address}", *runner_lines()[0]]) + "\n")
+        ["; Généré par tools/titre_build.py — ne pas modifier.", f"XFER = ${memmap.XFER:04x}", *runner_lines()[0]]) + "\n")
     (out / "musique.inc").write_text("\n".join(
         [f't_version .ptext "Prince of Persia for Neo6502 - v{version}"', *runner_lines()[1], *music_lines()]) + "\n")
     image = picture()

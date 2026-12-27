@@ -144,7 +144,7 @@ Chaque jeu est indépendant : `place_images` répartit ses images de combat dans
 - `entrance` (TOPCTRL) referme la porte d'arrivée. Un essai qui déplace le départ ne l'appelle pas : il refermerait la sortie de la salle choisie.
 - `PLAYABLE_LEVELS` (`tools/roomtest_build.py`) vaut 1 à 14. Au-delà, le niveau courant recommence.
 - Les images de la montée (postures 217 à 228) sont dans `CHTAB1`, déjà chargée.
-- Non repris : `yellowcheck` (protection contre la copie), écrans de la princesse, messages et musiques.
+- Non repris : `yellowcheck` (protection contre la copie), messages et musiques. Scènes de la princesse : US-034.
 
 ## Mort et redémarrage (US-042)
 - Les chutes et les pics appellent `DECSTR` (`misc.asm`), puis `chgmeters` d'origine met à jour la force ; `ctrlplayer` d'origine détecte la mort.
@@ -218,7 +218,7 @@ Palais, images du garde (jeu 2, comme le niveau 4) et aucun code propre (deux `r
 
 ## Code des essais à part (US-067)
 
-- Le code réservé aux essais (journal, relecture de l'écran, enregistrements, redessin de contrôle) occupait le programme principal, et les variantes d'essai n'y tenaient plus. Il est chargé en `$7E00-$7FFF`, entre la fin de la couche matérielle et les images des trois jeux (à peu près 436 octets, sur 768). Le jeu jouable n'y charge rien.
+- Le code réservé aux essais (journal, relecture de l'écran, enregistrements, redessin de contrôle) occupait le programme principal, et les variantes d'essai n'y tenaient plus. Il est chargé en `$7F00-$80FF`, entre la fin de la couche matérielle et les images de tous les jeux (436 octets au plus, sur 512). Le jeu jouable n'y charge rien.
 - Le chargement des images passe du bloc haut au programme principal.
 - Marges du jeu : programme principal 377 octets, bloc haut 165. Marges des essais : au moins 276 et 161.
 - Un essai vérifie que la zone reste libre pour les trois jeux.
@@ -247,7 +247,7 @@ Ajouter un niveau : le mettre dans `PLAYABLE_LEVELS` et `LEVEL_SET` (`tools/room
 - Palais et gros garde : jeu d'images 3 (`IMG.CHTAB4.FAT`), groupe 18 de `POP.BNK`. Marges : 2 octets en mémoire graphique, 2 370 sous la HAL.
 - L'ombre de la salle 1 est celle d'origine : `ADDGUARD` la place, `ShadLevel6` (`AUTO`) la fait avancer sur la dalle quand le prince est en posture 43 (saut avec élan) à une abscisse inférieure à `$80`.
 - Tomber de la salle 1 mène au niveau suivant. Ce test fait partie de `NextFrame` (`TOPCTRL.S`), que la boucle du portage remplace : il est reporté dans `roomtest.asm`, après `cutguard`. Le test du niveau 12, au même endroit, reste à reporter.
-- Non traités : la musique de danger de la salle 1 et la scène de la princesse entre certains niveaux.
+- Non traités : la musique de danger de la salle 1.
 - Non vérifié par un essai : le franchissement complet du vrai gouffre (l'essai de l'ombre le comble).
 
 ## Niveau 7 (US-072)
@@ -313,13 +313,13 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 
 ## Niveau 14 et victoire (US-082)
 - Palais avec le jeu de personnages du vizir : jeu d'images 6.
-- Victoire : « PrepCut » d'origine appelle `YouWin` en entrant dans la salle 5 (scène de la princesse, scène 7, épilogue), non portés. La boucle intercepte ce cas avant `PrepCut` (`win_room`), affiche un message, fige le jeu (`check_win`), puis un appui après relâchement recommence au niveau 1.
+- Victoire : « PrepCut » d'origine appelle `YouWin` en entrant dans la salle 5 (scène de la princesse, scène 7, épilogue). La boucle intercepte ce cas avant `PrepCut` (`win_room`) et lance les scènes (US-034) ; sans `SCENE.NEO` (niveau lancé seul, essais), elle affiche un message, fige le jeu (`check_win`), puis un appui après relâchement recommence au niveau 1.
 - Essais : escalier du niveau 13 au 14, victoire, nouvelle partie. Le trajet à pied à travers le niveau 14 n'est pas couvert.
 
 ## Limite de temps (US-083)
 - Code d'origine repris tel quel : `KEEPTIME` (compteur de trames, une « minute » = 725 trames, soit environ 60 s à 12 images/s), `SHOWTIME`, `GETMINLEFT`. La boucle du portage les appelle à la fin de chaque trame (`timekeep`, fin de `NextFrame`, TOPCTRL.S:575) : le temps s'arrête aux niveaux 13 (mort du vizir) et 14.
 - Affichage : « NN minutes left » (secondes pendant la dernière minute), en texte au bas de la zone de jeu (`time_prompt`) ; les images de message d'origine ne sont pas portées.
-- Temps écoulé (aux niveaux 1 à 12) : « Time is up! », la partie se fige comme à la victoire ; un appui recommence au niveau 1, horloge remise à zéro (`initgame`). La scène de la princesse (`YouLose`) n'est pas portée.
+- Temps écoulé (aux niveaux 1 à 12) : « Time is up! », la partie se fige comme à la victoire ; un appui recommence au niveau 1, horloge remise à zéro (`initgame`). Avec `SCENE.NEO`, la scène de `YouLose` remplace ce message, puis le titre revient (US-034).
 - Bancs d'essai : sans message de temps, sauf si l'essai demande l'option `clock` (trames déjà écoulées).
 - Non couvert : le raccourci clavier d'affichage du temps, `SHORTENTIME`, la fin de niveau avec la durée affichée.
 
@@ -352,9 +352,9 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 
 ## Écran titre et réglages (US-094 à US-100, v0.53.0)
 
-`POP.NEO` (`src/titre/titre.asm`, en `$0800`) affiche le titre et le menu, puis charge `JEU.NEO`. `tools/titre_build.py` construit les deux.
+`POP.NEO` (`src/titre/titre.asm`, en `$0800`) affiche le titre et le menu, puis charge `SCENE.NEO` (US-034), qui mène à `JEU.NEO`. `tools/titre_build.py` construit les trois.
 
-- **Passage au jeu** : un bout de code copié en `$0300`, zone que le jeu ne charge pas, appelle 3,2 puis écrit les réglages dans `hal_cfg` et saute en `$FF08`. La pile est rendue comme NeoDOS l'a donnée.
+- **Passage au jeu** : un bout de code copié en `$0300`, zone que le jeu ne charge pas, appelle 3,2, laisse les réglages en `$0380` (`XFER`) et saute en `$FF08` ; `SCENE.NEO` les écrit dans `hal_cfg`. La pile est rendue comme NeoDOS l'a donnée.
 - **`hal_cfg`** (6 octets) : volume de 0 à 100, puis codes HID de gauche, droite, haut, bas, action. Première touche nulle : la HAL lit la manette du firmware (7,1), avec toutes ses touches d'usine.
 - **`hal_input`** : même résultat que 7,1. Avec des touches réglées, il lit chacune par 1,2 et y ajoute les manettes USB (7,2 et 7,3).
 - **`hal_title`** : après Q pendant la pause, recharge `POP.NEO` par le même moyen. Si le fichier manque (jeu lancé seul), le programme se termine comme avant.
@@ -362,3 +362,16 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 - **`TITRE.BIN`** : 16 couleurs (48 octets), puis 320×240 octets lus directement vers l'écran par 3,27, puis 28 864 octets pour le coureur, en mémoire graphique. L'image vient de `assets/titre.png`.
 - **Coureur** : cycle de course d'origine (images 7 à 14 de `IMG.CHTAB1`, pas de `runcyc` dans `SEQTABLE.S`), une image toutes les 5 trames. Décor et prince sont composés dans une case de 56×44 en mémoire graphique, puis copiés à l'écran (12,4) : pas de clignotement. Occupation : 31 328 octets sur 32 768.
 - **Musique** : air original de 16 mesures en mode hijaz sur ré, rythme maqsum. Quatre canaux : mélodie, basse, percussion (bruit), écho de la mélodie. À chaque trame, chaque canal reçoit un ton (8,7) si sa file en contient moins de 4 (8,6). Notes et volumes dans `tools/titre_build.py`.
+
+## Textes de l'histoire et scènes de la princesse (US-034, v0.54.0)
+
+`SCENE.NEO` (`src/scene/scene.asm`, en `$0800`) s'intercale entre le titre et le jeu, puis entre deux niveaux : la mémoire du jeu est pleine.
+
+- **Étapes** (`STEPS`, `tools/scenes_build.py`) : premier texte, ouverture (scène 0), second texte, jeu ; avant les niveaux 2, 4, 6, 8, 9 et 12, scènes 1, 2, 3, 8, 4 et 5 ; victoire : scène 7, texte final, titre ; temps écoulé : scène 6, titre. Une touche passe à la suite, sauf si elle était déjà enfoncée ; au début, elle mène au jeu.
+- **Relevé** (`tools/scenes.py`) : `PLAYCUT` d'origine est exécuté par un 65C02 simulé (`py65`) et ses listes de dessin sont lues à chaque `drawall`, puis composées sur le décor. Le décor n'est pas publié : il est refait à partir de deux dessins préparatoires (`PAC.ROOM2`, `PAC.HG`). Flammes, étoiles et sable, tirés au hasard dans l'original, ont ici un tirage fixe.
+- **Couleurs** : celles du mode hires de l'Apple II (pixels voisins blancs, pixel isolé selon sa colonne et la palette de son octet).
+- **Fichiers** : palette, puis une suite d'images (durée en trames, éclair, tons, rectangles qui changent, à 4 bits par pixel), lus au fil de l'eau par 3,8 et dessinés par 12,4. Environ 1,9 Mo en tout ; 310 Ko pour l'ouverture.
+- **Passage d'état** : `hal_scene` pose en `$0380` (`XFER`) l'étape, le chiffre du sablier (`getglass` d'origine), les réglages et l'état du jeu (niveau, force, temps écoulé, annonces). `SCENE.NEO` recharge `JEU.NEO`, écrit réglages et état en `hal_cfg` et `hal_state` ; `hal_resume` reprend l'état au démarrage. Si `SCENE.NEO` manque (`make run LEVEL=n`), le niveau suivant commence directement.
+- **Musique** (`tools/airs.py`) : airs de ce projet, ceux d'origine ne sont pas publiés. Chant et basse, canaux 0 et 1 ; tonnerre de l'ouverture, canal 2, avec cinq éclairs. Les silences sont mis en file aussi : chaque note tombe à son instant.
+- **Textes** : redessinés d'après des captures du jeu sur Apple II (`tools/textes_image.py`), avec une autre police.
+- Essais : `tests/test_scenes.py` (relevé, fichiers relus image par image, instant des notes, passage d'état, puis vraies frappes : escalier du niveau 1, victoire). Non vérifié : musique à l'oreille, durée des lectures sur la carte, temps écoulé depuis une vraie partie.

@@ -7,6 +7,7 @@ import titre_build
 from clavier import needs_keys, type_keys
 
 DEFAULT_KEYS = [0x50, 0x4F, 0x52, 0x51, 0x1D]
+PLAY = ("Return", "wait", "space", "wait")            # JOUER, le premier texte, passé, puis le jeu
 IJKL = [0x0D, 0x0F, 0x0C, 0x0E, 0x2C]                      # J, L, I, K, Espace
 
 
@@ -104,7 +105,7 @@ def test_the_prince_runs_across_the_screen(title):
 
 @needs_keys
 def test_play_starts_the_game_with_the_factory_settings(title):
-    ended, mem = type_keys(title, "Return", "wait")
+    ended, mem = type_keys(title, *PLAY)
     assert not ended and hal_cfg(title, mem) == [50, 0, 0, 0, 0, 0]
 
 
@@ -116,15 +117,15 @@ def test_all_keys_and_the_volume_are_saved_and_given_to_the_game(title):
     for key in ("j", "l", "i", "k", "space"):               # les cinq actions, l'une après l'autre
         keys += ["Return", key, "Down"]
     keys += ["Down", "Return", "Down", "Return"]            # BACK, puis BACK au menu principal
-    ended, mem = type_keys(title, *keys, "Up", "Return", "wait")
+    ended, mem = type_keys(title, *keys, "Up", *PLAY)
     assert settings(title) == (7, IJKL)
     assert not ended and hal_cfg(title, mem) == [70] + IJKL
     # réglages relus au lancement suivant ; la touche L fait courir le prince vers la droite
     inc = title.parent / "jeu/roomdata.inc"
     x = lambda m: m[symbol(inc, "POP_KidX")]
-    still = type_keys(title, "Return", "wait")[1]
-    moved = type_keys(title, "Return", "wait", "hold:l")[1]
-    arrow = type_keys(title, "Return", "wait", "hold:Right")[1]
+    still = type_keys(title, *PLAY)[1]
+    moved = type_keys(title, *PLAY, "hold:l")[1]
+    arrow = type_keys(title, *PLAY, "hold:Right")[1]
     assert x(moved) > x(still) and x(arrow) == x(still)
 
 
@@ -152,11 +153,11 @@ def test_default_keys_are_restored(title):
 @needs_keys
 def test_a_damaged_settings_file_is_ignored(title):
     (title.parent / "storage/POP.CFG").write_bytes(b"POP1" + bytes([99] * 12))
-    _, mem = type_keys(title, "Return", "wait")
+    _, mem = type_keys(title, *PLAY)
     assert hal_cfg(title, mem) == [50, 0, 0, 0, 0, 0]
 
 
 @needs_keys
 def test_leaving_the_game_goes_back_to_the_title(title):
-    assert not type_keys(title, "Return", "wait", "Return", "q", "wait")[0]
-    assert type_keys(title, "Return", "wait", "Return", "q", "wait", "Up", "Return")[0]
+    assert not type_keys(title, *PLAY, "Return", "q", "wait")[0]
+    assert type_keys(title, *PLAY, "Return", "q", "wait", "Up", "Return")[0]
