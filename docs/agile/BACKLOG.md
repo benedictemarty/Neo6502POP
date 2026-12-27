@@ -68,6 +68,13 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-091 | En tant que développeur, je veux retirer du jeu livré les compteurs d'essai de la HAL (`hal_blits`, `hal_entries`, `hal_lines`). | P3 | 1 | À faire |
 | US-092 | En tant que développeur, je veux un dépôt sans fichiers étrangers : `memory.dump` à retirer, `oric/` à déplacer dans OricPOP. | P3 | 1 | En cours : `memory.dump` retiré (v0.52.0) ; `oric/` à déplacer, accord de bmarty attendu |
 | US-093 | En tant qu'équipe, je veux un backlog et un README exacts : statuts dépassés (US-020 à 024, 031 à 033), US-060 en double, « monochrome », instructions de jeu lisibles. | P2 | 2 | Terminé (sprint 7, v0.52.0) |
+| US-094 | En tant que joueur, je veux que le jeu tienne compte de mes réglages (touches, volume) et revienne au titre quand je quitte. | P1 | 3 | Terminé (sprint 7, v0.53.0) dans l'émulateur |
+| US-095 | En tant que joueur, je veux un écran titre en image, dans un programme à part. | P1 | 5 | Terminé (sprint 7, v0.53.0) dans l'émulateur |
+| US-096 | En tant que joueur, je veux un menu : jouer, réglages, quitter. | P1 | 2 | Terminé (sprint 7, v0.53.0) dans l'émulateur |
+| US-097 | En tant que joueur, je veux deux sous-menus, volume et touches de chaque action, et les retrouver au lancement suivant. | P1 | 5 | Terminé (sprint 7, v0.53.0) dans l'émulateur |
+| US-098 | En tant que joueur, je veux une musique d'ambiance orientale sur l'écran titre. | P2 | 3 | Terminé (sprint 7, v0.53.0) dans l'émulateur ; à juger à l'oreille |
+| US-100 | En tant que joueur, je veux une page « à propos » : version, auteurs, droits. | P3 | 1 | Terminé (sprint 7, v0.53.0) dans l'émulateur |
+| US-099 | En tant que joueur, je veux voir le prince courir d'un bord à l'autre de l'écran titre. | P2 | 2 | Terminé (sprint 7, v0.53.0) dans l'émulateur |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |

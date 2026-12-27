@@ -248,18 +248,19 @@ frame_done:
         jsr frame_count
         sta lasttick
         jmp anim_loop
-quit:                         ; retour à NeoDOS, qui se recharge depuis la clé
+quit:                         ; retour au titre ; jeu lancé seul : à NeoDOS
         lda #12               ; 2,12 : efface l'écran
         ldx #2
         jsr api
-.if NEO
-        jmp $FFFF             ; émulateur : fin
-.else
         lda #5                ; 3,5 : ferme POP.BNK
         jsr bank_api
         ldx savesp
         txs
-        rts
+        jsr HAL_TITLE
+.if NEO
+        jmp $FFFF             ; émulateur : fin
+.else
+        rts                   ; NeoDOS se recharge depuis la clé
 .endif
 .else
         jsr rec_write         ; essais : 6 octets par trame dans RECORDS.BIN
@@ -388,10 +389,7 @@ sh_done:
 .if KID && (PLAY || FRAMES > 1)
 read_input:
 .if PLAY
-        lda #1
-        ldx #7
-        jsr api
-        lda P
+        jsr HAL_INPUT         ; clavier réglé ou manette
 .else
         ldx frameno
         lda inputs,x

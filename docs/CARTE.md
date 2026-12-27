@@ -12,7 +12,8 @@ Copier **tout** le contenu de `build/carte/` à la racine de la clé :
 |---|---|
 | `BLITBNCH.NEO`, `CHTAB1.BIN` | prototype de rendu et mesures du blitter |
 | `S0105.NEO`, `S0402.NEO` | rendu de salle (niveau 1 salle 5, niveau 4 salle 2) avec le code d'origine |
-| `POP.NEO`, `KIDGFX.BIN`, `POP.BNK` | jeu jouable aux niveaux 1 à 14 ; `POP.BNK` réunit niveaux, code propre et images d'adversaire (US-069) |
+| `POP.NEO`, `TITRE.BIN` | écran titre, menu et réglages ; lance `JEU.NEO` et enregistre `POP.CFG` (US-095, non essayé sur la carte) |
+| `JEU.NEO`, `KIDGFX.BIN`, `POP.BNK` | jeu jouable aux niveaux 1 à 14 ; `POP.BNK` réunit niveaux, code propre et images d'adversaire (US-069) |
 | `CHARGEUR.NEO` | chargeur résident piloté par la sonde SWD |
 | `BGDUN.BIN`, `BGPAL.BIN` | images du décor du donjon et du palais, pour le rendu de salle |
 
@@ -22,7 +23,7 @@ Copier **tout** le contenu de `build/carte/` à la racine de la clé :
 Depuis NeoDOS (`CD \POP`), lancer `BLITBNCH`, puis relever à l'écran les lignes `US`, `BULK` et `M00` à `M02`.
 
 ### Essayer le jeu (US-040)
-Depuis NeoDOS : `CD \POP`, puis `POP`. Flèches ou WASD pour courir, sauter et se baisser ; Z, X, C, V pour le bouton ; manette USB acceptée. Entrée met en pause ; Q pendant la pause rend la main à NeoDOS (depuis la 0.52.0, non essayé sur la carte : sinon, la redémarrer).
+Depuis NeoDOS : `CD \POP`, puis `POP`. Flèches ou WASD pour courir, sauter et se baisser ; Z, X, C, V pour le bouton ; manette USB acceptée. Entrée met en pause ; Q pendant la pause revient à l'écran titre, dont « QUIT » rend la main à NeoDOS (depuis la 0.53.0, non essayé sur la carte : sinon, la redémarrer).
 
 À relever : les touches répondent-elles, le prince se déplace-t-il, l'image laisse-t-elle des traînées, la vitesse paraît-elle normale, le passage à la salle suivante fonctionne-t-il ?
 

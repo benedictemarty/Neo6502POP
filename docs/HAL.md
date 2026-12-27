@@ -349,3 +349,16 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 - Le message est écrit sous la zone de jeu (ligne 224) et effacé par des espaces : le décor n'est pas touché.
 - Quitter : dans l'émulateur, fin du programme (`$FFFF`) ; sur la carte, `POP.BNK` est fermé et `rts` rend la main à NeoDOS, qui se recharge depuis la clé, comme après les programmes d'essai. **Non essayé sur la carte.**
 - `tests/test_pause.py` envoie de vraies frappes dans un écran virtuel (`xvfb-run`, `xdotool`) ; ignoré s'ils sont absents.
+
+## Écran titre et réglages (US-094 à US-100, v0.53.0)
+
+`POP.NEO` (`src/titre/titre.asm`, en `$0800`) affiche le titre et le menu, puis charge `JEU.NEO`. `tools/titre_build.py` construit les deux.
+
+- **Passage au jeu** : un bout de code copié en `$0300`, zone que le jeu ne charge pas, appelle 3,2 puis écrit les réglages dans `hal_cfg` et saute en `$FF08`. La pile est rendue comme NeoDOS l'a donnée.
+- **`hal_cfg`** (6 octets) : volume de 0 à 100, puis codes HID de gauche, droite, haut, bas, action. Première touche nulle : la HAL lit la manette du firmware (7,1), avec toutes ses touches d'usine.
+- **`hal_input`** : même résultat que 7,1. Avec des touches réglées, il lit chacune par 1,2 et y ajoute les manettes USB (7,2 et 7,3).
+- **`hal_title`** : après Q pendant la pause, recharge `POP.NEO` par le même moyen. Si le fichier manque (jeu lancé seul), le programme se termine comme avant.
+- **`POP.CFG`** (16 octets) : `POP1`, volume de 0 à 10, 5 codes de touches, 5 caractères à afficher, somme de contrôle (`$5A` + les 15 premiers octets). Absent ou invalide : réglages d'usine. Écrit sur la clé, jamais en flash.
+- **`TITRE.BIN`** : 16 couleurs (48 octets), puis 320×240 octets lus directement vers l'écran par 3,27, puis 28 864 octets pour le coureur, en mémoire graphique. L'image vient de `assets/titre.png`.
+- **Coureur** : cycle de course d'origine (images 7 à 14 de `IMG.CHTAB1`, pas de `runcyc` dans `SEQTABLE.S`), une image toutes les 5 trames. Décor et prince sont composés dans une case de 56×44 en mémoire graphique, puis copiés à l'écran (12,4) : pas de clignotement. Occupation : 31 328 octets sur 32 768.
+- **Musique** : air original de 16 mesures en mode hijaz sur ré, rythme maqsum. Quatre canaux : mélodie, basse, percussion (bruit), écho de la mélodie. À chaque trame, chaque canal reçoit un ton (8,7) si sa file en contient moins de 4 (8,6). Notes et volumes dans `tools/titre_build.py`.

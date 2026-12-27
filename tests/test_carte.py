@@ -208,8 +208,10 @@ def test_key_package_contains_playable_game(tmp_path):
         assert (tmp_path / "carte" / f.name).read_bytes() == f.read_bytes()
     assert set(roomtest_build.read_bank(tmp_path / "carte/POP.BNK")) >= set(roomtest_build.PLAYABLE_LEVELS)
     # variante carte : pas de sortie réservée à l'émulateur
-    src = (tmp_path / "carte_work/play/roomtest.asm").read_text(encoding="utf-8")
-    assert "\nNEO = 0\n" in src
+    for name in ("jeu/roomtest.asm", "titre.asm"):
+        src = (tmp_path / "carte_work/play" / name).read_text(encoding="utf-8")
+        assert "\nNEO = 0\n" in src
+    assert {"POP.NEO", "JEU.NEO", "TITRE.BIN"} <= {f.name for f in (tmp_path / "carte").iterdir()}
 
 
 def test_deposit_includes_the_bench(tmp_path):

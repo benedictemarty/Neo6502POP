@@ -46,6 +46,10 @@ dptr    = $F6
         jmp hal_drawall
         jmp hal_dimchar
         jmp hal_nohires
+; Réglages, écrits par l'écran titre avant de lancer le jeu : volume (0 à 100), puis les codes des
+; touches gauche, droite, haut, bas, action ; première touche nulle : manette 7,1 du firmware
+hal_cfg     .byte snd_volume
+            .fill 5, 0
 
 ; ------------------------------------------------------------------
 hal_init:
@@ -1490,7 +1494,7 @@ pb_tone:
         stz P+6
         lda snd_tones+3,y
         sta P+7                       ; 0 : carré, 1 : bruit
-        lda #snd_volume
+        lda hal_cfg
         sta P+8
         phy
         lda #7                        ; api : A = fonction, X = groupe (8,7)
@@ -1545,6 +1549,78 @@ pa_resume:
         jsr pa_say
 pa_no:  clc
         rts
+
+; hal_input : A = commandes du joueur, comme 7,1 (bits 0 gauche, 1 droite, 2 haut, 3 bas, 4 à 7
+; boutons). Touches réglées : état de chacune (1,2), plus les manettes USB (7,2 et 7,3).
+hal_input:
+        lda hal_cfg+1
+        bne +
+        lda #1
+        ldx #7
+        jsr api
+        lda P
+        rts
++       stz in_bits
+        ldy #5
+-       lda hal_cfg,y                 ; bouton en premier : il finit au bit 4
+        sta P
+        lda #2
+        ldx #1
+        jsr api
+        lda P
+        cmp #1                        ; C = 1 : enfoncée
+        rol in_bits
+        dey
+        bne -
+        lda #2                        ; 7,2 : nombre de manettes
+        ldx #7
+        jsr api
+        ldy P
+        beq +
+-       sty P
+        lda #3
+        ldx #7
+        jsr api
+        lda P
+        tsb in_bits
+        dey
+        bne -
++       lda in_bits
+        rts
+in_bits .byte 0
+
+; hal_title : recharge l'écran titre et y saute. L'appelant a rétabli la pile. Ne revient que si
+; POP.NEO manque (jeu lancé seul). Le code qui charge est en $0300, hors des deux programmes.
+hal_title:
+        ldx #ti_end-ti_code-1
+-       lda ti_code,x
+        sta $0300,x
+        dex
+        bpl -
+        jmp $0300
+ti_code:
+        .logical $0300
+        lda #<ti_name
+        sta P
+        lda #>ti_name
+        sta P+1
+        stz P+2
+        stz P+3
+        lda #2                        ; 3,2
+        sta API_FUNCTION
+        lda #3
+        sta API_COMMAND
+-       lda API_COMMAND
+        bne -
+        lda API_ERROR
+        bne +
+        ply                           ; oublie le retour vers le jeu
+        ply
+        jmp $FF08
++       rts
+ti_name .ptext "POP.NEO"
+        .here
+ti_end:
 
 read_key:                             ; 2,1 : A = touche, 0 si la file est vide
         lda #1

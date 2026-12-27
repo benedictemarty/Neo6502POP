@@ -102,3 +102,6 @@ Le hasard change à chaque trame, donc les essais aussi : deux duels ont une nou
 
 ## Revue (US-088, US-093, v0.52.0, 2026-12-27)
 Pause et sortie dans la HAL ; programme principal : 120 octets libres. README et backlog remis à jour. `memory.dump` retiré du dépôt. Zone du code des essais décalée en `$7E00`. 417 essais passés dans l'émulateur. Retour à NeoDOS non essayé sur la carte.
+
+## Revue (US-094 à US-100, v0.53.0, 2026-12-27)
+Demande de bmarty : écran titre en image, menu, réglage des touches et du volume, musique orientale, prince qui court à travers l'écran, dans un exécutable à part. `POP.NEO` devient le titre et charge le jeu, `JEU.NEO`. La HAL perd au plus 152 octets (984 libres au minimum), le programme principal 5 (115 libres). Réglages en deux sous-menus, volume et touches (retour de bmarty pendant l'essai). Essais avec de vraies frappes : menu, volume, cinq touches, échange, fichier abîmé, retour au titre. Non vérifié : la musique à l'oreille et tout le reste sur la carte. 433 essais passés dans l'émulateur.
