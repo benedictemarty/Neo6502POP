@@ -95,3 +95,7 @@ Teinte par liste : décor bleu (donjon) ou orange (palais), personnages blancs. 
 
 ## Revue (couleurs des personnages, v0.51.0, 2026-12-18)
 Retour de bmarty (captures) : décor brun, torches et personnages mal colorés. Cause du décor : palette et son appelés avec A et X inversés. Personnages : plan blanc et plan orange calculés à chaque blit. Leçon : un essai qui ne compte que les appels ne prouve pas que le firmware les a pris ; vérifier à l'écran ou à l'oreille.
+
+## Revue (US-085, v0.51.3, 2026-12-27)
+Deux appels de l'original manquaient à la boucle : `addsfx` et `rnd`. Le test de comparaison avec `TOPCTRL.S` n'en trouve pas d'autre, hors absences déclarées. Programme principal : 135 octets libres (141 avant). Non écouté, non déposé sur la carte.
+Le hasard change à chaque trame, donc les essais aussi : deux duels ont une nouvelle suite de touches, et la pointe des flammes (US-048) laisse plus souvent des pixels, jusqu'à la ligne 4 de l'étage. La tolérance des essais est étendue à ces lignes, aux seules colonnes des torches ; un redessin complet reste exact. 414 essais passés dans l'émulateur.

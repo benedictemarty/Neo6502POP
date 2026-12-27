@@ -171,8 +171,17 @@ def test_anim_prince_moves(anim):
 
 @needs_neo
 def test_anim_leaves_no_trail(anim):
-    """Écran final = décor + listes de la dernière trame : rien ne reste des précédentes."""
-    assert anim["pixels_diff_neo"] == 0
+    """Écran final = décor + listes de la dernière trame : rien ne reste des précédentes, hors
+    la pointe des flammes (US-048)."""
+    assert differences_outside_flames(anim) == []
+
+
+@needs_neo
+def test_anim_full_redraw_is_exact(tmp_path_factory):
+    """Même partie, redessinée en entier : aucun écart, flammes comprises."""
+    res = roomtest_run.run(1, 1, tmp_path_factory.mktemp("animfull"), NEO, kid=True,
+                           frames=FRAMES, redraw=True)
+    assert res["pixels_diff_neo"] == 0
 
 
 # ---------------------------------------------------------------------------
@@ -551,6 +560,7 @@ def test_hurt_flashes_red(tmp_path_factory):
 GUARD_ROOM = 3
 IDLE = [0] * 100
 ATTACK = ([0] * 20 + [4] * 4 + [0] * 4 + [16] * 4) * 4       # attendre, parer, frapper
+DUEL = ([0] * 10 + [4] * 3 + [0] * 3 + [16] * 3) * 7          # un rythme qui bat ce garde
 
 
 def fight(tmp_path_factory, held, frames, sword=True, room=GUARD_ROOM, block=12,
@@ -569,11 +579,15 @@ def fight(tmp_path_factory, held, frames, sword=True, room=GUARD_ROOM, block=12,
 
 
 def differences_outside_flames(res):
-    """Pixels différents de la référence, hors la pointe des flammes (lignes 6 à 8 de chaque
-    étage) : le rendu incrémental y laisse jusqu'à 3 pixels par torche (défaut antérieur au
-    garde)."""
+    """Pixels différents de la référence, hors la pointe des flammes (US-048) : le rendu
+    incrémental y laisse quelques pixels allumés par torche. Lignes 6 à 8 de chaque étage ;
+    lignes 4 et 5 : seulement un pixel resté allumé, aux colonnes 11 et 15 d'une case."""
+    def flame(x, y, got):
+        row = y % 63
+        return row in (6, 7, 8) or (row in (4, 5) and got == "1" and x % 28 in (11, 15))
+
     return [(x, y) for y, (got, want) in enumerate(zip(res["screen"], res["expected"]["screen"]))
-            for x, (a, b) in enumerate(zip(got, want)) if a != b and y % 63 not in (6, 7, 8)]
+            for x, (a, b) in enumerate(zip(got, want)) if a != b and not flame(x, y, a)]
 
 
 def test_combat_routines_fit_before_mover(tmp_path):
@@ -611,7 +625,7 @@ def test_guard_kills_an_idle_prince(tmp_path_factory):
 
 @needs_neo
 def test_prince_can_kill_the_guard(tmp_path_factory):
-    res = fight(tmp_path_factory, ATTACK, 101)
+    res = fight(tmp_path_factory, DUEL, 127)
     assert res["var"]("OppStrength") == 0
     assert res["var"]("KidStrength") == 3
     assert res["errors"] == {"0000"}
@@ -727,7 +741,7 @@ def test_potion_gives_back_a_life_point(tmp_path_factory, block, face):
     assert res["var"]("KidStrength") == 2                     # 1 + 1
     assert res["var"]("MaxKidStr") == 3
     assert res["errors"] == {"0000"}
-    assert res["pixels_diff_neo"] == 0
+    assert differences_outside_flames(res) == []
     assert res["flash"] == 0
 
 
@@ -1550,7 +1564,7 @@ def test_leaving_room_23_ends_level_12(tmp_path_factory):
 # US-081 : niveau 13, le vizir
 # ---------------------------------------------------------------------------
 VIZIER_ROOM = 1
-PARRY_AND_STRIKE = ([0] * 8 + [UP] * 3 + [0] * 3 + [BUTTON] * 3) * 30
+PARRY_AND_STRIKE = ([0] * 6 + [UP] * 3 + [0] * 3 + [BUTTON] * 3) * 30
 
 
 def level_13(tmp_path_factory, name, held, room=VIZIER_ROOM, block=4, **options):
@@ -1729,3 +1743,19 @@ def test_no_sound_when_the_prince_stands_still(tmp_path_factory):
                                              frames=n + 1, inputs=[0] * n, start=(1, 3, "r")))
               for n in (25, 60)]
     assert counts[0] == counts[1]
+
+
+PARRY = [0] * 20 + ([UP] + [0] * 2) * 27                     # parades répétées
+
+
+@needs_neo
+def test_a_blocked_strike_clashes(tmp_path_factory):
+    """US-085 : ADDSFX d'origine, le choc des lames quand le coup du garde est paré.
+
+    ZEROSOUND ne remet à zéro que le compteur : le dernier son reste lisible dans la table."""
+    res = fight(tmp_path_factory, PARRY, 101)
+    assert res["var"]("ShadPosn") == 167                      # le garde vient d'être paré
+    inc = (res["out"] / "roomdata.inc").read_text()
+    table = int(re.search(r"^POP_soundtable = \$(\w+)", inc, re.M)[1], 16)
+    assert (res["out"] / "memory.dump").read_bytes()[table + 1] == 18      # SwordClash2
+    assert res["errors"] == {"0000"}                          # ton accepté par le firmware

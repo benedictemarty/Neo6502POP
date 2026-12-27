@@ -259,7 +259,7 @@ Ajouter un niveau : le mettre dans `PLAYABLE_LEVELS` et `LEVEL_SET` (`tools/room
 
 ## Ce que la boucle reprend de `MainLoop` et `DoKid`
 
-La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaît sans erreur. Ajoutés avec US-072 : `misctimers` (avant `NextFrame`) et `wtlessflash` (dans `DoKid`, sans quoi l'apesanteur d'une fiole ne finissait jamais). Non repris : l'inversion de l'écran d'une potion, les sons, les musiques, les messages.
+La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaît sans erreur. Depuis la 0.51.3 (US-085), `tests/test_boucle.py` compare ses appels à ceux de `MainLoop`, `NextFrame`, `DoKid` et `DoShad` dans `TOPCTRL.S`, dans l'ordre ; les absences voulues y sont déclarées avec leur raison. Ajoutés à cette occasion : `rnd` (le hasard avance à chaque trame) et `addsfx` (choc des lames d'un coup paré). Ajoutés avec US-072 : `misctimers` (avant `NextFrame`) et `wtlessflash` (dans `DoKid`, sans quoi l'apesanteur d'une fiole ne finissait jamais). Non repris : l'inversion de l'écran d'une potion, les sons, les musiques, les messages.
 
 ## Index et changement de décor (US-073)
 

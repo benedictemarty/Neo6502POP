@@ -88,7 +88,7 @@ BNK_SETS = 15                  # groupe du premier jeu d'images (avant lui : les
 BNK_GROUPS = BNK_SETS + len(SETS)
 TEXTLINE = memmap.TEXTLINE
 REC_FILE = "RECORDS.BIN"      # essais : 6 octets par trame             # mode KID : 6 octets par trame (posn, y, x, salle, erreurs, non gérées)
-KID_SYMBOLS = ["redrawflg", "CharLife", "invert", "timebomb", "yellowflag", "misctimers", "wtlessflash", "weightless", "initCDbuf", "PreRecPtr", "PlayCount", "cutorder",
+KID_SYMBOLS = ["rnd", "addsfx", "soundtable", "KidPosn", "ShadPosn", "redrawflg", "CharLife", "invert", "timebomb", "yellowflag", "misctimers", "wtlessflash", "weightless", "initCDbuf", "PreRecPtr", "PlayCount", "cutorder",
                "ShadFace", "nummob", "createshad", "mergetimer", "backtolife",
                "ChgKidStr", "origstrength", "gotsword", "zerored", "zeropeels",
                "startkid", "fast", "LoadKid", "SaveKid", "animchar", "gravity",

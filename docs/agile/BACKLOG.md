@@ -29,7 +29,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-054 | En tant que joueur, je veux jouer le niveau 4 au palais. | P1 | 8 | Terminé (sprint 6, v0.23.0) dans l'émulateur, sans le miroir |
 | US-055 | En tant que joueur, je veux le miroir du niveau 4 et son ombre. | P1 | 8 | Terminé (sprint 6, v0.24.0) dans l'émulateur, sans le son |
 | US-056 | En tant que développeur, je veux charger depuis la clé le code propre à un niveau. | P1 | 3 | Terminé (sprint 6, v0.25.0) dans l'émulateur |
-| US-048 | Défaut : la pointe des flammes des torches laisse jusqu'à 3 pixels d'une trame à l'autre. | P3 | 1 | À faire |
+| US-048 | Défaut : la pointe des flammes des torches laisse jusqu'à 3 pixels d'une trame à l'autre (plus fréquent depuis la 0.51.3). | P3 | 1 | À faire |
 | US-043 | En tant que joueur, je veux voir ma jauge de vie. | P1 | 2 | Terminé (sprint 6, v0.15.0) dans l'émulateur ; monochrome (couleurs : US-009) |
 | US-057 | En tant que développeur, je veux une carte mémoire unique et contrôlée. | P1 | 3 | Terminé (sprint 7, v0.26.0) dans l'émulateur |
 | US-058 | En tant que développeur, je veux connaître la RAM réellement libre et m'en servir. | P1 | 5 | Terminé (sprint 7, v0.27.0) dans l'émulateur |
@@ -59,6 +59,15 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-082 | Niveau 14 et victoire | P1 | 5 | Terminé (sprint 7, v0.47.0) dans l'émulateur |
 | US-083 | Limite de temps : 60 minutes, messages, défaite à zéro | P1 | 3 | Terminé (sprint 7, v0.48.0) dans l'émulateur |
 | US-084 | Étude de faisabilité d'une version Oric avec LOCI (`docs/ETUDE-ORIC.md`) | P3 | 2 | Étude et deux essais terminés (voir docs/ETUDE-ORIC.md §10) ; dessin prédécalé et par tables mesurés, formats réduits A 180×150 et B 144×120 ; verrous : mémoire (aucune table ne tient), largeur 280→240 px, vitesse LOCI (§14-15) |
+| US-085 | En tant que joueur, je veux entendre les coups parés et affronter des gardes aussi imprévisibles que dans l'original (`addsfx` et `rnd` oubliés par la boucle), avec un test qui compare la boucle à `TOPCTRL.S`. | P1 | 2 | Terminé (sprint 7, v0.51.3) dans l'émulateur |
+| US-086 | En tant qu'équipe, je veux un dépôt git distant privé, afin de ne pas perdre le projet avec ce PC. | P1 | 1 | À faire (création du dépôt : accord de bmarty) |
+| US-087 | En tant que joueur, je veux une séance de jeu sur la carte réelle (niveaux 1 à 3) : touches, vitesse, sons, couleurs, changements de salle et de niveau. | P1 | 3 | À faire (à jouer par bmarty) |
+| US-088 | En tant que joueur, je veux mettre le jeu en pause et le quitter sans redémarrer la carte. | P2 | 3 | À faire |
+| US-089 | En tant qu'équipe, je veux que chaque niveau soit parcouru à pied du départ à la sortie, sans déplacer le départ du prince. | P2 | 8 | À faire |
+| US-090 | En tant que développeur, je veux séparer la boucle du jeu du banc d'essai (`roomtest.asm`, `roomtest_build.py`). | P2 | 5 | À faire |
+| US-091 | En tant que développeur, je veux retirer du jeu livré les compteurs d'essai de la HAL (`hal_blits`, `hal_entries`, `hal_lines`). | P3 | 1 | À faire |
+| US-092 | En tant que développeur, je veux un dépôt sans fichiers étrangers : `memory.dump` à retirer, `oric/` à déplacer dans OricPOP. | P3 | 1 | À faire |
+| US-093 | En tant qu'équipe, je veux un backlog et un README exacts : statuts dépassés (US-020 à 024, 031 à 033), US-060 en double, « monochrome », instructions de jeu lisibles. | P2 | 2 | À faire |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |

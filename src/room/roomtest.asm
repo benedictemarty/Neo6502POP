@@ -113,7 +113,8 @@ anim_loop:
         bcc +
         jmp frame_done
 +
-        stz POP_ChgKidStr     ; MainLoop d'origine
+        jsr POP_rnd           ; MainLoop d'origine : le hasard avance à chaque trame
+        stz POP_ChgKidStr
         stz POP_ChgOppStr
         stz POP_SongCue       ; pas de son : la musique de mort est déjà « finie »
         jsr POP_misctimers    ; MainLoop d'origine, avant NextFrame
@@ -158,6 +159,7 @@ kid_skip:
         jsr do_shad
         jsr POP_checkstrike
         jsr POP_checkstab     ; coups d'épée
+        jsr POP_addsfx        ; choc des lames quand un coup est paré
         jsr POP_chgmeters     ; applique les pertes de vie
         jsr POP_cutcheck      ; le prince a-t-il quitté la salle ?
         jsr win_room          ; « PrepCut » d'origine : salle 5 du niveau 14, victoire
