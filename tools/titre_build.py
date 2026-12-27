@@ -18,6 +18,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
+import airs  # noqa: E402
 import roomtest_run  # noqa: E402
 import scenes_build  # noqa: E402
 from popdata import imgtab, level, memmap, neogfx  # noqa: E402
@@ -137,7 +138,7 @@ def music_lines():
     lines += ["game_volume .byte " + ", ".join(str(lv * 10) for lv in range(11))]
     for n, tones in enumerate(channels()):
         lines.append(f"music{n}")
-        lines += [f"        .byte {f & 255}, {f >> 8}, {cs}, {kind}" for f, cs, kind in tones]
+        lines += [f"        .byte {f & 255}, {f >> 8}, {cs}, {kind}" for f, cs, kind in airs.in_ticks(tones)]
         lines.append("        .byte 0, 0, 0, 0")
     return lines
 

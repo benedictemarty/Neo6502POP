@@ -103,4 +103,5 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-034 | Intégrer les écrans d'introduction et les cinématiques. | P3 | 5 | Terminé (sprint 7, v0.54.0) dans l'émulateur ; carte : US-087 |
 | US-101 | En tant que joueur, je veux entendre les airs du jeu (danger, potion, épée, victoire, mort...), comme dans OricPOP. | P2 | 5 | À faire |
 | US-102 | En tant que joueur, je veux des bruitages fidèles : même rythme que le haut-parleur de l'Apple II, très courts compris. | P2 | 5 | À étudier : possibilités du son du Neo6502 |
+| US-103 | En tant que joueur, je veux une musique dont les voix restent ensemble (retour de bmarty : « le son n'est pas bon »). | P1 | 2 | Corrigé (sprint 7, v0.54.1) dans l'émulateur ; à juger à l'oreille |
 | US-035 | Sauvegarder et charger une partie. | P3 | 3 | À faire |

@@ -37,6 +37,19 @@ def test_every_bar_lasts_eight_eighths_and_channels_loop_together():
     assert all(0 < cs < 256 for tones in titre_build.channels() for _, cs, _ in tones)
 
 
+def test_channels_stay_together_when_the_firmware_plays_them():
+    """Le firmware joue cs // 2 + 1 pas de 20 ms : la mélodie prenait 2,7 s de retard sur la basse par tour."""
+    total = len(titre_build.MELODY) * 8 * titre_build.EIGHTH
+    for tones in titre_build.channels():
+        asked, wanted, now = titre_build.airs.in_ticks(tones), 0, 0
+        assert len(asked) == len(tones)
+        for (f, length, kind), (g, cs, k) in zip(tones, asked):
+            assert (f, kind) == (g, k) and 0 < cs < 256 and abs(now - wanted) <= 1    # chaque ton à son instant
+            wanted += length
+            now += (cs // 2 + 1) * 2
+        assert now == total                                             # les quatre canaux reprennent ensemble
+
+
 def test_the_melody_stays_in_the_hijaz_scale():
     hijaz = {2, 3, 6, 7, 9, 10, 0}                       # ré mi♭ fa# sol la si♭ do
     assert {note % 12 for bar in titre_build.MELODY for note, _ in bar if note} == hijaz

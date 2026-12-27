@@ -91,7 +91,7 @@ def test_every_file_is_complete_and_no_tone_overlaps_the_next(files):
         for ticks, _, tones, _ in read(data):
             for channel, f, cs, kind, volume in tones:
                 start = max(now * 100 / 60, busy[channel])
-                busy[channel] = start + cs
+                busy[channel] = start + (cs // 2 + 1) * 2       # durée jouée par le firmware (sndmanager.cpp)
                 pending[channel] = [e for e in pending[channel] if e > now * 100 / 60] + [busy[channel]]
                 assert len(pending[channel]) <= 32 and 0 <= volume <= 10 and 30 < f < 4000, name
             now += ticks
@@ -107,7 +107,7 @@ def test_every_note_is_played_at_its_time(files):
         for ticks, _, tones, _ in read(files[name]):
             for channel, f, cs, _, volume in tones:
                 start = max(now * 100 / 60, busy[channel])
-                busy[channel] = start + cs
+                busy[channel] = start + (cs // 2 + 1) * 2       # durée jouée par le firmware (sndmanager.cpp)
                 if volume:
                     heard[channel].append((start, f))
             now += ticks

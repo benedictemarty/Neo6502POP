@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import airs  # noqa: E402
 import scenes_build  # noqa: E402
 from popdata import memmap  # noqa: E402
 
@@ -79,7 +80,7 @@ def tone_cycles(pitch):
 
 def sound_lines():
     """Tons au format de l'API 8,7 : fréquence (16 bits), durée (centièmes de seconde), type.
-    Un ton plus court qu'un centième de seconde devient un bruit d'un centième (un déclic)."""
+    Un ton plus court qu'un centième de seconde devient un bruit d'un pas du firmware (un déclic)."""
     lines, offsets, entries = [], [], []
     for tones in SOUNDS:
         offsets.append(len(entries) * 4)
@@ -88,7 +89,7 @@ def sound_lines():
             seconds = duration * cycles / CPU_HZ
             frequency = round(CPU_HZ / (2 * cycles))
             click = seconds < 0.01
-            entries.append((frequency, max(1, round(seconds * 100)), 1 if click else 0))
+            entries.append((frequency, airs.asked(max(1, round(seconds * 100 / airs.TICK))), 1 if click else 0))
     offsets.append(len(entries) * 4)
     lines.append("snd_count = %d" % len(SOUNDS))
     lines.append("snd_off")

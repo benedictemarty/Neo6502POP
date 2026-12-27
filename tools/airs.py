@@ -2,6 +2,31 @@
 d'origine n'est pas dans les sources publiées ; numéros et noms sont ceux de l'original (s_Danger...).
 Une note : nom, octave, durée en unités de 8 centièmes de seconde ; « - » : silence."""
 
+TICK = 2                                          # le firmware compte les durées par pas de 2 centièmes
+
+
+def ticks(cs):
+    """Instant ou durée en centièmes -> pas du firmware, au plus proche."""
+    return (cs + 1) // TICK
+
+
+def asked(n):
+    """Durée à demander à 8,7 pour entendre N pas : le firmware joue cs // 2 + 1 pas (sndmanager.cpp)."""
+    return TICK * n - 1
+
+
+def in_ticks(tones):
+    """[(fréquence, centièmes, genre)] à la suite -> mêmes tons, durées à demander. Les instants sont
+    arrondis depuis le début, pas les durées : des canaux de tons différents restent ensemble."""
+    out, at = [], 0
+    for f, cs, kind in tones:
+        n = ticks(at + cs) - ticks(at)
+        at += cs
+        if n:
+            out.append((f, asked(n), kind))
+    return out
+
+
 SCALE = {"C": 0, "Db": 1, "D": 2, "Eb": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "Ab": 8, "A": 9, "Bb": 10, "B": 11}
 UNIT = 8
 LOUD, SOFT, BASS = 7, 5, 5                        # volumes, en dixièmes du volume réglé

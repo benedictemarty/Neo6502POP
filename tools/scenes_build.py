@@ -65,11 +65,12 @@ def encode(frames, tones, palette, x0, y0):
         now = []
         while queue and queue[0][0] < t:
             start, channel, f, duration, kind, volume = queue.pop(0)
-            gap = start - max(busy.get(channel, 0), t - cs)      # silence avant la note : la file reste à l'heure
+            first, end = airs.ticks(start), airs.ticks(start + duration)
+            gap = first - max(busy.get(channel, 0), airs.ticks(t - cs))   # silence avant la note : la file reste à l'heure
             if gap > 0:
-                now.append(struct.pack("<BHBBB", channel, 100, gap, airs.SQUARE, 0))
-            busy[channel] = start + duration
-            now.append(struct.pack("<BHBBB", channel, f, duration, kind, volume))
+                now.append(struct.pack("<BHBBB", channel, 100, airs.asked(gap), airs.SQUARE, 0))
+            busy[channel] = end
+            now.append(struct.pack("<BHBBB", channel, f, airs.asked(end - first), kind, volume))
         if screen is None:
             boxes = []
         elif before is None:

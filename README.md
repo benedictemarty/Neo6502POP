@@ -6,7 +6,7 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ## État
 
-Version `0.54.0`. Les 14 niveaux sont jouables dans l'émulateur Trinity, avec écran titre et musique, textes de l'histoire et scènes de la princesse, réglage des touches et du volume, couleurs, effets sonores, limite de temps et pause.
+Version `0.54.1`. Les 14 niveaux sont jouables dans l'émulateur Trinity, avec écran titre et musique, textes de l'histoire et scènes de la princesse, réglage des touches et du volume, couleurs, effets sonores, limite de temps et pause.
 
 - **Méthode** : le source d'origine est traduit automatiquement en 64tass ; une couche matérielle remplace l'affichage, le son, les entrées et les chargements.
 - **Images** : converties au format du blitter et chargées depuis la clé USB, **sans jamais écrire dans la flash** (ADR-004).
