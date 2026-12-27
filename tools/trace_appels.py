@@ -54,7 +54,7 @@ def entre_modules(appels, plages):
     return sortie
 
 
-HAL = (0x6400, 0x7D00)      # couche matérielle du Neo6502 (remplacée par celle de l'Oric)
+HAL = (0x6400, 0x7E00)      # couche matérielle du Neo6502 (remplacée par celle de l'Oric)
 
 
 def ventilation(appels, plages):

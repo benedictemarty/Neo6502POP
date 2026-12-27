@@ -16,6 +16,7 @@ build/
 *.neo
 *.lst
 *.map
+memory.dump
 
 # Éditeurs / système
 .vscode/

@@ -1514,6 +1514,73 @@ pb_next:
         dex
         bne pb_loop
 pb_rts: rts
+; ------------------------------------------------------------------
+; hal_pause (US-088) : vide la file du clavier ; Entrée fige le jeu jusqu'à la prochaine Entrée.
+; C = 1 : Q frappé pendant la pause, le joueur quitte. Échap n'est pas utilisé : l'émulateur
+; se ferme avec cette touche. Message sous la zone de jeu, effacé à la reprise.
+PAUSE_X = 64
+PAUSE_Y = SY0+192+8
+hal_pause:
+        jsr read_key
+        beq pa_no                     ; file vide : le jeu continue
+        cmp #13
+        bne hal_pause                 ; touches du jeu : ignorées
+        lda #<pa_text
+        ldx #>pa_text
+        jsr pa_say
+-       jsr read_key                  ; touches déjà en file : ignorées
+        bne -
+pa_wait:
+        jsr read_key
+        cmp #13
+        beq pa_resume
+        and #$DF                      ; majuscule
+        cmp #'Q'
+        bne pa_wait
+        sec
+        rts
+pa_resume:
+        lda #<pa_blank
+        ldx #>pa_blank
+        jsr pa_say
+pa_no:  clc
+        rts
+
+read_key:                             ; 2,1 : A = touche, 0 si la file est vide
+        lda #1
+        ldx #2
+        jsr api
+        lda P
+        rts
+
+pa_say:                               ; texte X:A en blanc, fond opaque
+        pha
+        phx
+        lda #COLOR
+        sta P
+        lda #64                       ; 5,64
+        ldx #5
+        jsr api
+        lda #1
+        sta P
+        lda #65                       ; 5,65
+        ldx #5
+        jsr api
+        lda #PAUSE_X
+        sta P
+        stz P+1
+        lda #PAUSE_Y
+        sta P+2
+        stz P+3
+        plx
+        stx P+5
+        pla
+        sta P+4
+        lda #6                        ; 5,6
+        ldx #5
+        jmp api
+pa_text  .ptext "PAUSE - Enter: resume - Q: quit"
+pa_blank .ptext "                               "
 hal_sounds .byte 0                    ; tons mis en file (essais)
 hal_blits  .word 0                    ; dessins faits (essais)
 hal_entries .word 0                   ; éléments dessinés par draw_entry (essais)

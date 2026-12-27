@@ -13,7 +13,7 @@ Objectif : retrouver de la marge avant le niveau 5 (carte unique, audit, sépara
 ## Revue (US-059, v0.28.0, 2026-12-17)
 - Marges : HAL 3 034 / 3 805 / 1 930 octets ; programme principal 455 ; bloc haut 8.
 
-## Revue (US-060, v0.29.0, 2026-12-17)
+## Revue (US-060 bis, v0.29.0, 2026-12-17)
 - Marges : HAL 3 457 / 4 228 / 2 353 octets. Le format à 3 octets envisagé est abandonné : il ne rapportait qu'environ 150 octets de plus.
 
 ## Revue (US-061, v0.30.0, 2026-12-17)
@@ -99,3 +99,6 @@ Retour de bmarty (captures) : décor brun, torches et personnages mal colorés. 
 ## Revue (US-085, v0.51.3, 2026-12-27)
 Deux appels de l'original manquaient à la boucle : `addsfx` et `rnd`. Le test de comparaison avec `TOPCTRL.S` n'en trouve pas d'autre, hors absences déclarées. Programme principal : 135 octets libres (141 avant). Non écouté, non déposé sur la carte.
 Le hasard change à chaque trame, donc les essais aussi : deux duels ont une nouvelle suite de touches, et la pointe des flammes (US-048) laisse plus souvent des pixels, jusqu'à la ligne 4 de l'étage. La tolérance des essais est étendue à ces lignes, aux seules colonnes des torches ; un redessin complet reste exact. 414 essais passés dans l'émulateur.
+
+## Revue (US-088, US-093, v0.52.0, 2026-12-27)
+Pause et sortie dans la HAL ; programme principal : 120 octets libres. README et backlog remis à jour. `memory.dump` retiré du dépôt. Zone du code des essais décalée en `$7E00`. 417 essais passés dans l'émulateur. Retour à NeoDOS non essayé sur la carte.

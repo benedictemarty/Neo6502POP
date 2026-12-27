@@ -208,7 +208,7 @@ La mémoire d'images est pleine : toute nouvelle table demandera de libérer de 
 
 Pour ajouter le code d'un niveau : une tranche de `MISC` dans `OVERLAYS` (`tools/roomtest_build.py`), et au besoin un saut de plus dans `OVL_ENTRIES`. Le code des modules d'origine (`MIRAPPEAR`, `SMASHMIRROR`) reste à sa place.
 
-## Index des images (US-060)
+## Index des images (US-060 bis)
 
 4 octets par image (adresse, hauteur, largeur). Une table s'arrête à sa dernière image présente. Les deux tables « inversées » du décor (mode AND, 6 images) ne gardent que leurs images réelles, précédées de la liste de leurs numéros (`inv1_keys`, `inv3_keys`) : `lookup` y cherche le numéro.
 
@@ -218,7 +218,7 @@ Palais, images du garde (jeu 2, comme le niveau 4) et aucun code propre (deux `r
 
 ## Code des essais à part (US-067)
 
-- Le code réservé aux essais (journal, relecture de l'écran, enregistrements, redessin de contrôle) occupait le programme principal, et les variantes d'essai n'y tenaient plus. Il est chargé en `$7D00-$7FFF`, entre la fin de la couche matérielle et les images des trois jeux (à peu près 436 octets, sur 768). Le jeu jouable n'y charge rien.
+- Le code réservé aux essais (journal, relecture de l'écran, enregistrements, redessin de contrôle) occupait le programme principal, et les variantes d'essai n'y tenaient plus. Il est chargé en `$7E00-$7FFF`, entre la fin de la couche matérielle et les images des trois jeux (à peu près 436 octets, sur 768). Le jeu jouable n'y charge rien.
 - Le chargement des images passe du bloc haut au programme principal.
 - Marges du jeu : programme principal 377 octets, bloc haut 165. Marges des essais : au moins 276 et 161.
 - Un essai vérifie que la zone reste libre pour les trois jeux.
@@ -343,3 +343,9 @@ La boucle du portage remplace ces routines ; tout appel qu'elle oublie disparaî
 
 ## Statistiques de dessin (étude Oric)
 `blit_common` incrémente `hal_blits` (16 bits) et `hal_entries` (éléments dessinés, un par `draw_entry`) et `hal_lines[largeur en octets]` (16 entrées de 16 bits : lignes dessinées par largeur d'image). Environ 25 cycles par dessin ; aucun effet sur l'affichage. Lues par `tools/stats_dessin.py` dans `hal.sym` et `memory.dump`.
+
+## Pause et sortie (US-088, v0.52.0)
+- `hal_pause`, appelé par la boucle à la fin de chaque trame, vide la file du clavier (API 2,1). Entrée fige le jeu, y compris le temps ; Entrée le reprend ; Q pendant la pause quitte. Échap n'est pas utilisé : l'émulateur se ferme avec cette touche.
+- Le message est écrit sous la zone de jeu (ligne 224) et effacé par des espaces : le décor n'est pas touché.
+- Quitter : dans l'émulateur, fin du programme (`$FFFF`) ; sur la carte, `POP.BNK` est fermé et `rts` rend la main à NeoDOS, qui se recharge depuis la clé, comme après les programmes d'essai. **Non essayé sur la carte.**
+- `tests/test_pause.py` envoie de vraies frappes dans un écran virtuel (`xvfb-run`, `xdotool`) ; ignoré s'ils sont absents.

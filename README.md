@@ -6,9 +6,51 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ## État
 
-Version `0.51.3` : le source d'origine est traduit automatiquement en 64tass (les 22 modules s'assemblent), et les images sont converties au format du blitter Neo6502, puis chargées depuis la clé USB en mémoire graphique, **sans jamais écrire dans la flash** (ADR-004). Un premier programme Neo6502, le prototype de rendu `BLITBENCH`, affiche des images du prince depuis la flash ; il est validé dans l'émulateur Trinity. Les modes de dessin d'origine (AND, OR, STA, XOR, masque) sont traduits en suites d'appels au blitter (ADR-003). **Le code 6502 d'origine dessine une salle complète sur Neo6502, et y place le prince**, identique au pixel près au rendu attendu, **dans l'émulateur et sur la carte réelle** (monochrome pour l'instant). Les trames s'enchaînent : le prince tombe puis se réceptionne, avec restauration du fond (validé dans l'émulateur seulement). Le jeu lui-même démarre sur la carte (2026-12-17) ; touches, vitesse et changement de salle n'y sont pas encore essayés.
+Version `0.52.0`. Les 14 niveaux sont jouables dans l'émulateur Trinity, avec couleurs, effets sonores, limite de temps et pause.
 
-**Jouer** (les 14 niveaux, avec les effets sonores, sans musique ni scènes) : `make run` ou `python3 tools/play.py` (`make run LEVEL=5`, ou `--level 2` à `14`, pour commencer plus loin ; `make help` liste les autres cibles). Flèches ou WASD pour courir, sauter et se baisser ; Z, X, C, V pour le bouton ; manette USB acceptée. La jauge de vie (trois triangles en bas à gauche) diminue à chaque chute ; le dernier point clignote ; à la mort, un appui sur le bouton recommence le niveau. L'épée se ramasse par un appui sur le bouton à côté d'elle (salle 15). Des gardes attendent salles 3 et 21 : face à eux, le prince dégaine ; bouton pour frapper, haut pour parer, gauche et droite pour avancer ou reculer, bas pour rengainer. Sans épée, il meurt au premier coup ou presque. La jauge du garde est en bas à droite. Les fioles (salles 5, 14, 17 et 22) se boivent par un appui sur le bouton à côté d'elles et rendent un point de vie. La dalle de la sortie ouvre la porte (salle 9 au niveau 1) : devant elle, haut pour monter l'escalier et passer au niveau suivant. Au niveau 3, les lames coupent, et passer la première grille pose un point de reprise ; en salle 1, une fois la sortie ouverte, un squelette invincible se relève : on ne peut que le repousser ou le fuir. Le niveau 4 se déroule au palais ; quand la sortie s'ouvre, un miroir apparaît, qu'un saut avec élan permet de traverser. Au niveau 5, en salle 24, ouvrir la porte fait venir l'ombre, qui boit la potion et s'en va. Au niveau 6, au palais, un gros garde tient un passage ; en salle 1, l'ombre attend de l'autre côté d'un gouffre et ferme la grille au saut du prince. La chute mène au niveau 7 : le prince y arrive en tombant et doit s'agripper au rebord (bouton maintenu). Au niveau 8, sortie ouverte, attendre en salle 16 fait venir une souris, qui ouvre la grille. Au niveau 9, deux potions (salles 7 et 10) retournent l'écran ; une seconde potion de ce type, ou la mort, le remet à l'endroit. Les niveaux 10 et 11 se déroulent au palais. Au niveau 12, l'ombre attend salle 15 : rengainer (bas) puis aller à elle les réunit. Au niveau 13, tuer le vizir ouvre la sortie. Au niveau 14, rejoindre la princesse affiche un message de victoire ; un appui recommence au niveau 1.
+- **Méthode** : le source d'origine est traduit automatiquement en 64tass ; une couche matérielle remplace l'affichage, le son, les entrées et les chargements.
+- **Images** : converties au format du blitter et chargées depuis la clé USB, **sans jamais écrire dans la flash** (ADR-004).
+- **Sur la carte réelle** : le jeu démarre et affiche la première salle (v0.51.2). Touches, vitesse, sons, couleurs, changements de salle et de niveau n'y sont **pas encore essayés**.
+- **Non vérifié** : aucun niveau n'a été parcouru à pied du départ à la sortie par les tests (US-089).
+- **Absents** : musiques, écran titre, scènes de la princesse, sauvegarde.
+
+## Jouer
+
+`make run` lance le niveau 1, `make run LEVEL=5` un autre niveau (1 à 14) ; `make help` liste les autres cibles.
+
+| Touche | Action |
+|---|---|
+| Flèches ou WASD | courir, sauter, se baisser, grimper |
+| Z, X, C, V (ou O, P, K, L) | bouton : ramasser, boire, s'agripper, frapper |
+| Entrée | pause, puis reprise |
+| Q pendant la pause | quitter |
+
+Une manette USB est acceptée. Dans l'émulateur, Échap ferme la fenêtre.
+
+- **Combat** : face à un garde, le prince dégaine. Bouton pour frapper, haut pour parer, gauche et droite pour avancer ou reculer, bas pour rengainer. Sans épée, il meurt au premier coup ou presque.
+- **Vie** : la jauge du prince est en bas à gauche, celle du garde en bas à droite. Le dernier point clignote ; à la mort, un appui sur le bouton recommence le niveau.
+- **Épée** : au niveau 1, en salle 15.
+- **Sortie** : une dalle ouvre la porte ; devant elle, haut pour monter l'escalier.
+
+<details>
+<summary>Particularités des niveaux (révèle des surprises)</summary>
+
+| Niveau | À savoir |
+|---|---|
+| 1 | Gardes salles 3 et 21 ; fioles salles 5, 14, 17 et 22 ; sortie salle 9 |
+| 3 | Lames ; point de reprise après la première grille ; en salle 1, sortie ouverte, un squelette invincible : le repousser ou le fuir |
+| 4 | Palais ; à l'ouverture de la sortie, un miroir à traverser d'un saut avec élan |
+| 5 | En salle 24, ouvrir la porte fait venir l'ombre, qui boit la potion |
+| 6 | Un gros garde ; en salle 1, l'ombre ferme la grille ; la chute mène au niveau 7 |
+| 7 | Le prince arrive en tombant : bouton maintenu pour s'agripper |
+| 8 | Sortie ouverte, attendre en salle 16 : une souris ouvre la grille |
+| 9 | Deux potions (salles 7 et 10) retournent l'écran ; une seconde, ou la mort, le remet à l'endroit |
+| 10, 11 | Palais |
+| 12 | Salle 15 : rengainer (bas), puis aller à l'ombre pour s'y réunir |
+| 13 | Tuer le vizir ouvre la sortie |
+| 14 | Rejoindre la princesse affiche la victoire ; un appui recommence au niveau 1 |
+
+</details>
 
 ## Organisation du dépôt
 
@@ -47,7 +89,7 @@ python3 tools/room2png.py 1          # build/rooms/L01_Snn.png + planche L01.png
 python3 tools/merlin2tass.py --assemble TOPCTRL.S   # build/asm/TOPCTRL.{asm,bin,lst,sym}
 ```
 
-Dépendances : Python 3.10+, `pytest`, `Pillow`, `64tass` (≥ 1.59) ; pour exécuter : l'émulateur `neo` de Trinity (`~/Neo6502Trinity/bin/neo`, ou la variable `NEO_BIN`). Les tests qui en ont besoin sont ignorés s'il est absent.
+Dépendances : Python 3.10+, `pytest`, `Pillow`, `64tass` (≥ 1.59), `xvfb-run` et `xdotool` (tests de la pause) ; pour exécuter : l'émulateur `neo` de Trinity (`~/Neo6502Trinity/bin/neo`, ou la variable `NEO_BIN`). Les tests qui en ont besoin sont ignorés s'il est absent.
 
 ### Prototype de rendu
 

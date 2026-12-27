@@ -11,7 +11,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-006 | En tant que développeur, je veux un spike de rendu sur Trinity (blitter 1 bit depuis les banques de flash, modes 0 et 1) mesurant le débit, afin de valider l'ADR-002 et d'alimenter l'étude T-90. | P1 | 5 | Terminé (sprint 5) : mesuré sur la carte (ADR-002) |
 | US-007 | En tant que développeur, je veux un traducteur Merlin → 64tass testé (`tools/merlin2tass.py`). | P1 | 8 | Terminé (sprint 3) |
 | US-004 | En tant que développeur, je veux un Makefile qui assemble le source d'origine sans modification (ou avec des adaptations syntaxiques automatiques), afin de vérifier que la traduction syntaxique est fidèle. | P1 | 8 | À faire |
-| US-005 | En tant que développeur, je veux un émulateur Neo6502 lancé depuis les tests, afin de valider automatiquement les binaires. | P2 | 5 | À faire |
+| US-005 | En tant que développeur, je veux un émulateur Neo6502 lancé depuis les tests, afin de valider automatiquement les binaires. | P2 | 5 | Terminé (`tools/run_neo.py`, lancé par les tests) |
 | US-008 | En tant que développeur, je veux traduire les modes d'opacité d'origine (AND/ORA/STA/EOR/masque) en actions du blitter. | P1 | 3 | Terminé (sprint 5, ADR-003) |
 | US-009 | En tant que joueur, je veux retrouver les couleurs du décor (artefacts NTSC convertis en palette). | P2 | 5 | Première étape faite (sprint 7, v0.50.0) : teinte par liste ; reste le détail des motifs |
 | US-050 | En tant que développeur, je veux lancer mes programmes sur la carte et en relire les résultats par sonde SWD (chargeur + `tools/carte.py`). | P1 | 5 | Terminé (sprint 5) : dépôt, lancement et relecture validés sur la carte |
@@ -34,7 +34,7 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-057 | En tant que développeur, je veux une carte mémoire unique et contrôlée. | P1 | 3 | Terminé (sprint 7, v0.26.0) dans l'émulateur |
 | US-058 | En tant que développeur, je veux connaître la RAM réellement libre et m'en servir. | P1 | 5 | Terminé (sprint 7, v0.27.0) dans l'émulateur |
 | US-059 | En tant que développeur, je veux un jeu sans code ni mémoire réservés aux essais. | P1 | 3 | Terminé (sprint 7, v0.28.0) dans l'émulateur |
-| US-060 | En tant que développeur, je veux un index d'images compact. | P1 | 3 | Terminé (sprint 7, v0.29.0) dans l'émulateur |
+| US-060 bis | En tant que développeur, je veux un index d'images compact. | P1 | 3 | Terminé (sprint 7, v0.29.0) dans l'émulateur |
 | US-061 | En tant que développeur, je veux mesurer les lectures de la clé sur la carte. | P1 | 2 | Terminé (sprint 7, v0.30.0) dans l'émulateur |
 | US-062 | En tant que joueur, je veux le niveau 5 et son voleur de potion. | P1 | 5 | Terminé (sprint 7, v0.31.0) dans l'émulateur |
 | US-063 | En tant qu'équipe, je veux déposer et lancer le banc de lecture par la sonde. | P1 | 2 | Terminé (sprint 7, v0.32.0) dans l'émulateur |
@@ -62,12 +62,12 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 | US-085 | En tant que joueur, je veux entendre les coups parés et affronter des gardes aussi imprévisibles que dans l'original (`addsfx` et `rnd` oubliés par la boucle), avec un test qui compare la boucle à `TOPCTRL.S`. | P1 | 2 | Terminé (sprint 7, v0.51.3) dans l'émulateur |
 | US-086 | En tant qu'équipe, je veux un dépôt git distant privé, afin de ne pas perdre le projet avec ce PC. | P1 | 1 | À faire (création du dépôt : accord de bmarty) |
 | US-087 | En tant que joueur, je veux une séance de jeu sur la carte réelle (niveaux 1 à 3) : touches, vitesse, sons, couleurs, changements de salle et de niveau. | P1 | 3 | À faire (à jouer par bmarty) |
-| US-088 | En tant que joueur, je veux mettre le jeu en pause et le quitter sans redémarrer la carte. | P2 | 3 | À faire |
+| US-088 | En tant que joueur, je veux mettre le jeu en pause et le quitter sans redémarrer la carte. | P2 | 3 | Terminé (sprint 7, v0.52.0) dans l'émulateur ; retour à NeoDOS non essayé sur la carte |
 | US-089 | En tant qu'équipe, je veux que chaque niveau soit parcouru à pied du départ à la sortie, sans déplacer le départ du prince. | P2 | 8 | À faire |
 | US-090 | En tant que développeur, je veux séparer la boucle du jeu du banc d'essai (`roomtest.asm`, `roomtest_build.py`). | P2 | 5 | À faire |
 | US-091 | En tant que développeur, je veux retirer du jeu livré les compteurs d'essai de la HAL (`hal_blits`, `hal_entries`, `hal_lines`). | P3 | 1 | À faire |
-| US-092 | En tant que développeur, je veux un dépôt sans fichiers étrangers : `memory.dump` à retirer, `oric/` à déplacer dans OricPOP. | P3 | 1 | À faire |
-| US-093 | En tant qu'équipe, je veux un backlog et un README exacts : statuts dépassés (US-020 à 024, 031 à 033), US-060 en double, « monochrome », instructions de jeu lisibles. | P2 | 2 | À faire |
+| US-092 | En tant que développeur, je veux un dépôt sans fichiers étrangers : `memory.dump` à retirer, `oric/` à déplacer dans OricPOP. | P3 | 1 | En cours : `memory.dump` retiré (v0.52.0) ; `oric/` à déplacer, accord de bmarty attendu |
+| US-093 | En tant qu'équipe, je veux un backlog et un README exacts : statuts dépassés (US-020 à 024, 031 à 033), US-060 en double, « monochrome », instructions de jeu lisibles. | P2 | 2 | Terminé (sprint 7, v0.52.0) |
 
 ## Épopée E1 : Données
 | ID | Story | Prio | Pts | Statut |
@@ -80,18 +80,18 @@ Priorités : **P1** (indispensable) → **P3** (confort). Estimations en points 
 ## Épopée E2 : Couche matérielle (HAL) Neo6502
 | ID | Story | Prio | Pts | Statut |
 |---|---|---|---|---|
-| US-020 | Remplacer l'affichage hires (double page) par un rendu Neo6502. | P1 | 13 | À faire |
-| US-021 | Remplacer la lecture clavier et manette. | P1 | 3 | À faire |
+| US-020 | Remplacer l'affichage hires (double page) par un rendu Neo6502. | P1 | 13 | Terminé par US-040 (page unique, blitter) dans l'émulateur |
+| US-021 | Remplacer la lecture clavier et manette. | P1 | 3 | Terminé (v0.13.0) dans l'émulateur ; carte : US-087 |
 | US-022 | Remplacer le haut-parleur par l'API son du Neo6502. | P2 | 3 | Terminé (sprint 7, v0.49.0) dans l'émulateur |
-| US-023 | Remplacer les chargements disque par des lectures de fichiers. | P1 | 5 | À faire |
-| US-024 | Remplacer la gestion mémoire Apple (RAM auxiliaire, language card) par une carte mémoire à plat. | P1 | 8 | À faire |
+| US-023 | Remplacer les chargements disque par des lectures de fichiers. | P1 | 5 | Terminé (sprint 5, puis US-069 : `POP.BNK`) |
+| US-024 | Remplacer la gestion mémoire Apple (RAM auxiliaire, language card) par une carte mémoire à plat. | P1 | 8 | Terminé par US-057 (v0.26.0) |
 
 ## Épopée E3 : Jeu
 | ID | Story | Prio | Pts | Statut |
 |---|---|---|---|---|
 | US-030 | Afficher une salle statique du niveau 1. | P1 | 5 | Terminé (sprint 5) : code d'origine sur Neo6502, écran exact au pixel près dans l'émulateur ; couleurs → US-009 |
-| US-031 | Faire courir, sauter et grimper le prince dans le niveau 1. | P1 | 8 | À faire |
-| US-032 | Faire fonctionner gardes et combats. | P1 | 8 | À faire |
-| US-033 | Rendre jouables les niveaux 1 à 14, avec le chronomètre. | P1 | 8 | À faire |
+| US-031 | Faire courir, sauter et grimper le prince dans le niveau 1. | P1 | 8 | Terminé (v0.13.0) dans l'émulateur ; carte : US-087 |
+| US-032 | Faire fonctionner gardes et combats. | P1 | 8 | Terminé par US-047 (v0.17.0) dans l'émulateur |
+| US-033 | Rendre jouables les niveaux 1 à 14, avec le chronomètre. | P1 | 8 | Terminé par US-083 (v0.48.0) dans l'émulateur ; parcours à pied : US-089 |
 | US-034 | Intégrer les écrans d'introduction et les cinématiques. | P3 | 5 | À faire |
 | US-035 | Sauvegarder et charger une partie. | P3 | 3 | À faire |

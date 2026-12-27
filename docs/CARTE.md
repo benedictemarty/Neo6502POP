@@ -22,7 +22,7 @@ Copier **tout** le contenu de `build/carte/` à la racine de la clé :
 Depuis NeoDOS (`CD \POP`), lancer `BLITBNCH`, puis relever à l'écran les lignes `US`, `BULK` et `M00` à `M02`.
 
 ### Essayer le jeu (US-040)
-Depuis NeoDOS : `CD \POP`, puis `POP`. Flèches ou WASD pour courir, sauter et se baisser ; Z, X, C, V pour le bouton ; manette USB acceptée. Le programme ne rend pas la main : redémarrer la carte pour quitter.
+Depuis NeoDOS : `CD \POP`, puis `POP`. Flèches ou WASD pour courir, sauter et se baisser ; Z, X, C, V pour le bouton ; manette USB acceptée. Entrée met en pause ; Q pendant la pause rend la main à NeoDOS (depuis la 0.52.0, non essayé sur la carte : sinon, la redémarrer).
 
 À relever : les touches répondent-elles, le prince se déplace-t-il, l'image laisse-t-elle des traînées, la vitesse paraît-elle normale, le passage à la salle suivante fonctionne-t-il ?
 

@@ -59,7 +59,7 @@ def port_calls():
             elif name.startswith("POP_"):
                 yield name[4:].lower()
 
-    return list(calls(block("anim_loop", ".if PLAY\n-       jsr frame_count")))
+    return list(calls(block("anim_loop", ".if PLAY\n        jsr HAL_PAUSE")))
 
 
 def test_the_loop_makes_the_calls_of_the_original_in_the_same_order():

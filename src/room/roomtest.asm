@@ -238,6 +238,8 @@ frame_done:
         jsr POP_zerosound
 .endif
 .if PLAY
+        jsr HAL_PAUSE         ; Entrée : pause ; puis Q : quitter
+        bcs quit
 -       jsr frame_count       ; 12 images/s : 5 retours de trame à 60 Hz
         sec
         sbc lasttick
@@ -246,6 +248,19 @@ frame_done:
         jsr frame_count
         sta lasttick
         jmp anim_loop
+quit:                         ; retour à NeoDOS, qui se recharge depuis la clé
+        lda #12               ; 2,12 : efface l'écran
+        ldx #2
+        jsr api
+.if NEO
+        jmp $FFFF             ; émulateur : fin
+.else
+        lda #5                ; 3,5 : ferme POP.BNK
+        jsr bank_api
+        ldx savesp
+        txs
+        rts
+.endif
 .else
         jsr rec_write         ; essais : 6 octets par trame dans RECORDS.BIN
         inc frameno

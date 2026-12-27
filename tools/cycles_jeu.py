@@ -17,7 +17,7 @@ import test_roomtest as t  # noqa: E402
 
 HAL = (0x64, 0x7D)          # pages de la HAL ($6400-$7CFF)
 HARNAIS = (0x60, 0x64)      # harnais $6000-$63FF
-ESSAI = (0x7D, 0x80)        # code de test $7D00-$7FFF
+ESSAI = (0x7E, 0x80)        # code de test $7E00-$7FFF
 
 
 def lire(chemin):
