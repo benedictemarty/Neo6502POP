@@ -11,6 +11,13 @@ Amateur port of *Prince of Persia* (Apple II, from the source code published by 
 - Play in the browser: <https://prophet.3617.fr/play?id=princeofpersia-neo>
 - Files for the board: <https://prophet.3617.fr>, "Prince of Persia (Neo6502, beta)". Copy them all into one folder on the USB drive and run `POP.NEO`.
 
+![Title screen](docs/captures/titre.png)
+![Princess scene](docs/captures/princesse.png)
+![Level 1, first room](docs/captures/cellule.png)
+![Level 1, guard](docs/captures/garde.png)
+
+Video (opening story and the whole of level 1): <https://youtu.be/N8S-owHp-y8>
+
 Not affiliated with Ubisoft, owner of the *Prince of Persia* trademark. No reuse licence is granted. The rest of the documentation is in French.
 
 ## État
