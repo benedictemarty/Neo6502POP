@@ -72,10 +72,10 @@ python3 tools/carte.py --carte-attribuee ecran capture.png # copie de la mémoir
 
 ## Sonde sur Raspberry Pi (US-064), méthode utilisée
 
-La sonde est un Raspberry Pi (`ssh bmarty@192.168.1.116`) où OpenOCD tourne en permanence ; elle n'est pas branchée sur le PC, donc `tools/carte.py` ne peut pas l'atteindre. `tools/carte_pi.py` s'exécute **sur le Pi** et réutilise les outils du projet Civ 5 (`~/depot-civ` : `depot_cle.py`, `patient.py`).
+La sonde est un Raspberry Pi (`ssh utilisateur@raspberrypi`) où OpenOCD tourne en permanence ; elle n'est pas branchée sur le PC, donc `tools/carte.py` ne peut pas l'atteindre. `tools/carte_pi.py` s'exécute **sur le Pi** et réutilise les outils du projet Civ 5 (`~/depot-civ` : `depot_cle.py`, `patient.py`).
 ```bash
 python3 tools/build_carte.py && python3 tools/banc.py     # puis réunir les fichiers
-scp tools/carte_pi.py bmarty@192.168.1.116:depot-pop/     # fichiers à déposer : depot-pop/fichiers/
+scp tools/carte_pi.py utilisateur@raspberrypi:depot-pop/     # fichiers à déposer : depot-pop/fichiers/
 # sur le Pi, dans ~/depot-pop :
 python3 ~/depot-civ/patient.py carte_pi.py deposer
 python3 ~/depot-civ/patient.py carte_pi.py taper 'CD \POP' BANC

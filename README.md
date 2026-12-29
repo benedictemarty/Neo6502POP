@@ -4,6 +4,15 @@ Portage du **Prince of Persia** original (Apple II, Jordan Mechner, 1985-1989) v
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
+## In English
+
+Amateur port of *Prince of Persia* (Apple II, from the source code published by Jordan Mechner) to the **Olimex Neo6502** with the **Trinity** firmware. Beta: all 14 levels are in, in colour, with the story scenes and sound. On a real board, only the start of the game and the first room have been checked, and nobody has played it from start to end. Testers are very welcome: please open an issue.
+
+- Play in the browser: <https://prophet.3617.fr/play?id=princeofpersia-neo>
+- Files for the board: <https://prophet.3617.fr>, "Prince of Persia (Neo6502, beta)". Copy them all into one folder on the USB drive and run `POP.NEO`.
+
+Not affiliated with Ubisoft, owner of the *Prince of Persia* trademark. No reuse licence is granted. The rest of the documentation is in French.
+
 ## État
 
 Version `0.54.1`. Les 14 niveaux sont jouables dans l'émulateur Trinity, avec écran titre et musique, textes de l'histoire et scènes de la princesse, réglage des touches et du volume, couleurs, effets sonores, limite de temps et pause.
@@ -81,7 +90,7 @@ Une manette USB est acceptée. Dans l'émulateur, Échap ferme la fenêtre.
 ## Démarrage
 
 ```bash
-git clone --recurse-submodules git@github.com:benedictemarty/Neo6502POP.git
+git clone --recurse-submodules https://github.com/benedictemarty/Neo6502POP.git
 # ou, après un clone simple :
 git submodule update --init
 
